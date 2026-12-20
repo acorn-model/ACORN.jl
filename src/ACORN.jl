@@ -6,7 +6,7 @@ the input files it reads (`read_options`, `required_inputs`), holds the thermal 
 attributes the emissions of New York's consumption in a run's results under several accounting conventions
 (`regional_co2`, `regional_co2_results`, `co2_accounting`), compares the hydrogen that electrolysis of curtailed wind
 and solar energy could make with the hydrogen New York's units burned (`hydrogen_balance`), and summarizes each zone's
-prices without the hours whose prices a penalty sets (`penalty_hours`, `price_summary`). The queries are in
+prices without the hours in which a penalty may set them (`penalty_hours`, `price_summary`). The queries are in
 `src/queries/`.
 docs/package.md sets the order in which the script's parts become the package's functions.
 """

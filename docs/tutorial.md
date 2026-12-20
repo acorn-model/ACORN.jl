@@ -130,8 +130,9 @@ emissions, since the model does not represent the neighbors' generators. With mo
 "nodes"`), imports from ISO-NE, PJM and IESO carry each region's emissions per MWh of its generation in the hour;
 imports from Hydro-Québec still carry none.
 
-`price_summary` gives each zone's prices without the hours whose prices a penalty sets, and `penalty_hours` lists
-those hours. They need a run made with `"price_duals": true`, which the example is not (`docs/outputs.md`).
+`price_summary` gives each zone's prices without the hours in which a penalty may set them, and `penalty_hours` gives
+each hour's penalties and whether it is flagged. Both need a run made with `"price_duals": true`; the example leaves
+`price_duals` at its default, false (`docs/outputs.md`).
 
 ## Next steps
 

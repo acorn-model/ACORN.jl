@@ -135,8 +135,8 @@ emissions under several accounting conventions, and writes `co2_summary.csv`, `c
 `co2_accounting.csv` beside a year's `zonal.nc` (`docs/outputs.md`). `scripts/hydrogen_balance.jl` compares the
 hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
 burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
-`scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the hours whose prices
-a penalty sets, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`). Each script's
+`scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the hours in which
+a penalty may set them, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`). Each script's
 docstring or header gives its usage.
 
 `batch/` runs sets of jobs on SLURM clusters and AWS Batch (see `batch/README.md`).

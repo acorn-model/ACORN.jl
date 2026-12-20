@@ -21,12 +21,13 @@ const TIMES = [Dates.DateTime(2019, 1, 31, 22) + Dates.Hour(i) for i in 0:6]
 
 # Hours × zones. Hour 1 is ordinary (with 0.005 MW shed in A, below the tolerance); hour 2 sheds in K; hour 3 has a
 # price above the threshold and no penalty in use; hour 4 has a reserve shortfall; hour 5 sheds in PJM, a modeled
-# neighbor; hour 6 uses an interface's slack; hour 7 the reference bus's. A has no load in hour 1.
+# neighbor; hour 6 uses two interfaces' slack, one up and one down; hour 7 the reference bus's, both ways. A has no
+# load in hour 1.
 const LMP = [30 40 20; 500 5000 25; 1200 4500 30; 900 950 30; 60 70 5000; 50 55 45; 10 12 8]
 const LOAD = [0 300 1000; 100 300 1000; 100 300 1000; 100 300 1000; 100 300 1000; 100 300 1000; 100 300 1000]
 const UNSERVED = [0.005 0 0; 0 10 0; 0 0 0; 0 0 0; 0 0 2; 0 0 0; 0 0 0]
 
-# zonal.nc with the variables the queries read; `skip` leaves some out, as older results do
+# zonal.nc with the variables the queries read; `skip` leaves some out, to test the checks
 function write_zonal(dir; skip=String[], cost_per_mwh=800.0)
     T, N = length(TIMES), length(ZONES)
     gen = zeros(T, N, 2)
@@ -35,12 +36,14 @@ function write_zonal(dir; skip=String[], cost_per_mwh=800.0)
     cost = zeros(T, N, 2)
     cost[:, 2, 1] .= 100 * cost_per_mwh
     cost[1, 1, 2] = 1e6
-    slack_up = zeros(T, 2)
-    slack_up[6, 1] = 3
+    slack_up, slack_down = zeros(T, 2), zeros(T, 2)
+    slack_up[6, 1] = 1
+    slack_down[6, 2] = 2
     shortfall = zeros(T, 2)
     shortfall[4, 2] = 5
-    ref_excess = zeros(T)
-    ref_excess[7] = 1
+    ref_unserved, ref_excess = zeros(T), zeros(T)
+    ref_unserved[7] = 0.25
+    ref_excess[7] = 0.75
     NCDatasets.NCDataset(joinpath(dir, "zonal.nc"), "c") do ds
         put(name, a, dims) = name in skip ? nothing :
             NCDatasets.defVar(ds, name, Float32.(ndims(a) > 1 ? permutedims(a, ndims(a):-1:1) : a), reverse(dims))
@@ -54,8 +57,8 @@ function write_zonal(dir; skip=String[], cost_per_mwh=800.0)
         put("load_after_flex_mw", LOAD, ("time", "zone"))
         put("unserved_mw", UNSERVED, ("time", "zone"))
         put("interface_slack_up_mw", slack_up, ("time", "interface"))
-        put("interface_slack_down_mw", zeros(T, 2), ("time", "interface"))
-        put("reference_bus_unserved_mw", zeros(T), ("time",))
+        put("interface_slack_down_mw", slack_down, ("time", "interface"))
+        put("reference_bus_unserved_mw", ref_unserved, ("time",))
         put("reference_bus_excess_mw", ref_excess, ("time",))
         put("reserve_shortfall_mw", shortfall, ("time", "reserve"))
         put("generation_mw", gen, ("time", "zone", "type"))
@@ -125,11 +128,12 @@ end
     @test_logs (:warn, r"hydrogen units in K cost up to 1200") price_summary(write_zonal(mktempdir();
                                                                                        cost_per_mwh=1200))
     @test_logs price_summary(dir)
-    # Older results without the reserve and slack variables count them as 0
-    old = write_zonal(mktempdir(); skip=["reserve_shortfall_mw", "interface_slack_up_mw", "interface_slack_down_mw"])
-    h = @test_logs (:warn, r"reserve_shortfall_mw") penalty_hours(old)
-    @test all(h.reserve_shortfall_mw .== 0) && all(h.interface_slack_mw .== 0)
-    @test h.flagged == [false, true, true, false, true, false, true]
+    # Without the units' costs the check is skipped, with a warning
+    @test_logs (:warn, r"costs are not checked") price_summary(write_zonal(mktempdir(); skip=["production_cost_usd"]))
+    # A missing penalty variable is an error, not 0
+    for v in ACORN.PENALTY_VARIABLES
+        @test_throws ErrorException penalty_hours(write_zonal(mktempdir(); skip=[v]))
+    end
     @test_throws ErrorException price_summary(write_zonal(mktempdir(); skip=["lmp_usd_per_mwh"]))
     @test_throws ErrorException price_summary(write_zonal(mktempdir(); skip=["load_after_flex_mw"]))
     @test_throws ErrorException price_summary(dir; cap=0)
@@ -154,7 +158,15 @@ for dir in ARGS
             @test y.capped_load_weighted_usd_per_mwh <= y.raw_load_weighted_usd_per_mwh + 1e-9
             @test y.max_usd_per_mwh <= ACORN.PRICE_THRESHOLD_USD_PER_MWH
         end
-        zones = [z for z in unique(out.zone) if z != "NY"]
+        # New York's load-weighted means lie within its zones'
+        ny_zones = NCDatasets.NCDataset(joinpath(dir, "zonal.nc")) do ds
+            String.(ds["zone"][:])[ds["zone_in_new_york"][:] .== 1]
+        end
+        for p in vcat(months, "year"), col in (:load_weighted_usd_per_mwh, :raw_load_weighted_usd_per_mwh,
+                                               :capped_load_weighted_usd_per_mwh)
+            zv = [row(out, z, p)[col] for z in ny_zones]
+            any(isnan, zv) || @test minimum(zv) - 1e-6 <= row(out, "NY", p)[col] <= maximum(zv) + 1e-6
+        end
         ny = row(out, "NY", "year")
         println(dir, ": ", nrow(h), " hours; flagged ", count(h.flagged), " (penalty in use ", count(h.penalty_in_use),
                 ", above the threshold ", count(h.above_threshold), ", both ",
