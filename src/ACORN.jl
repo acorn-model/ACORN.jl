@@ -4,8 +4,10 @@ ACORN: an hourly production-cost model of New York's grid, built on Sienna (Powe
 For now the package runs the model script `src/FULL_SIMULATION.jl` (`run_script`), checks a run's options and lists
 the input files it reads (`read_options`, `required_inputs`), holds the thermal formulation `ThermalFullLoadDispatch`,
 attributes the emissions of New York's consumption in a run's results under several accounting conventions
-(`regional_co2`, `regional_co2_results`, `co2_accounting`), and compares the hydrogen that electrolysis of curtailed
-wind and solar energy could make with the hydrogen New York's units burned (`hydrogen_balance`, in `src/queries/`).
+(`regional_co2`, `regional_co2_results`, `co2_accounting`), compares the hydrogen that electrolysis of curtailed wind
+and solar energy could make with the hydrogen New York's units burned (`hydrogen_balance`), and summarizes each zone's
+prices without the hours whose prices a penalty sets (`penalty_hours`, `price_summary`). The queries are in
+`src/queries/`.
 docs/package.md sets the order in which the script's parts become the package's functions.
 """
 module ACORN
@@ -22,7 +24,8 @@ import PowerSimulations as PSI
 import PowerSystems as PSY
 import TimeSeries
 
-export run_script, regional_co2, regional_co2_results, co2_accounting, hydrogen_balance
+export run_script, regional_co2, regional_co2_results, co2_accounting, hydrogen_balance, penalty_hours,
+       price_summary
 
 const SCRIPT = joinpath(@__DIR__, "FULL_SIMULATION.jl")
 
@@ -33,6 +36,7 @@ include("inputs.jl")
 include("regional_co2.jl")
 include("regional_co2_results.jl")
 include(joinpath("queries", "hydrogen_balance.jl"))
+include(joinpath("queries", "price_summary.jl"))
 include(joinpath("model", "heat_rate_basis.jl"))   # after hydrogen_balance.jl, whose heating values it takes
 
 # Thrown in place of the script's top-level exit(code), so that the script's exit ends run_script, not the Julia process
