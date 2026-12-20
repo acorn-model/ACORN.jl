@@ -76,6 +76,11 @@ The repository is also the Julia package `ACORN`, which for now runs the same sc
 of `config.env` set, `julia --project=. scripts/run_year.jl <simulation.json> <year>` runs one year, as
 `ACORN.run_script(<simulation.json>, <year>)` does from Julia. `docs/package.md` describes the plan for the package.
 
+`ACORN.build_system(<simulation.json>, <year>)` runs the script until it has built the model's PowerSystems System
+and returns the System without simulating; `ACORN.build_system(<simulation.json>, <year>; path=<file>.json)` also
+saves it to that file, which `PowerSystems.System(<file>.json)` loads. A run with `save_system: true` saves the System
+it built in the year's folder (`docs/outputs.md`).
+
 The model can also run in parallel, one year per job. `run_simulation_parallel.sh` takes the path to `simulation.json`
 (`""` for the run's own) and the number of jobs, and runs the jobs with GNU parallel. To run 4 years in parallel:
 
