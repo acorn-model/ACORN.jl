@@ -3,10 +3,11 @@ ACORN: an hourly production-cost model of New York's grid, built on Sienna (Powe
 
 For now the package runs the model script `src/FULL_SIMULATION.jl` (`run_script`) or only as far as building its
 PowerSystems System (`build_system`), checks a run's options and lists the input files it reads (`read_options`,
-`required_inputs`), holds the thermal formulation `ThermalFullLoadDispatch`,
-attributes the emissions of New York's consumption in a run's results under several accounting conventions
-(`regional_co2`, `regional_co2_results`, `co2_accounting`), and compares the hydrogen that electrolysis of curtailed
-wind and solar energy could make with the hydrogen New York's units burned (`hydrogen_balance`, in `src/queries/`).
+`required_inputs`), holds the thermal formulation `ThermalFullLoadDispatch`, and attributes the emissions of New
+York's consumption in a run's results under several accounting conventions (`regional_co2`, `regional_co2_results`,
+`co2_accounting`). Two queries in `src/queries/` compare the hydrogen that electrolysis of curtailed wind and solar
+energy could make with the hydrogen New York's units burned (`hydrogen_balance`), and compute New York City's hourly
+N-1-1-0 transmission security margin by NYISO's method (`transmission_security_margin`).
 docs/package.md sets the order in which the script's parts become the package's functions.
 """
 module ACORN
@@ -23,7 +24,8 @@ import PowerSimulations as PSI
 import PowerSystems as PSY
 import TimeSeries
 
-export run_script, build_system, regional_co2, regional_co2_results, co2_accounting, hydrogen_balance
+export run_script, build_system, regional_co2, regional_co2_results, co2_accounting, hydrogen_balance,
+       transmission_security_margin, security_margin_summary, security_margin_days
 
 const SCRIPT = joinpath(@__DIR__, "FULL_SIMULATION.jl")
 
@@ -35,6 +37,7 @@ include("regional_co2.jl")
 include("regional_co2_results.jl")
 include(joinpath("queries", "hydrogen_balance.jl"))
 include(joinpath("model", "heat_rate_basis.jl"))   # after hydrogen_balance.jl, whose heating values it takes
+include(joinpath("queries", "transmission_security_margin.jl"))
 
 # Thrown in place of the script's top-level exit(code), so that the script's exit ends run_script, not the Julia process
 struct ScriptExit <: Exception

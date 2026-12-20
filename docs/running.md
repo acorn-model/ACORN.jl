@@ -139,8 +139,10 @@ New York's consumption, at average intensities, between New York's own units and
 emissions under several accounting conventions, and writes `co2_summary.csv`, `co2_hourly.csv` and
 `co2_accounting.csv` beside a year's `zonal.nc` (`docs/outputs.md`). `scripts/hydrogen_balance.jl` compares the
 hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
-burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`). Each
-script's docstring or header gives its usage.
+burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
+`scripts/transmission_security_margin.jl` computes New York City's hourly N-1-1-0 transmission security margin by
+NYISO's method, and writes its negative hours by season to `security_margin.csv` beside a year's `zonal.nc`
+(`docs/outputs.md`). Each script's docstring or header gives its usage.
 
 `batch/` runs sets of jobs on SLURM clusters and AWS Batch (see `batch/README.md`).
 
