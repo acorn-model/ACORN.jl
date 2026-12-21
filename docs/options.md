@@ -328,3 +328,8 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   biogenic, at EPA's 52.07 kg/MMBtu for biogas: in `co2_biogenic_t`, not in `co2_t`. The dispatch is the same either
   way, except with `heat_rate_basis: "lhv"`, which converts the units' heat rates at the ratio of the fuel they burn:
   1.183 for hydrogen and 1.108 for renewable natural gas.
+- `save_system`: `true` saves the PowerSystems System the run built, with its time series, in the year's folder:
+  `system.json`, `system_metadata.json` and `system_time_series_storage.h5`, about 36 MB for a year with
+  `neighbors: "nodes"`. `PowerSystems.System("system.json")` loads it, for analyses that need the run's network, units
+  and series without building them again, such as a resource adequacy assessment. `ACORN.build_system` builds the
+  System without simulating and, with `path`, saves it. Default `false`.
