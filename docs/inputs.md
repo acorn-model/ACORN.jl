@@ -24,7 +24,12 @@ The interfaces in `config/grid/interfaceflow_limits.csv` (limits in MW, with the
 `interfaceflow_mapping.csv` (each interface's branches, with the sign that counts flow in the named direction) are
 nygrid2sienna's for 2040 and later (`Data/clcpa2040/config`: the 2040 limits on the 2030 mapping), `IF_1` to `IF_12`:
 the zonal interfaces from A-B to I-K and `IF_12`, E-F and E-G together. A limit of -9999 leaves that direction
-unlimited. nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: the ties' limits are
+unlimited. nygrid2sienna leaves flow from B to A and from C to B unlimited; `test_run` gives them NYISO's limits for
+2030 to 2036, the last years of its 2026 Reliability Needs Assessment (Appendices, Fig. 15, page 40,
+https://www.nyiso.com/documents/20142/59749217/2026-RNA-Appendices-Final.pdf/ba8f75b7-0fea-53ee-6308-27db5a1edad0).
+From B to A (`IF_1`, Dysinger East in reverse) the limit is 2,050 MW in every season. From C to B (`IF_2`, West
+Central in reverse) it is 2,900 MW, the winter limit (2,550 MW in summer).
+nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: the ties' limits are
 the Sources' (`tie_limits`). `IF_13` is ACORN's own: the branch from Long Island to New York City (79-82), which
 nygrid2sienna's network lacks, limited to 175 MW each way. `IF_14` (`PJM_East-PJM_Rest`) is outside New York: the six
 branches between the external buses of PJM_East (124, 125) and PJM_Rest (132, 134, 138), limited to the capacity of
