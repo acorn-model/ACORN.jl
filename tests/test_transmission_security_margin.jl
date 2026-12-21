@@ -6,7 +6,8 @@
 # With year folders (each holding zonal.nc, unit_summary.csv, ties.csv and, with neighbors "nodes",
 # neighbor_ties.csv) as arguments, the test also runs the query with the pairs for New York City on them and checks
 # that every hour's margin adds up, that the external imports equal the ties' flows into the city, and that storage
-# only fills deficits.
+# only fills deficits; and, with NYISO's fixed imports and storage full each day, that the margin adds up and storage
+# stays within its power and energy.
 #
 #     julia --project=. tests/test_transmission_security_margin.jl <year folder> [<year folder> ...]
 using Test
@@ -165,6 +166,46 @@ margin(dir; kw...) = transmission_security_margin(dir; merge((zones=["J"], conti
     nyc = @test_logs (:warn,) transmission_security_margin(dir)
     @test nyc.limiting_pair[[1, 4]] == fill(ACORN.NYC_CONTINGENCIES[2].name, 2)
     @test nyc.margin_mw[[1, 4]] ≈ [1685, 2282]
+    # With NYISO's fixed imports, 1,390 MW in summer and 140 MW in winter, of which the CHPE pair loses 1,250 MW in
+    # summer: hour 1, 4,814 - 977 + 140 - 2,002 = 1,975 and 3,864 - 977 + 140 - 2,002 = 1,025; hour 4,
+    # 4,814 - 988 + 140 - 919 = 3,047 and 3,889 - 988 + 1,390 - 919 = 3,372
+    nyc_fixed = @test_logs (:warn,) transmission_security_margin(dir; imports=:fixed)
+    @test nyc_fixed.limiting_pair[[1, 4]] == [p.name for p in ACORN.NYC_CONTINGENCIES[[2, 1]]]
+    @test nyc_fixed.margin_mw[[1, 4]] ≈ [1025, 3047]
+    @test nyc_fixed.lost_import_mw[[1, 4]] == [0, 1250]
+end
+
+@testset "transmission_security_margin with NYISO's fixed imports and full storage" begin
+    dir = write_results(mktempdir())
+    # The fixed imports need no tie flows
+    rm(joinpath(dir, "ties.csv"))
+    rm(joinpath(dir, "neighbor_ties.csv"))
+    fixed_pairs = [merge(TEST_PAIRS[1], (fixed_lost_import_mw=(summer=1700, winter=0),)), TEST_PAIRS[2]]
+    df = @test_logs (:warn, r"N1 \(nuclear, 1200 MW\)") margin(dir; contingencies=fixed_pairs, imports=:fixed,
+                                                                 fixed_imports_mw=(summer=1600, winter=200))
+    @test df.external_import_mw == [200, 200, 1600, 1600, 1600]
+    # Winter: a 2,000 - 500 + 200 = 1,700, b 1,500 - 300 + 200 = 1,400. Summer: a 3,000 - 500 + max(1,600 - 1,700, 0)
+    # = 2,500, b 1,500 - 400 + 1,600 = 2,700. Thermal + renewables - load: -2,000, -2,100, 1,030, -970, -2,300.
+    @test df.margin_mw ≈ [-600, -700, 3530, 1530, 200]
+    @test df.limiting_pair == ["b", "b", "a", "a", "a"]
+    @test df.lost_import_mw == [0, 0, 1700, 1700, 1700]
+    # Storage as the run stored it: hour 1 as before, then empty
+    @test df.storage_mw ≈ [138 + 41.34 * 0.866, 0, 0, 0, 0] atol = 1e-3
+
+    # Full each day: 400 MWh of batteries and 50 MWh of pumped hydro, the most the run stored. Margins -300, -600,
+    # 2,130, 430, -500, as by hand above. Hour 1: 300 MW of batteries, leaving 400 - 300 / 0.92 MWh, 68 MW; hour 2:
+    # those 68 MW and the pumped hydro's 50 * 0.866 = 43.3 MW. May 1: full again, so hour 5 gets 300 + 43.3 MW.
+    full = @test_logs (:warn,) margin(write_results(mktempdir()); storage_start=:full)
+    @test full.margin_mw ≈ [-300, -600, 2130, 430, -500]
+    @test full.storage_mw ≈ [300, 68 + 43.3, 0, 0, 300 + 43.3] atol = 1e-6
+    @test full.margin_with_storage_mw ≈ [0, -488.7, 2130, 430, -156.7] atol = 1e-6
+    @test !signbit(full.margin_with_storage_mw[1])
+
+    @test_throws "imports must be :run or :fixed" margin(dir; imports=:nyiso)
+    @test_throws "storage_start must be :run or :full" margin(dir; storage_start=:empty)
+    @test_throws "needs fixed_imports_mw" margin(dir; imports=:fixed)
+    @test_throws "fixed_lost_import_mw must not be negative" margin(dir; imports=:fixed, fixed_imports_mw=0,
+        contingencies=[merge(TEST_PAIRS[2], (fixed_lost_import_mw=-1,))])
 end
 
 @testset "transmission_security_margin's checks" begin
@@ -219,14 +260,33 @@ function check_folder(dir)
     s = security_margin_summary(df)
     @test s.hours[3] == nrow(df)
     @test s.negative_hours[3] == count(<(0), df.margin_with_storage_mw)
-    return s
+
+    # NYISO's fixed imports, and storage full each day; each day's discharge draws at most the full energy
+    ny = transmission_security_margin(dir; imports=:fixed, storage_start=:full)
+    @test ny.external_import_mw == [s == "summer" ? 1390 : 140 for s in ny.season]
+    @test ny.margin_mw ≈ ny.import_limit_mw .- ny.lost_unit_mw .+
+                         max.(ny.external_import_mw .- ny.lost_import_mw, 0) .+
+                         ny.thermal_mw .+ ny.renewable_mw .- ny.load_mw
+    @test all(0 .<= ny.storage_mw .<= power .+ 1e-6)
+    @test all(ny.storage_mw[ny.margin_mw .>= 0] .== 0)
+    @test ny.margin_with_storage_mw ≈ ny.margin_mw .+ ny.storage_mw
+    full_mwh = NCDatasets.NCDataset(joinpath(dir, "zonal.nc")) do ds
+        e = ACORN._zonal_array(ds, "storage_energy_mwh")
+        jz = findfirst(==("J"), String.(ds["zone"][:]))
+        sum(maximum(e[:, jz, k]) for k in axes(e, 3))
+    end
+    days = Dates.Date.(ny.time)
+    @test all(sum(ny.storage_mw[days .== d]) <= 0.92 * full_mwh + 1e-6 for d in unique(days))
+    return s, security_margin_summary(ny)
 end
 
 if !isempty(ARGS)
     @testset "transmission_security_margin on $(basename(dir))" for dir in ARGS
-        s = check_folder(dir)
-        println(dir, ": ", s.negative_hours_no_storage[3], " negative hours without storage (lowest ",
-                round(s.min_margin_no_storage_mw[3]), " MW at ", s.min_margin_no_storage_time[3], "), ",
-                s.negative_hours[3], " with storage, ", round(s.deficit_mwh[3]), " MWh")
+        for (label, s) in zip(("run", "NYISO"), check_folder(dir))
+            println(dir, " (", label, "): ", s.negative_hours_no_storage[3],
+                    " negative hours without storage (lowest ", round(s.min_margin_no_storage_mw[3]), " MW at ",
+                    s.min_margin_no_storage_time[3], "), ",
+                    s.negative_hours[3], " with storage, ", round(s.deficit_mwh[3]), " MWh")
+        end
     end
 end

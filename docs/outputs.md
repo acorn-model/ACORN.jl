@@ -72,7 +72,7 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 
 After a run, `scripts/co2_attribution.jl` adds `co2_summary.csv`, `co2_hourly.csv` and `co2_accounting.csv` to the
 year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, and `scripts/transmission_security_margin.jl`
-adds `security_margin.csv` (below).
+adds `security_margin.csv`, or `security_margin_nyiso.csv` with `--nyiso` (below).
 
 In `timing.json`, `steps` is the number of the year's steps (the window's), and `objective_total` and
 `flexible_demand_shifted_mwh` cover only those steps; `execute_seconds` and `solve_seconds_total` include the warm-up
@@ -581,19 +581,19 @@ The run does not write this file, so it does not change the results schema eithe
 
 `julia --project=. scripts/transmission_security_margin.jl <year folder> ...` reads a year's `zonal.nc`,
 `unit_summary.csv`, `ties.csv` and, with `neighbors: "nodes"`, `neighbor_ties.csv` and `branches.csv`, and writes
-`security_margin.csv` beside them, using `ACORN.transmission_security_margin` and `ACORN.security_margin_summary`
-(`src/queries/transmission_security_margin.jl`). It gives New York City's hourly N-1-1-0 transmission security margin by
-the method NYISO uses in its Reliability Needs Assessments and Short-Term Assessments of Reliability. N-1-1-0 means two
-contingencies, one after the other, and a return to normal limits after the second; requirement R1 of rule G.1 of the
-New York State Reliability Council reads "Certain areas of the Con Edison system shall be designed and operated for the
-occurrence of a second contingency."
+`security_margin.csv` (or `security_margin_nyiso.csv`, below) beside them, using `ACORN.transmission_security_margin`
+and `ACORN.security_margin_summary` (`src/queries/transmission_security_margin.jl`). It gives New York City's hourly
+N-1-1-0 transmission security margin by the method NYISO uses in its Reliability Needs Assessments and Short-Term
+Assessments of Reliability. N-1-1-0 means two contingencies, one after the other, and a return to normal limits after
+the second; requirement R1 of rule G.1 of the New York State Reliability Council reads "Certain areas of the Con Edison
+system shall be designed and operated for the occurrence of a second contingency."
 
 The margin is the AC import limit into the city after the two losses, less the sources lost with them (NYISO's loss of
 source), plus the city's own resources and its imports from outside New York, less its load. A negative margin is a
 deficiency: after the two losses, the city would need that many more MW of resources, or would have to shed that much
 load. NYISO holds most of its margin's values at the peak hour's. The query does not rerun the model: it takes the
-run's load, its available wind, solar and hydro power, its imports and its stored energy hour by hour, and counts the
-thermal units at their Pmax derated by a forced outage rate, whatever the run dispatched.
+run's load, its available wind, solar and hydro power, and, without `--nyiso`, its imports and its stored energy hour
+by hour, and counts the thermal units at their Pmax derated by a forced outage rate, whatever the run dispatched.
 
 In each hour, the margin is the smallest of the contingency pairs' margins, as NYISO uses the most limiting pair. The
 pairs for New York City (`ACORN.NYC_CONTINGENCIES`) come from NYISO's 2026 Reliability Needs Assessment, for its
@@ -618,12 +618,21 @@ The imports from outside New York are the run's: CHPE (the Source `HQ_J`), HTP a
 ACORN's network. The ABC lines are not modeled, so their -11 MW enters only through the import limit. After a pair's
 lost imports, what remains counts as 0 if it is a net export, assuming that exports could be cut after the two losses,
 as NYISO allows HVDC and phase angle regulator control between contingencies. NYISO counts its net ICAP external
-imports instead, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter.
+imports instead, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter, when it schedules CHPE at 0 MW.
 
 Storage counts as in NYISO's method except for its starting energy: it does not discharge until the margin is
 negative, and through each run of negative hours it discharges the smaller of its power and the deficit until it is
 empty. NYISO starts storage full on the peak day; ACORN starts each run of negative hours with the energy the run had
 stored at the end of the hour before.
+
+With `--nyiso`, the script counts imports and storage as NYISO does, and writes `security_margin_nyiso.csv` (and,
+with `--hourly`, `security_margin_nyiso_hourly.csv`), so that both versions can sit in the year's folder. The imports
+are NYISO's in every hour of a season, and the CHPE pair loses CHPE's 1,250 MW in summer and nothing in winter.
+Storage is full at the start of each day and does not recharge during the day, as on NYISO's peak day; full is, for
+each storage type, the most energy the run stored in the city, which is that type's energy capacity if the run filled
+it at some hour. `--nyiso` works with the pairs for New York City only; for other pairs,
+`ACORN.transmission_security_margin` takes `imports`, `fixed_imports_mw`, `storage_start` and each pair's
+`fixed_lost_import_mw`.
 
 The script takes these options:
 
@@ -634,6 +643,7 @@ The script takes these options:
 | `--eford` | `0.07,0.06` | the thermal units' forced outage rate (EFORd) in summer and winter: NYISO's EFORd derate for Zone J in 2030 as a share of its line "J Generation" in the 2026 Reliability Needs Assessment, 647 of 9,015 MW in summer and 535 of 9,192 MW in winter. That line includes wind and solar capacity, so the thermal units' own rate is somewhat higher |
 | `--unavailable` | `0,0` | thermal capacity unavailable as well, in MW, in summer and winter, such as the gas-only units without a firm gas contract that NYISO counts as unavailable in winter (1,650 MW in Zone J from 2030 in the 2026 Reliability Needs Assessment) |
 | `--flexible-demand` | off | take the load after flexible demand moves it, `load_after_flex_mw`, in place of `load_mw` |
+| `--nyiso` | off | count NYISO's fixed imports into the city and start storage full each day (above), and write `security_margin_nyiso.csv` |
 | `--hourly` | off | also write the hourly margin as `security_margin_hourly.csv`, with the columns of `ACORN.transmission_security_margin` |
 | `--days` | 5 | the number of days with the lowest margin to print |
 
