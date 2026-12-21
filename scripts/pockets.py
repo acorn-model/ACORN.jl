@@ -3,10 +3,10 @@
 Usage: uv run python scripts/pockets.py [--through-neighbors] <run>/config/grid label=<results dir> [label=...]
 
 Nodes are the NY zones A-K; edges are the branches between different zones (branches.csv). An edge is cut in an hour
-when an interface it belongs to (IF_1..IF_13 in interfaceflow_mapping.csv, and IF_14 between PJM_East and PJM_Rest) is
-at a limit (within 0.1%) or the branch itself is at its rating. The groups are the connected components of what remains;
-a group smaller than NY is a pocket. A group is "importing" when the net flow into it over its cut edges is positive,
-"exporting" when negative.
+when an interface it belongs to (IF_1..IF_16 in interfaceflow_mapping.csv, including IF_14 between PJM_East and
+PJM_Rest) is at a limit (within 0.1%) or the branch itself is at its rating. The groups are the connected components of
+what remains; a group smaller than NY is a pocket. A group is "importing" when the net flow into it over its cut edges
+is positive, "exporting" when negative.
 
 By default the branches to IESO, PJM_East, PJM_Rest and ISONE are left out. Under DC power flow a path through a
 neighbor carries a fixed share of any transfer between two NY zones, so it cannot route power around a binding NY

@@ -14,28 +14,61 @@ limits. It writes the run folder and its series in the formats described here, a
 ## Network
 
 The network is the reduced NYgrid network from nygrid2sienna, with a DC power flow (PTDF). Lines inside New York have no
-rating of their own; flows inside the state are limited by 13 interfaces (`IF_1` to `IF_13`), described below. With
-the neighbors as Sources (the default), the network ends at New York's border buses: the ISO-NE, PJM and IESO buses
-and the branches to them are not built (`external_buses`). Where they are built, the border branches to each neighbor
-except HQ also form an import corridor (`IF_<area>_corridor`), limited to the sum of that neighbor's tie limits, and
-`IF_14` limits the flow between PJM's two regions, PJM_East and PJM_Rest.
+rating of their own; flows inside the state are limited by 15 interfaces (`IF_1` to `IF_13`, `IF_15` and `IF_16`),
+described below. With the neighbors as Sources (the default), the network ends at New York's border buses: the ISO-NE,
+PJM and IESO buses and the branches to them are not built (`external_buses`). Where they are built, the border branches
+to each neighbor except HQ also form an import corridor (`IF_<area>_corridor`), limited to the sum of that neighbor's
+tie limits, and `IF_14` limits the flow between PJM's two regions, PJM_East and PJM_Rest.
 
-The interfaces in `config/grid/interfaceflow_limits.csv` (limits in MW, with the zones each crosses) and
-`interfaceflow_mapping.csv` (each interface's branches, with the sign that counts flow in the named direction) are
-nygrid2sienna's for 2040 and later (`Data/clcpa2040/config`: the 2040 limits on the 2030 mapping), `IF_1` to `IF_12`:
-the zonal interfaces from A-B to I-K and `IF_12`, E-F and E-G together. A limit of -9999 leaves that direction
-unlimited. nygrid2sienna leaves flow from B to A and from C to B unlimited; `test_run` gives them NYISO's limits for
-2030 to 2036, the last years of its 2026 Reliability Needs Assessment (Appendices, Fig. 15, page 40,
-https://www.nyiso.com/documents/20142/59749217/2026-RNA-Appendices-Final.pdf/ba8f75b7-0fea-53ee-6308-27db5a1edad0).
-From B to A (`IF_1`, Dysinger East in reverse) the limit is 2,050 MW in every season. From C to B (`IF_2`, West
-Central in reverse) it is 2,900 MW, the winter limit (2,550 MW in summer).
-nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: the ties' limits are
-the Sources' (`tie_limits`). `IF_13` is ACORN's own: the branch from Long Island to New York City (79-82), which
-nygrid2sienna's network lacks, limited to 175 MW each way. `IF_14` (`PJM_East-PJM_Rest`) is outside New York: the six
-branches between the external buses of PJM_East (124, 125) and PJM_Rest (132, 134, 138), limited to the capacity of
-GenX's line between the two regions, 10,778 MW each way in `test_run` (9,980 MW existing plus the 798 MW that GenX's
-least-cost solution builds). PJM_East and PJM_Rest are zones of `bus_config.csv`. `IF_14` is built only with the
-external buses, and its limits stay static even with `transmission_ratings: "dynamic"`.
+The interfaces are in `config/grid/interfaceflow_limits.csv` (limits in MW, with the zones each crosses) and
+`interfaceflow_mapping.csv` (each interface's branches, with the sign that counts flow in the named direction). A limit
+of -9999 leaves that direction unlimited. `IF_1` to `IF_12` are nygrid2sienna's interfaces, on its 2030 mapping
+(`Data/clcpa2040/config`). `IF_1` to `IF_11` are the zonal interfaces from A-B to I-K, and `IF_12` is E-F and E-G
+together. nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: the ties' limits are the
+Sources' (`tie_limits`). ACORN adds `IF_13`, the branch from Long Island to New York City (79-82), which nygrid2sienna's
+network lacks; `IF_15`, the branches from I and J into K together; and `IF_16`, the branches into G from E, F and ISO-NE
+together.
+
+In `test_run`, New York's interfaces have NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs Assessment
+(https://www.nyiso.com/documents/20142/59749217/2026-RNA-Appendices-Final.pdf/ba8f75b7-0fea-53ee-6308-27db5a1edad0):
+the table of transfer limits in the Appendices' Fig. 13 (page 38), and for the interfaces it leaves out, the topology
+for 2030 to 2036 in Fig. 15 (page 40). Where NYISO gives a summer and a winter limit, `test_run` has the winter one; the
+summer limit is in parentheses below.
+
+| Interface | Zones | NYISO's interface | Reverse limit, MW | Forward limit, MW |
+|---|---|---|---|---|
+| `IF_1` | A-B | Dysinger East | 2,050 | 2,475 (2,000) |
+| `IF_2` | B-C | West Central | 2,900 (2,550) | 2,000 (1,800) |
+| `IF_3` | C-E | Volney East | unlimited | 4,975 |
+| `IF_4` | D-E | Moses South | 2,200 (1,100) | 3,350 |
+| `IF_5` | E-F | Central East | unlimited | 4,125 (3,700) |
+| `IF_6` | E-G | Marcy South (Fig. 15) | 1,600 | 2,300 |
+| `IF_7` | F-G | Capital-Hudson Valley | unlimited | 4,100 (5,400) |
+| `IF_8` | G-H | UPNY-ConEd | unlimited | 7,575 (8,025) |
+| `IF_9` | H-I | Millwood South (Fig. 15) | unlimited | 8,450 |
+| `IF_10` | I-J | Dunwoodie South (Fig. 15) | unlimited | 4,400 |
+| `IF_11` | I-K | Y49/Y50/Y57/Y58 (Fig. 15) | 2,100 | 2,700 |
+| `IF_12` | E-F+E-G | Central East and Marcy group | 3,400 | 5,150 (5,650) |
+| `IF_13` | K-J | 901/903/Y54 (Fig. 15) | 800 | 1,150 |
+| `IF_15` | I-K+J-K | ConEd-LIPA | 3,625 | 3,250 |
+| `IF_16` | E-G+F-G+ISONE-G | UPNY-SENY | unlimited | 5,500 (6,400) |
+
+The forward direction runs from the first zone to the second: `IF_13`'s is from Long Island to New York City, and
+`IF_15`'s is into Long Island. NYISO's limits into and out of Long Island for 2030 and later assume the Long Island
+public policy transmission project (Propel NY) in service. For 2027 to 2029 (Fig. 14, page 39), they are 1,293 MW from I
+to K and 460 MW back on Y49/Y50 (`IF_11`), 505 MW into J and 305 MW into K on the Jamaica ties (`IF_13`), and 1,598 MW
+into Long Island and 170 MW out on ConEd-LIPA (`IF_15`). `IF_16`'s branch from ISO-NE into G (35-73) is built only with
+the external buses. Without them, `IF_16` limits the flow into G from E and F; the ISO-NE Source is then at bus 37, in
+F, so its imports reach G across `IF_16` too. Two of NYISO's groups are left out. LI West (3,800 MW into Long Island and
+2,975 MW out) includes the Neptune cable, an HVDC link in ACORN that an interface cannot include. Dunwoodie South with
+Y49/Y50 (7,100 MW) is the sum of the limits of `IF_10` and `IF_11` (4,400 and 2,700 MW), so it adds no constraint to
+theirs.
+
+`IF_14` (`PJM_East-PJM_Rest`) is outside New York: the six branches between the external buses of PJM_East (124, 125)
+and PJM_Rest (132, 134, 138), limited to the capacity of GenX's line between the two regions, 10,778 MW each way in
+`test_run` (9,980 MW existing plus the 798 MW that GenX's least-cost solution builds). PJM_East and PJM_Rest are zones
+of `bus_config.csv`. `IF_14` is built only with the external buses, and its limits stay static even with
+`transmission_ratings: "dynamic"`.
 
 In `test_run`, the links in `config/grid/hvdc_config.csv`, built only with `neighbors: "nodes"`, have NYISO's
 transfer capabilities. NYISO's Technical Bulletin 223 (recertified 2026-09-08,

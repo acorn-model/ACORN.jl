@@ -134,7 +134,7 @@ const OPTIONS = [
         branches (`monitored_branch_set` in `src/network_options.jl`). These are the branches whose flows a constraint
         other than a 99999 MW limit uses, the branches that join two zones or regions, and the circuits in parallel
         with another. The first group is every branch with a rating in the network data, every branch of an interface
-        (the `BR_` interfaces, `IF_1` to `IF_14`, the corridors and the `Ties_` interfaces) and every branch with an
+        (the `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the `Ties_` interfaces) and every branch with an
         hourly rating. The other branches, unrated and within one zone or region, stay in the PTDF network and still
         carry flow; the option relies on the PTDF network model, the only one ACORN builds. `branch_flows.csv` still
         has every branch: the unmonitored branches' flows are computed from the PTDF and the buses' net injections,
@@ -151,7 +151,7 @@ const OPTIONS = [
         builds every branch's flow.""";
         check=(v, s) -> (v in ("limited", "all") || error("monitored_branches must be \"limited\" or \"all\""); v)),
     option("internal_interface_slack", true, "Network and transmission", raw"""
-        `false` makes `IF_1` to `IF_14` hard limits; the import corridors keep their slack. Default `true`."""),
+        `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack. Default `true`."""),
     option("interface_penalty", nothing, "Network and transmission", raw"""
         the cost of interface slack, in $/MWh. Without it, `load_shed_penalty` is applied to a per-unit slack, so an
         overload costs `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`)."""),

@@ -67,12 +67,40 @@ bs_built = nothing
     @test bs_same_series(reloaded, bs_built) && bs_same_series(bs_built, reloaded)
 end
 
+# NYISO's groups: ConEd-LIPA (IF_15, I and J into K) and UPNY-SENY (IF_16, E, F and ISO-NE into G). Without the
+# external buses, UPNY-SENY's branch from ISO-NE into G (35-73) is not built and is left out of it.
+@testset "the group interfaces" begin
+    iface(sys, n) = PSY.get_component(PSY.TransmissionInterface, sys, n)
+    members(sys, n) = sort(collect(keys(PSY.get_direction_mapping(iface(sys, n)))))
+    @test members(bs_built, "IF_15") == ["78-79", "78-80", "79-82"]
+    @test PSY.get_direction_mapping(iface(bs_built, "IF_15"))["79-82"] == -1.0
+    @test PSY.get_active_power_flow_limits(iface(bs_built, "IF_15")) == (min=-36.25, max=32.5)
+    @test members(bs_built, "IF_16") == ["37-39", "38-77"]
+    @test length(collect(PSY.get_contributing_devices(bs_built, iface(bs_built, "IF_16")))) == 2
+    @test PSY.get_active_power_flow_limits(iface(bs_built, "IF_16")) == (min=-99.99, max=55.0)
+    config = joinpath(bs_tmp, "simulation_external.json")
+    open(io -> JSON.print(io, merge(JSON.parsefile(bs_config),
+                                    Dict{String, Any}("external_buses" => true, "save_system" => false))), config, "w")
+    external = ACORN.build_system(config, bs_year)
+    @test members(external, "IF_16") == ["35-73", "37-39", "38-77"]
+    @test length(collect(PSY.get_contributing_devices(external, iface(external, "IF_16")))) == 3
+end
+
 @testset "a build that stops with an error" begin
     args = copy(ARGS)
     # the repository holds only 1983's series
     @test_throws "missing" ACORN.build_system(bs_config, 1900)
     @test !ACORN.BUILD_ONLY[]
     @test ARGS == args
+    # an interface of the limits table that the mapping leaves out, as in a run folder whose mapping is older
+    run_dir = joinpath(mktempdir(), "test_run")
+    cp(bs_run, run_dir)
+    mapping = joinpath(run_dir, "config", "grid", "interfaceflow_mapping.csv")
+    rows = readlines(mapping)
+    write(mapping, join(filter(!startswith("16,"), rows), "\n") * "\n")
+    withenv("RUN_DIR" => run_dir) do
+        @test_throws "IF_16 is in interfaceflow_limits.csv but has no branches" ACORN.build_system(bs_config, bs_year)
+    end
 end
 
 @testset "save_system in a run" begin
