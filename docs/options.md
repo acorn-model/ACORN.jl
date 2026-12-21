@@ -156,8 +156,9 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   `src/flexible_demand.jl` gives the formulation; `flexible_demand.csv` in the results lists the flexible devices, one
   per load bus and component, with the energy each shifted.
 - `zonal_shedding`: `true` adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go
-  unserved inside a zone when a binding interface limits that zone's imports. The `Shed_` units appear among the
-  ThermalStandard results. Default `false`.
+  unserved inside a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds at
+  most its bus's load, after flexible demand has moved any. The `Shed_` units appear among the ThermalStandard
+  results. Default `false`.
 
 ### Thermal units
 

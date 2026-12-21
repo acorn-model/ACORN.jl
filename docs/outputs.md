@@ -166,7 +166,8 @@ Each array holds one value per hour. The arrays, with their dimensions and units
 - `flex_backlog_mwh` (time, zone; MWh): flexible demand's backlog at the end of the hour; positive is load owed,
   negative is load served early.
 - `load_after_flex_mw` (time, zone; MW): `load_mw` - `flex_deferred_mw` + `flex_added_mw`.
-- `unserved_mw` (time, zone; MW): load shed by the zone's `Shed_` units, as in `unserved_by_zone.csv`.
+- `unserved_mw` (time, zone; MW): load shed by the zone's `Shed_` units, as in `unserved_by_zone.csv`; at most
+  `load_after_flex_mw`, since each unit sheds at most its bus's load in the hour after flexible demand.
 - `reference_bus_unserved_mw` and `reference_bus_excess_mw` (time; MW): the system balance slack, unserved load and
   excess generation, at the PTDF reference bus (the file's attribute `reference_buses`, in the zone `reference_zones`;
   with several subnetworks, the sum over their reference buses).

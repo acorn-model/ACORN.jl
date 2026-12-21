@@ -273,8 +273,9 @@ const OPTIONS = [
         check=(v, s) -> flexible_demand_settings(v, s["horizon"])),
     option("zonal_shedding", false, "Load and shedding", raw"""
         `true` adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go unserved inside
-        a zone when a binding interface limits that zone's imports. The `Shed_` units appear among the ThermalStandard
-        results. Default `false`."""),
+        a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds at most its bus's
+        load, after flexible demand has moved any. The `Shed_` units appear among the ThermalStandard results. Default
+        `false`."""),
 
     # --- Thermal units ---
     option("thermal_formulation", "basic_dispatch", "Thermal units", raw"""

@@ -6,7 +6,8 @@
 # step's first hour of that period, so a step can use energy that earlier steps of the period left unused but not energy
 # of later steps; `level_limit` empties the reservoir in the last hour of each period, spilling what is left.
 # HydroPowerSimulations applies a reservoir target only at the end of each step's horizon, so ACORN adds that limit
-# itself: `ACORNProblem` builds the usual template and then `add_period_ends!`.
+# itself: `ACORNProblem` builds the usual template and then `add_period_ends!`. `ACORNProblem` also adds the tie hurdle
+# (`add_tie_hurdle!`, src/neighbors.jl) and the limit on each Shed_ unit (`add_shed_limits!`, src/network_options.jl).
 
 """
     read_hydro_periods(s::SeriesYears, units)
@@ -115,12 +116,16 @@ PSI.get_multiplier_value(::HydroLevelLimitParameter, d::PSY.HydroReservoir, ::Hy
 
 """
 ACORN's decision problem: PowerSimulations' default build, then the period ends of the reservoirs, if the template
-has a HydroReservoir model, and the cost on the flows with the neighbors, if `TIE_HURDLE` is above 0
-(`add_tie_hurdle!` in neighbors.jl).
+has a HydroReservoir model, the cost on the flows with the neighbors, if `TIE_HURDLE` is above 0 (`add_tie_hurdle!` in
+neighbors.jl), and the limit on each Shed_ unit, if the system has any (`add_shed_limits!` in network_options.jl). A
+model built with `rebuild_model` stops the run: PowerSimulations would rebuild it after the first step without these
+additions.
 """
 struct ACORNProblem <: PSI.DefaultDecisionProblem end
 
 function PSI.build_model!(model::PSI.DecisionModel{ACORNProblem})
+    PSI.get_rebuild_model(model) &&
+        error("ACORNProblem does not support rebuild_model: the rebuilt model would lack ACORN's constraints")
     container = PSI.get_optimization_container(model)
     template = PSI.get_template(model)
     sys = PSI.get_system(model)
@@ -128,6 +133,7 @@ function PSI.build_model!(model::PSI.DecisionModel{ACORNProblem})
     haskey(PSI.get_device_models(template), :HydroReservoir) &&
         add_period_ends!(container, PSI.get_model(template, PSY.HydroReservoir), sys)
     TIE_HURDLE[] > 0 && add_tie_hurdle!(container, sys, TIE_HURDLE[])
+    add_shed_limits!(container, sys)
     return
 end
 

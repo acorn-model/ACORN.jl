@@ -122,7 +122,7 @@ With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
 - Reserves: the Reg_Up requirement is 5% of New York's load and the Flex_Up requirement 10% of New York's available
   wind and solar, and only units at New York's buses can provide them.
 - Shedding: `"nodes"` needs `zonal_shedding: true`. A `Shed_<bus>` unit at each external load bus serves unserved
-  neighbor load at `load_shed_penalty`, the same penalty as New York's.
+  neighbor load, up to the bus's load in each hour, at `load_shed_penalty`, the same penalty as New York's.
 
 A run with `"nodes"` needs these files besides those of a `"sources"` run.
 
