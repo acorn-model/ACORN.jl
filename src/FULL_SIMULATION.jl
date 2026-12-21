@@ -151,6 +151,7 @@ overlap_days         = options["overlap_days"]
 hydrogen_fuel        = options["hydrogen_fuel"]
 ny_gas_fuel          = options["ny_gas_fuel"]
 rng_fuel_price       = options["rng_fuel_price"]
+save_system          = options["save_system"]
 neighbor_nodes = neighbors_mode == "nodes"
 # $/MWh on the net flow between New York and each neighbor, which ACORNProblem's build reads (add_tie_hurdle! in
 # neighbors.jl)
@@ -966,6 +967,10 @@ if tie_limits_mode == "hourly"
 end
 PSY.set_units_base_system!(sys, UnitSystem.SYSTEM_BASE)
 
+# The System is built, and nothing below changes it before transform_single_time_series! makes the forecasts.
+# ACORN.build_system stops the run here and returns it.
+ACORN.BUILD_ONLY[] && throw(ACORN.SystemBuilt(sys))
+
 #
 ##
 ##
@@ -1008,6 +1013,13 @@ PSY.set_units_base_system!(sys, UnitSystem.SYSTEM_BASE)
 ###############################################################################
 isdir(staging_dir) && rm(staging_dir; recursive=true)
 mkpath(staging_dir)
+# save_system: the System as built, before the forecasts, in three files that go to the year's folder with the results
+# (docs/outputs.md)
+const SYSTEM_FILES = ("system.json", "system_metadata.json", "system_time_series_storage.h5")
+if save_system
+    save_seconds = @elapsed PSY.to_json(sys, joinpath(staging_dir, SYSTEM_FILES[1]); force=true)
+    println("System saved in $(round(save_seconds; digits=1)) s")
+end
 
 solver = if solver_name == "gurobi"
     optimizer_with_attributes(
@@ -1308,7 +1320,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "threads" => solver_threads, "time_limit" => time_limit,
                           "results_detail" => results_detail, "overlap_days" => overlap_days,
                           "hydrogen_fuel" => hydrogen_fuel, "ny_gas_fuel" => ny_gas_fuel,
-                          "rng_fuel_price" => rng_fuel_price,
+                          "rng_fuel_price" => rng_fuel_price, "save_system" => save_system,
                           "flexible_demand" => Dict(c => Dict(pairs(s)) for (c, s) in flexible_demand)),
     ), 2)
 end
@@ -1330,6 +1342,7 @@ end
 # PowerSimulations' results file and serialized problems) ---
 psi_log = joinpath(results.path, "logs", "simulation.log")
 isfile(psi_log) && cp(psi_log, joinpath(results_path, "simulation.log"); force=true)
+save_system && foreach(f -> mv(joinpath(staging_dir, f), joinpath(results_path, f); force=true), SYSTEM_FILES)
 isdir(year_output_dir) && rm(year_output_dir; recursive=true)
 mv(results_path, year_output_dir)
 rm(staging_dir; recursive=true)
