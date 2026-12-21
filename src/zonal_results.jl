@@ -624,9 +624,11 @@ function export_zonal_results(res, sys, path; catalog, ny_zones, load_stages, fl
         defVar(ds, "interface_kind", [is_branch_rating(n) ? "branch" : "interface" for n in interfaces], ("interface",);
                attrib=["long_name" => "branch: a BR_<branch> interface, which limits one branch's flow to its " *
                                       "rating; interface: the others"])
-        put("interface_slack_up_mw", if_up, ("time", "interface"), "MW", "flow above the interface's upper limit")
+        # PowerSimulations' interface limit adds the up slack to the flow and subtracts the down slack, so the up
+        # slack is flow below the lower limit and the down slack flow above the upper limit
+        put("interface_slack_up_mw", if_up, ("time", "interface"), "MW", "flow below the interface's lower limit")
         put("interface_slack_down_mw", if_down, ("time", "interface"), "MW",
-            "flow below the interface's lower limit")
+            "flow above the interface's upper limit")
         if prices !== nothing
             put("lmp_usd_per_mwh", lmp, tz, "USD/MWh", "load-weighted mean of the zone's bus LMPs")
             put("system_lambda_usd_per_mwh", prices.lambda, ("time",), "USD/MWh", "dual of the system balance")
