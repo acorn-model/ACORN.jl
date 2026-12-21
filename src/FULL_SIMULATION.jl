@@ -1136,7 +1136,9 @@ set_service_model!(template_uc,
 
 models = SimulationModels(
     decision_models=[
-        DecisionModel{hydro_energy_periods || tie_hurdle > 0 ? ACORNProblem : PSI.GenericOpProblem}(
+        # ACORNProblem (src/hydro_periods.jl) adds the hydro period ends, the tie hurdle and the Shed_ units' limits
+        DecisionModel{hydro_energy_periods || tie_hurdle > 0 || zonal_shedding ? ACORNProblem :
+                      PSI.GenericOpProblem}(
             template_uc,
             sys,
             name="UC",

@@ -294,6 +294,7 @@ end
 Add a Shed_<bus> unit at each load bus: 0 to the bus's peak load, linear cost `penalty` \$/MWh, no ramp limit. With
 hard interfaces, load in a load pocket (NYC, Long Island) can only go unserved at its own buses: the network slack
 that PSI adds sits at the PTDF reference bus, and its injection would have to cross the same binding interface.
+`add_shed_limits!` limits each unit's output in each hour to its bus's load in that hour after flexible demand.
 Returns a table of the units.
 """
 function add_shed_units!(sys, bus_load, bus_zone, penalty)
@@ -322,6 +323,54 @@ function add_shed_units!(sys, bus_load, bus_zone, penalty)
     end
     println("  Added $(nrow(rows)) zonal shedding units at $(penalty) \$/MWh")
     return rows
+end
+
+struct ShedLoadLimitConstraint <: PSI.ConstraintType end
+
+"""
+    add_shed_limits!(container, sys)
+
+For each Shed_<bus> unit (`add_shed_units!`) and hour t of the horizon, limit its output p_t to the bus's load after
+flexible demand: p_t + Σ (d_t - r_t) <= L_t, summed over the bus's flexible demand devices, with d_t, r_t and L_t as
+in src/flexible_demand.jl. L_t is the parameter of the bus's StandardLoad `load_<bus>`, which PowerSimulations updates
+at each step. Without the limit a unit could shed up to the bus's peak load in any hour, and shedding above the hour's
+load would act as generation at the shedding penalty. `ACORNProblem`'s build adds the limit for every value of
+`thermal_formulation`.
+"""
+function add_shed_limits!(container, sys)
+    G, L, F = PSY.ThermalStandard, PSY.StandardLoad, PSY.ShiftablePowerLoad
+    units = [u for u in PSY.get_components(PSY.get_available, G, sys) if startswith(PSY.get_name(u), "Shed_")]
+    isempty(units) && return
+    time_steps = PSI.get_time_steps(container)
+    jm = PSI.get_jump_model(container)
+    p = PSI.get_variable(container, PSI.ActivePowerVariable(), G)
+    load = PSI.get_parameter(container, PSI.ActivePowerTimeSeriesParameter(), L)
+    load_mult = PSI.get_parameter_multiplier_array(container, PSI.ActivePowerTimeSeriesParameter(), L)
+    loads = Set(axes(load_mult)[1])
+    # each bus's flexible demand devices, when the model has them
+    flex = Dict{Int, Vector{String}}()
+    d = r = nothing
+    if PSI.has_container_key(container, FlexLoadDeferred, F)
+        d = PSI.get_variable(container, FlexLoadDeferred(), F)
+        r = PSI.get_variable(container, FlexLoadAdded(), F)
+        for n in axes(d)[1]
+            push!(get!(flex, PSY.get_number(PSY.get_bus(PSY.get_component(F, sys, n))), String[]), n)
+        end
+    end
+    con = PSI.add_constraints_container!(container, ShedLoadLimitConstraint(), G, PSY.get_name.(units), time_steps)
+    for u in units
+        name, b = PSY.get_name(u), PSY.get_number(PSY.get_bus(u))
+        ln = "load_$(b)"
+        ln in loads || error("zonal_shedding: $(name) has no load $(ln) at its bus to limit its output")
+        refs = PSI.get_parameter_column_refs(load, ln)
+        devs = get(flex, b, String[])
+        for t in time_steps
+            shifted = isempty(devs) ? zero(JuMP.AffExpr) : sum(d[n, t] - r[n, t] for n in devs)
+            # the load's multiplier is minus its largest value, since it enters the power balance as a withdrawal
+            con[name, t] = JuMP.@constraint(jm, p[name, t] + shifted <= -load_mult[ln, t] * refs[t])
+        end
+    end
+    return
 end
 
 """
