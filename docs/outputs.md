@@ -42,7 +42,7 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 | `zonal.nc` | always | | the hourly results by zone, below |
 | `unit_summary.csv` | always | unit | below |
 | `results.nc` | `results_detail: "full"` | | PowerSimulations' tables, below |
-| `timing.json` | always | | `schema_version`, `run_name`, `climate_scenario`, `year`, steps, horizon and interval, solver and MIP gap, build, execute and solve seconds, `objective_total`, `flexible_demand_shifted_mwh` (by component, the energy flexible demand moved out of its hour, earlier or later), `overlap` (below), `floors` (by region, `NY` for New York, the floor of each unit that has one as a fraction of its Pmax, from `output_floor` and `ny_output_floor`; null without `full_load_dispatch`), `peak_memory_gb` (the Julia process's peak resident memory, `Sys.maxrss()`, in GB of 2^30 bytes; results written before it was added lack it), `staging_gb` (the staging folder's size at its largest, just before `timing.json` is written, in GB of 2^30 bytes: PowerSimulations' results file, its serialized problems and the run's other outputs; with the folder in memory, it adds to `peak_memory_gb`), `stage_seconds` and `stage_peak_memory_gb` (for `packages`, `system`, `build`, `execute` and `post_process`: each stage's own seconds, the first starting at the script's first line, and the process's peak memory up to the stage's end), `julia_threads`, `solver_package_version` (HiGHS.jl's or Gurobi.jl's), and the run's options, including `output_floor`, `ny_output_floor`, `ny_load_multiplier`, `results_detail`, `warm_start`, `branch_flow_limits`, `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`), `branch_rating_interfaces` (the number of `BR_` interfaces in `interfaces.csv`), `monitored_branches` and `monitored_branch_count` (the number of monitored branches, counting each circuit of a parallel pair; every branch with `"all"`), `threads`, `results_cache_mib`, `time_limit`, `overlap_days`, `hydrogen_fuel`, `ny_gas_fuel` and `rng_fuel_price`; results written before these fields and options were added lack them |
+| `timing.json` | always | | `schema_version`, `run_name`, `climate_scenario`, `year`, steps, horizon and interval, solver and MIP gap, build, execute and solve seconds, `objective_total`, `flexible_demand_shifted_mwh` (by component, the energy flexible demand moved out of its hour, earlier or later), `overlap` (below), `floors` (by region, `NY` for New York, the floor of each unit that has one as a fraction of its Pmax, from `output_floor` and `ny_output_floor`; null without `full_load_dispatch`), `peak_memory_gb` (the Julia process's peak resident memory, `Sys.maxrss()`, in GB of 2^30 bytes; results written before it was added lack it), `staging_gb` (the staging folder's size at its largest, just before `timing.json` is written, in GB of 2^30 bytes: PowerSimulations' results file, its serialized problems and the run's other outputs; with the folder in memory, it adds to `peak_memory_gb`), `stage_seconds` and `stage_peak_memory_gb` (for `packages`, `system`, `build`, `execute` and `post_process`: each stage's own seconds, the first starting at the script's first line, and the process's peak memory up to the stage's end), `julia_threads`, `solver_package_version` (HiGHS.jl's or Gurobi.jl's), and the run's options, including `output_floor`, `ny_output_floor`, `ny_load_multiplier`, `results_detail`, `warm_start`, `branch_flow_limits`, `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`), `branch_rating_interfaces` (the number of `BR_` interfaces in `interfaces.csv`), `monitored_branches` and `monitored_branch_count` (the number of monitored branches, counting each circuit of a parallel pair; every branch with `"all"`), `threads`, `results_cache_mib`, `time_limit`, `overlap_days`, `hydrogen_fuel`, `ny_gas_fuel`, `rng_fuel_price` and `save_system`; results written before these fields and options were added lack them |
 | `status.json` | always | | `run_status`, PowerSimulations' final status |
 | `simulation.log` | always | | PowerSimulations' log |
 | `optimizer_stats.csv` | always | step | PowerSimulations' optimizer statistics: objective, termination status, solve time, MIP gap |
@@ -68,9 +68,11 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 | `ptdf.csv` | `price_duals` | branch | `branch`, then one column per bus number: the branch's PTDF |
 | `interface_branches.csv` | `price_duals` | interface and branch | `interface`, `branch`, `direction` |
 | `tie_branches.csv` | `price_duals` with `tie_hurdle` | neighbor and border branch | `neighbor`, `branch`, `direction` (1 when the branch's flow from its from-bus counts as flow into New York) |
+| `system.json`, `system_metadata.json`, `system_time_series_storage.h5` | `save_system` | | the PowerSystems System the run built, below |
 
 After a run, `scripts/co2_attribution.jl` adds `co2_summary.csv`, `co2_hourly.csv` and `co2_accounting.csv` to the
-year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, and `scripts/price_summary.jl` adds
+year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, `scripts/transmission_security_margin.jl` adds
+`security_margin.csv`, or `security_margin_nyiso.csv` with `--nyiso`, and `scripts/price_summary.jl` adds
 `price_summary.csv` and, with `--hours`, `penalty_hours.csv` (below).
 
 In `timing.json`, `steps` is the number of the year's steps (the window's), and `objective_total` and
@@ -81,6 +83,15 @@ and `warmup_solve_seconds` (the warm-up steps, simulated before the year or wind
 `output_start` and `output_hours` (the first hour of the outputs and their number of hours). With `overlap_days`, the
 year starts with the backlog that the warm-up steps leave, so in `flexible_demand.csv`, `deferred_mwh` - `added_mwh`
 equals `backlog_end_mwh` less that starting backlog (`export_flexible_demand`).
+
+With `save_system`, the year's folder holds the System as the run built it, before the script turned its time
+series into the forecasts that PowerSimulations reads: the network, units, interfaces and hourly series, with the
+options that set them applied. Options that set the formulation or the solver, such as `tie_hurdle` and
+`branch_formulation`, take effect only when PowerSimulations builds the problem, so the System doesn't hold them. The
+series cover the whole year whatever `start_step` and `max_steps` select, and with `overlap_days` they include the
+days of the neighboring years. `PowerSystems.System(path)` loads the System from the path of `system.json`; the three
+files must stay together. `ACORN.build_system` builds the same System without simulating. The save, a few seconds for a
+year, counts in `timing.json`'s `system` stage, and the three files count in `staging_gb`.
 
 The docstrings of `export_network_flows` and `export_curtailment` (`src/post_process.jl`), `export_neighbors`
 (`src/neighbors.jl`), `write_price_inputs` (`src/network_options.jl`) and `export_flexible_demand`
@@ -564,6 +575,94 @@ in `zonal.nc`, then the year). Months the run did not simulate have rows of 0.
 
 With any storage that holds hydrogen only within the period, the shortfall and surplus would fall between the two
 pairs. The script prints New York's row for the year.
+
+## security_margin.csv
+
+The run does not write this file, so it does not change the results schema either.
+
+`julia --project=. scripts/transmission_security_margin.jl <year folder> ...` reads a year's `zonal.nc`,
+`unit_summary.csv`, `ties.csv` and, with `neighbors: "nodes"`, `neighbor_ties.csv` and `branches.csv`, and writes
+`security_margin.csv` (or `security_margin_nyiso.csv`, below) beside them, using `ACORN.transmission_security_margin`
+and `ACORN.security_margin_summary` (`src/queries/transmission_security_margin.jl`). It gives New York City's hourly
+N-1-1-0 transmission security margin by the method NYISO uses in its Reliability Needs Assessments and Short-Term
+Assessments of Reliability. N-1-1-0 means two contingencies, one after the other, and a return to normal limits after
+the second; requirement R1 of rule G.1 of the New York State Reliability Council reads "Certain areas of the Con Edison
+system shall be designed and operated for the occurrence of a second contingency."
+
+The margin is the AC import limit into the city after the two losses, less the sources lost with them (NYISO's loss of
+source), plus the city's own resources and its imports from outside New York, less its load. A negative margin is a
+deficiency: after the two losses, the city would need that many more MW of resources, or would have to shed that much
+load. NYISO holds most of its margin's values at the peak hour's. The query does not rerun the model: it takes the
+run's load, its available wind, solar and hydro power, and, without `--nyiso`, its imports and its stored energy hour
+by hour, and counts the thermal units at their Pmax derated by a forced outage rate, whatever the run dispatched.
+
+In each hour, the margin is the smallest of the contingency pairs' margins, as NYISO uses the most limiting pair. The
+pairs for New York City (`ACORN.NYC_CONTINGENCIES`) come from NYISO's 2026 Reliability Needs Assessment, for its
+planned system of 2030 to 2036, and from its 2026 second-quarter Short-Term Assessment of Reliability, for the system
+without CHPE:
+
+| Pair | Import limit, summer / winter (MW) | Lost unit, summer / winter (MW) | Lost imports |
+|---|---|---|---|
+| CHPE, then Ravenswood 3 | 4,814 / 4,814 | 988 / 977 | the Source `HQ_J` (CHPE), at its hourly import |
+| Ravenswood 3, then Mott Haven-Rainey (Q12) in summer or Dunwoodie-Mott Haven (72) in winter | 3,889 / 3,864 | 988 / 977 | none |
+
+Each import limit is NYISO's "Total J AC Import": its "I+K to J" limit after the pair plus its line "ABC PARs to J",
+-11 MW. NYISO gives no winter limit for the CHPE pair, since it schedules CHPE at 0 MW in winter; ACORN uses the summer
+limit in winter as well, which overstates this pair's winter margin if the winter limit is lower. The summer limit of
+the second pair is for the system without CHPE, and ACORN applies it in every summer hour, including the hours when
+CHPE imports. ACORN's units are GenX's clusters, and a cluster may hold several units, so the query cannot find the
+largest single unit in the city. It warns when a thermal cluster there has a Pmax above the pairs' smallest lost unit,
+since a single unit that large would be a larger loss than the pairs assume. The summer period is May to October,
+NYISO's summer capability period, and the winter period November to April.
+
+The imports from outside New York are the run's: CHPE (the Source `HQ_J`), HTP and VFT, the city's only such ties in
+ACORN's network. The ABC lines are not modeled, so their -11 MW enters only through the import limit. After a pair's
+lost imports, what remains counts as 0 if it is a net export, assuming that exports could be cut after the two losses,
+as NYISO allows HVDC and phase angle regulator control between contingencies. NYISO counts its net ICAP external
+imports instead, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter, when it schedules CHPE at 0 MW.
+
+Storage counts as in NYISO's method except for its starting energy: it does not discharge until the margin is
+negative, and through each run of negative hours it discharges the smaller of its power and the deficit until it is
+empty. NYISO starts storage full on the peak day; ACORN starts each run of negative hours with the energy the run had
+stored at the end of the hour before.
+
+With `--nyiso`, the script counts imports and storage as NYISO does, and writes `security_margin_nyiso.csv` (and,
+with `--hourly`, `security_margin_nyiso_hourly.csv`), so that both versions can sit in the year's folder. The imports
+are NYISO's in every hour of a season, and the CHPE pair loses CHPE's 1,250 MW in summer and nothing in winter.
+Storage is full at the start of each day and does not recharge during the day, as on NYISO's peak day; full is, for
+each storage type, the most energy the run stored in the city, which is that type's energy capacity if the run filled
+it at some hour. `--nyiso` works with the pairs for New York City only; for other pairs,
+`ACORN.transmission_security_margin` takes `imports`, `fixed_imports_mw`, `storage_start` and each pair's
+`fixed_lost_import_mw`.
+
+The script takes these options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--zones` | `J` | the zones of the locality, the area whose margin is computed, separated by commas (NYISO's New York City locality is Zone J) |
+| `--contingencies` | the pairs for New York City | a CSV of pairs, with columns `name`, `import_limit_summer_mw`, `import_limit_winter_mw`, `lost_unit_summer_mw`, `lost_unit_winter_mw` and `lost_imports` (Source names as in `external_interconnects.csv`, or tie names as in `neighbor_ties.csv`, separated by semicolons, each landing in the zones); needed for zones other than J |
+| `--eford` | `0.07,0.06` | the thermal units' forced outage rate (EFORd) in summer and winter: NYISO's EFORd derate for Zone J in 2030 as a share of its line "J Generation" in the 2026 Reliability Needs Assessment, 647 of 9,015 MW in summer and 535 of 9,192 MW in winter. That line includes wind and solar capacity, so the thermal units' own rate is somewhat higher |
+| `--unavailable` | `0,0` | thermal capacity unavailable as well, in MW, in summer and winter, such as the gas-only units without a firm gas contract that NYISO counts as unavailable in winter (1,650 MW in Zone J from 2030 in the 2026 Reliability Needs Assessment) |
+| `--flexible-demand` | off | take the load after flexible demand moves it, `load_after_flex_mw`, in place of `load_mw` |
+| `--nyiso` | off | count NYISO's fixed imports into the city and start storage full each day (above), and write `security_margin_nyiso.csv` |
+| `--hourly` | off | also write the hourly margin as `security_margin_hourly.csv`, with the columns of `ACORN.transmission_security_margin` |
+| `--days` | 5 | the number of days with the lowest margin to print |
+
+The file has one row for each season and one for the year:
+
+| Columns | Meaning |
+|---|---|
+| `period` | "summer", "winter" or "year" |
+| `hours` | the number of the period's hours in the run |
+| `negative_hours_no_storage`, `negative_hours` | the number of hours with a negative margin, without and with storage |
+| `deficit_mwh` | the negative margin with storage, summed over the hours |
+| `longest_run_h` | the longest run of consecutive negative hours with storage |
+| `min_margin_no_storage_mw`, `min_margin_no_storage_time` | the smallest margin without storage, and its hour |
+| `min_margin_mw`, `min_margin_time`, `limiting_pair` | the smallest margin with storage, its hour, and the pair that sets it; when storage covers every deficit of the period, the smallest margin is 0, at the first hour it covers |
+
+The script prints the year's row and the days with the lowest margin, each with its lowest margin without storage.
+Days that tie, such as days when storage covers every deficit and the margin with storage is 0, are listed in order of
+their margin without storage.
 
 ## price_summary.csv and penalty_hours.csv
 

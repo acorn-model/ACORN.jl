@@ -76,6 +76,11 @@ The repository is also the Julia package `ACORN`, which for now runs the same sc
 of `config.env` set, `julia --project=. scripts/run_year.jl <simulation.json> <year>` runs one year, as
 `ACORN.run_script(<simulation.json>, <year>)` does from Julia. `docs/package.md` describes the plan for the package.
 
+`ACORN.build_system(<simulation.json>, <year>)` runs the script until it has built the model's PowerSystems System
+and returns the System without simulating; `ACORN.build_system(<simulation.json>, <year>; path=<file>.json)` also
+saves it to that file, which `PowerSystems.System(<file>.json)` loads. A run with `save_system: true` saves the System
+it built in the year's folder (`docs/outputs.md`).
+
 The model can also run in parallel, one year per job. `run_simulation_parallel.sh` takes the path to `simulation.json`
 (`""` for the run's own) and the number of jobs, and runs the jobs with GNU parallel. To run 4 years in parallel:
 
@@ -135,9 +140,11 @@ emissions under several accounting conventions, and writes `co2_summary.csv`, `c
 `co2_accounting.csv` beside a year's `zonal.nc` (`docs/outputs.md`). `scripts/hydrogen_balance.jl` compares the
 hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
 burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
-`scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the hours in which
-a penalty may set them, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`). Each script's
-docstring or header gives its usage.
+`scripts/transmission_security_margin.jl` computes New York City's hourly N-1-1-0 transmission security margin by
+NYISO's method, and writes its negative hours by season to `security_margin.csv` beside a year's `zonal.nc`
+(`docs/outputs.md`). `scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the
+hours in which a penalty may set them, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
+Each script's docstring or header gives its usage.
 
 `batch/` runs sets of jobs on SLURM clusters and AWS Batch (see `batch/README.md`).
 
