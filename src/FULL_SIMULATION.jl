@@ -373,14 +373,19 @@ if neighbor_nodes
 end
 
 # Interface flow limits: New York's interfaces, and the interface between PJM_East and PJM_Rest, whose branches all
-# join two external buses. That one is built only with the external buses, and its limits stay static.
+# join two external buses. That one is built only with the external buses, and its limits stay static. An interface
+# that also crosses a border branch, as IF_16 (UPNY-SENY) crosses the ISO-NE tie into G (35-73), is built without that
+# branch when the external buses are not.
 built_interfaces = String[]
 neighbor_interfaces = String[]
+built_branches = Set(PSY.get_name.(get_components(ACBranch, sys)))
 for idx = 1:nrow(df_iflim)
     name = "IF_" * string(idx)
     rating_lb  = df_iflim[df_iflim.index.==Int(idx), :rating_lb][1]
     rating_ub  = df_iflim[df_iflim.index.==Int(idx), :rating_ub][1]
     setoflines = df_ifmap[df_ifmap.index.==Int(idx), :mapping]
+    isempty(setoflines) && error("$(name) is in interfaceflow_limits.csv but has no branches in " *
+                                 "interfaceflow_mapping.csv")
     signofline = float(df_ifmap[df_ifmap.index.==Int(idx), :sign])
     ifdict = Dict(zip(string.(setoflines), signofline))
     buses = [parse.(Int, match(r"^(\d+)-(\d+)", String(l)).captures) for l in setoflines]
@@ -390,6 +395,13 @@ for idx = 1:nrow(df_iflim)
             continue
         end
         push!(neighbor_interfaces, name)
+    end
+    unbuilt = filter(!in(built_branches), string.(setoflines))
+    if !isempty(unbuilt)
+        length(unbuilt) == length(setoflines) &&
+            error("$(name): none of its branches ($(join(unbuilt, ", "))) is built")
+        println("  $(name): branch(es) $(join(unbuilt, ", ")) not built, left out of it")
+        foreach(l -> delete!(ifdict, l), unbuilt)
     end
     _build_interface_flow(sys; name, rating_lb, rating_ub, ifdict)
     push!(built_interfaces, name)

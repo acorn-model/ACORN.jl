@@ -3,9 +3,9 @@
 #
 #   (defaults marked *)
 #   transmission_ratings      "static"* | "dynamic" hourly ratios from preprocessing/make_ratings.py:
-#                             interface_ratings_<year>.csv scales the limits of IF_1..IF_13 and line_ratings_<year>.csv
-#                             the ratings of the lines that have their own rating (three border lines; both files in
-#                             TIMESERIES_DIR)
+#                             interface_ratings_<year>.csv scales the limits of New York's interfaces and
+#                             line_ratings_<year>.csv the ratings of the lines that have their own rating (three border
+#                             lines; both files in TIMESERIES_DIR)
 #   tie_limits                "static"* | "hourly"  hourly import and export caps per Source from
 #                             tie_limits_<year>.csv in TIMESERIES_DIR (MW columns <Source>_import, <Source>_export);
 #                             with neighbors "nodes", the caps of ISO-NE's, PJM's and IESO's Sources bind the flows on
@@ -18,7 +18,7 @@
 #                             tie_schedule_<year>.csv in TIMESERIES_DIR (MW, positive into New York, negative out) to
 #                             that column in every hour, at no cost; its tie_limits caps no longer apply
 #                             (attach_source_schedules!). The other Sources are unchanged
-#   internal_interface_slack  true* | false         false makes IF_1..IF_14 hard limits (corridors keep slack)
+#   internal_interface_slack  true* | false         false makes IF_1..IF_16 hard limits (corridors keep slack)
 #   interface_penalty         $/MWh                 cost of an interface slack. Unset: load_shed_penalty applied to a
 #                             per-unit slack, i.e. load_shed_penalty / base_power $/MWh
 #   zonal_shedding            true | false*         a Shed_<bus> unit at every load bus, cost load_shed_penalty $/MWh
@@ -376,7 +376,7 @@ end
 """
     set_interface_models!(template, sys; dynamic, internal_slack, duals)
 
-Set one ServiceModel per interface. The interfaces of interfaceflow_limits.csv (IF_1..IF_14) are
+Set one ServiceModel per interface. The interfaces of interfaceflow_limits.csv (IF_1..IF_16) are
 VariableMaxInterfaceFlow when `dynamic` is true (IF_14's hourly ratio stays 1), with or without slack; the import
 corridors (IF_<area>_corridor) keep ConstantMaxInterfaceFlow with slack; the hourly tie caps (Ties_*) are
 VariableMaxInterfaceFlow with slack.
@@ -515,7 +515,7 @@ uses:
 
 - "rating": a rating in the network data (below 99000 MW), whether the branch keeps it or a `BR_` interface holds it
   (BRANCH_RATINGS);
-- "interface": a branch of a TransmissionInterface: the `BR_` interfaces, `IF_1` to `IF_14`, the corridors and the
+- "interface": a branch of a TransmissionInterface: the `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the
   `Ties_` interfaces;
 - "hourly rating": a column of `line_ratio`, the hourly ratings of transmission_ratings "dynamic";
 - "areas": a branch joining two areas (New York's zones or the neighbor regions), so that the flows between areas in

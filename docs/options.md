@@ -56,7 +56,7 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   monitored branches (`monitored_branch_set` in `src/network_options.jl`). These are the branches whose flows a
   constraint other than a 99999 MW limit uses, the branches that join two zones or regions, and the circuits in parallel
   with another. The first group is every branch with a rating in the network data, every branch of an interface (the
-  `BR_` interfaces, `IF_1` to `IF_14`, the corridors and the `Ties_` interfaces) and every branch with an hourly rating.
+  `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the `Ties_` interfaces) and every branch with an hourly rating.
   The other branches, unrated and within one zone or region, stay in the PTDF network and still carry flow; the option
   relies on the PTDF network model, the only one ACORN builds. `branch_flows.csv` still has every branch: the
   unmonitored branches' flows are computed from the PTDF and the buses' net injections, and the run applies the same
@@ -70,7 +70,7 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   limits of the unmonitored branches, which never bind, and with `price_duals` their duals, which would be 0. The model
   is then smaller, so the solver can stop at a different solution than with `"all"`, both within `mip_gap` of the
   optimum. `"all"` builds every branch's flow.
-- `internal_interface_slack`: `false` makes `IF_1` to `IF_14` hard limits; the import corridors keep their slack.
+- `internal_interface_slack`: `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack.
   Default `true`.
 - `interface_penalty`: the cost of interface slack, in $/MWh. Without it, `load_shed_penalty` is applied to a per-unit
   slack, so an overload costs `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`).
