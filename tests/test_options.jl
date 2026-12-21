@@ -86,6 +86,7 @@ end
         "warm_start" => ("yes", "warm_start must be true or false"),
         "results_detail" => ("nodal", "results_detail must be \"zonal\" or \"full\""),
         "hydrogen_fuel" => ("ammonia", "hydrogen_fuel must be \"hydrogen\" or \"rng\""),
+        "save_system" => ("yes", "save_system must be true or false"),
     ]
     for (key, (value, message)) in cases
         @test_throws message ACORN.read_options(config_with(key => value))
