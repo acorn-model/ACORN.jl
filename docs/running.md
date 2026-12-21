@@ -142,7 +142,9 @@ hydrogen that electrolysis of New York's curtailed wind and solar energy could m
 burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
 `scripts/transmission_security_margin.jl` computes New York City's hourly N-1-1-0 transmission security margin by
 NYISO's method, and writes its negative hours by season to `security_margin.csv` beside a year's `zonal.nc`
-(`docs/outputs.md`). Each script's docstring or header gives its usage.
+(`docs/outputs.md`). `scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the
+hours in which a penalty may set them, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
+Each script's docstring or header gives its usage.
 
 `batch/` runs sets of jobs on SLURM clusters and AWS Batch (see `batch/README.md`).
 

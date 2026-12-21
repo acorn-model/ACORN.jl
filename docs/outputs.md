@@ -71,8 +71,9 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 | `system.json`, `system_metadata.json`, `system_time_series_storage.h5` | `save_system` | | the PowerSystems System the run built, below |
 
 After a run, `scripts/co2_attribution.jl` adds `co2_summary.csv`, `co2_hourly.csv` and `co2_accounting.csv` to the
-year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, and `scripts/transmission_security_margin.jl`
-adds `security_margin.csv`, or `security_margin_nyiso.csv` with `--nyiso` (below).
+year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, `scripts/transmission_security_margin.jl` adds
+`security_margin.csv`, or `security_margin_nyiso.csv` with `--nyiso`, and `scripts/price_summary.jl` adds
+`price_summary.csv` and, with `--hours`, `penalty_hours.csv` (below).
 
 In `timing.json`, `steps` is the number of the year's steps (the window's), and `objective_total` and
 `flexible_demand_shifted_mwh` cover only those steps; `execute_seconds` and `solve_seconds_total` include the warm-up
@@ -662,6 +663,84 @@ The file has one row for each season and one for the year:
 The script prints the year's row and the days with the lowest margin, each with its lowest margin without storage.
 Days that tie, such as days when storage covers every deficit and the margin with storage is 0, are listed in order of
 their margin without storage.
+
+## price_summary.csv and penalty_hours.csv
+
+The run does not write these files, so they do not change the results schema either.
+`julia --project=. scripts/price_summary.jl <year folder> ...` reads a year's `zonal.nc`, from a run made with
+`price_duals`, and writes `price_summary.csv` beside it, using `ACORN.price_summary` (`src/queries/price_summary.jl`).
+With `--hours` it also writes `penalty_hours.csv`, using `ACORN.penalty_hours`. `price_summary.csv` gives each zone's
+prices by month and for the year without the hours in which a penalty may set them.
+
+A price set by shedding or a slack penalty is not a market price. While a `Shed_` unit sheds load, the price at its
+bus is `load_shed_penalty`, and through the system balance and the binding limits the penalty raises the prices of
+other buses too (above). It also raises prices in hours when no penalty is in use: storage's state of charge and
+flexible demand's backlog link the hours of one optimization, which looks `horizon` hours ahead, so a penalty in one
+hour enters the prices of the others. We ran ACORN 1.0.0 on weather year 1994 with the least-cost portfolios of four
+GenX cases, modeled neighbors, flexible demand, hard limits on the interfaces inside New York, and 5,000 $/MWh for
+`load_shed_penalty` and `interface_penalty` (the import corridors' slack). Flagging only the hours with a penalty in
+use left between 4 and 94 hours of the year, depending on the portfolio, in which a New York zone's price was above
+1,000 $/MWh and no reserve was short. All but 3 of those hours were within 24 hours before or after an hour with
+shedding, and in every one New York's flexible demand was moving load.
+
+An hour is flagged when either of these holds:
+
+- a penalty is in use: New York's shedding, the modeled neighbors' shedding, the interfaces' slack or the reference
+  bus's slack, each summed over its zones or interfaces where it has them, is above 0.01 MW;
+- a zone's price, in New York or a modeled neighbor, is above the threshold, 1,000 $/MWh by default.
+
+The threshold is PowerSimulations' penalty on a reserve shortfall with `base_power` 100, lower than the other
+penalties in those runs, and FERC Order No. 831's (2016) cap on offers whose costs are not verified. In those runs the
+costliest unit type was a modeled neighbor's hydrogen units, at 781 $/MWh averaged over a zone's units, so a price
+above the threshold came from a penalty or from congestion, which can raise a bus's price above every unit's cost. The
+test cannot tell the two apart, so it also flags an hour whose price congestion alone raised above the threshold. The
+script warns when a run has a unit type whose cost per MWh in some hour exceeds the threshold; the cost is an average
+over a zone's units of the type, so the warning can miss a costlier unit. The threshold and the cap act on high prices
+only, so a price that a penalty pushed below zero in an hour without a penalty in use is kept.
+
+A reserve shortfall is counted but is not a test of its own: an hour with one is flagged when a penalty is in use or
+its price passes the threshold. In those runs every hour with a reserve shortfall was flagged, so
+`--exclude-reserve-shortfall` changed nothing.
+
+The script takes these options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--threshold` | 1000 | the price, in $/MWh, above which an hour is flagged; `inf` flags by penalties alone |
+| `--cap` | 1000 | the price, in $/MWh, at which each zone's price is capped for `capped_load_weighted_usd_per_mwh`; `none` leaves that column NaN |
+| `--exclude-reserve-shortfall` | off | leave the hours with a reserve shortfall out of the prices too |
+| `--hours` | off | also write `penalty_hours.csv` |
+
+`price_summary.csv` has one row per zone (the zones in `zonal.nc`'s order, the modeled neighbors included, then "NY")
+and period (each month, by the 2019 timestamps in `zonal.nc`, which are UTC, then the year). The prices are
+`lmp_usd_per_mwh`, each zone's mean of its buses' prices weighted by their load before flexible demand moves any; the
+means over hours are weighted by `load_after_flex_mw`. New York's price in an hour is the mean of its zones' prices
+weighted by their loads (the unweighted mean in an hour when they have no load), and its weight is their summed load.
+The weights include load that is shed, so the means over all hours count shed load as if it were consumed. A mean is
+NaN when no hour is kept or the weights sum to 0, so months the run did not simulate have counts of 0 and NaN prices.
+
+| Columns | Meaning |
+|---|---|
+| `zone`, `period` | the zone or "NY"; the month ("Jan" to "Dec") or "year" |
+| `hours`, `flagged_hours`, `reserve_shortfall_hours` | the period's hours, and those flagged or with a reserve shortfall |
+| `mean_usd_per_mwh`, `load_weighted_usd_per_mwh`, `max_usd_per_mwh` | the mean, the load-weighted mean and the highest price over the hours that are kept: those not flagged, and with `--exclude-reserve-shortfall` those without a reserve shortfall |
+| `raw_load_weighted_usd_per_mwh` | the load-weighted mean over all the period's hours, with the prices as the run wrote them |
+| `capped_load_weighted_usd_per_mwh` | the same with each zone's price capped at `--cap`, for costs or revenues that need every hour |
+
+`penalty_hours.csv` has one row per hour:
+
+| Columns | Meaning |
+|---|---|
+| `time` | the hour, by the timestamps in `zonal.nc` |
+| `ny_unserved_mw`, `neighbor_unserved_mw` | load shed in New York's zones and in the modeled neighbors' |
+| `interface_slack_mw` | `interface_slack_up_mw` plus `interface_slack_down_mw`, summed over the interfaces |
+| `reference_slack_mw` | `reference_bus_unserved_mw` plus `reference_bus_excess_mw` |
+| `reserve_shortfall_mw` | `reserve_shortfall_mw` summed over the reserves |
+| `max_lmp_usd_per_mwh` | the highest zonal price |
+| `penalty_in_use`, `above_threshold`, `reserve_shortfall`, `flagged` | whether a penalty is in use, the highest price is above the threshold, a reserve is short, and the hour is flagged (the first or the second) |
+
+For each year folder, the script prints the number of flagged hours and New York's load-weighted price for the year
+three ways: without the flagged hours, over all hours as written, and capped.
 
 ## Changes
 
