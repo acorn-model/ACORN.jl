@@ -508,6 +508,13 @@ const OPTIONS = [
         either way, except with `heat_rate_basis: "lhv"`, which converts the units' heat rates at the ratio of the fuel
         they burn: 1.183 for hydrogen and 1.108 for renewable natural gas.""";
         check=(v, s) -> (v in HYDROGEN_FUELS || error("hydrogen_fuel must be \"hydrogen\" or \"rng\""); v)),
+    option("save_system", false, "Outputs", raw"""
+        `true` saves the PowerSystems System the run built, with its time series, in the year's folder:
+        `system.json`, `system_metadata.json` and `system_time_series_storage.h5`, about 36 MB for a year with
+        `neighbors: "nodes"`. `PowerSystems.System("system.json")` loads it, for analyses that need the run's network,
+        units and series without building them again, such as a resource adequacy assessment. `ACORN.build_system`
+        builds the System without simulating and, with `path`, saves it. Default `false`.""";
+        check=(v, s) -> (v isa Bool || error("save_system must be true or false"); v)),
 ]
 
 # The fewest single-character edits (insertions, deletions, substitutions) that turn string a into string b (the
