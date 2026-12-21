@@ -108,7 +108,7 @@ CSV.read(joinpath(results, "unserved_summary.csv"), DataFrames.DataFrame)
 
 ## Query the results
 
-Two of the package's functions read a results folder. `hydrogen_balance` compares the hydrogen that electrolysis of
+Three of the package's functions read a results folder. `hydrogen_balance` compares the hydrogen that electrolysis of
 New York's curtailed wind and solar energy could make with the hydrogen New York's units burned, for each zone and for
 New York as a whole, by month and for the year:
 
@@ -129,6 +129,9 @@ from the hydrogen New York's units burned in January. With fixed-price trade, as
 emissions, since the model does not represent the neighbors' generators. With modeled neighbors (`"neighbors":
 "nodes"`), imports from ISO-NE, PJM and IESO carry each region's emissions per MWh of its generation in the hour;
 imports from Hydro-Québec still carry none.
+
+`transmission_security_margin` computes New York City's hourly N-1-1-0 transmission security margin by NYISO's
+method, and `security_margin_summary` counts its negative hours by season ([Outputs](outputs.md)).
 
 ## Next steps
 
