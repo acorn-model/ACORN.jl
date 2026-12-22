@@ -108,7 +108,7 @@ CSV.read(joinpath(results, "unserved_summary.csv"), DataFrames.DataFrame)
 
 ## Query the results
 
-Five of the package's functions read a results folder. `hydrogen_balance` compares the hydrogen that electrolysis of
+The package's queries read a results folder. `hydrogen_balance` compares the hydrogen that electrolysis of
 New York's curtailed wind and solar energy could make with the hydrogen New York's units burned, for each zone and for
 New York as a whole, by month and for the year:
 
@@ -135,6 +135,11 @@ method, and `security_margin_summary` counts its negative hours by season ([Outp
 `price_summary` gives each zone's prices without the hours in which a penalty may set them, and `penalty_hours` gives
 each hour's penalties and whether it is flagged. Both need a run made with `"price_duals": true`; the example leaves
 `price_duals` at its default, false ([Outputs](outputs.md)).
+
+`limits_in_shedding` counts the hours each interface is at each of its limits and, of those, the hours in which New York
+sheds load. It needs a run made with `"zonal_shedding": true`; the example leaves that at its default, false.
+`compare_results` gives the totals of two runs of the same hours side by side, with the change in each, such as for one
+portfolio run with two sets of interface limits ([Outputs](outputs.md)).
 
 ## Next steps
 

@@ -5,17 +5,19 @@ For now the package runs the model script `src/FULL_SIMULATION.jl` (`run_script`
 PowerSystems System (`build_system`), checks a run's options and lists the input files it reads (`read_options`,
 `required_inputs`), holds the thermal formulation `ThermalFullLoadDispatch`, and attributes the emissions of New
 York's consumption in a run's results under several accounting conventions (`regional_co2`, `regional_co2_results`,
-`co2_accounting`). Three queries in `src/queries/` compare the hydrogen that electrolysis of curtailed wind and solar
+`co2_accounting`). The queries in `src/queries/` compare the hydrogen that electrolysis of curtailed wind and solar
 energy could make with the hydrogen New York's units burned (`hydrogen_balance`), compute New York City's hourly
-N-1-1-0 transmission security margin by NYISO's method (`transmission_security_margin`), and summarize each zone's
-prices without the hours in which a penalty may set them (`penalty_hours`, `price_summary`).
+N-1-1-0 transmission security margin by NYISO's method (`transmission_security_margin`), summarize each zone's prices
+without the hours in which a penalty may set them (`penalty_hours`, `price_summary`), count the hours each interface is
+at its limits while New York sheds load (`limits_in_shedding`), and set two runs' totals side by side
+(`compare_results`).
 docs/package.md sets the order in which the script's parts become the package's functions.
 """
 module ACORN
 
 import CSV
 import Distributions
-using DataFrames: DataFrame, nrow
+using DataFrames: DataFrame, groupby, nrow
 import Dates
 import InfrastructureSystems as IS
 import JSON
@@ -26,7 +28,8 @@ import PowerSystems as PSY
 import TimeSeries
 
 export run_script, build_system, regional_co2, regional_co2_results, co2_accounting, hydrogen_balance,
-       transmission_security_margin, security_margin_summary, security_margin_days, penalty_hours, price_summary
+       transmission_security_margin, security_margin_summary, security_margin_days, penalty_hours, price_summary,
+       limits_in_shedding, compare_results
 
 const SCRIPT = joinpath(@__DIR__, "FULL_SIMULATION.jl")
 
@@ -39,6 +42,7 @@ include("regional_co2.jl")
 include("regional_co2_results.jl")
 include(joinpath("queries", "hydrogen_balance.jl"))
 include(joinpath("queries", "price_summary.jl"))
+include(joinpath("queries", "limits_in_shedding.jl"))
 include(joinpath("model", "heat_rate_basis.jl"))   # after hydrogen_balance.jl, whose heating values it takes
 include(joinpath("queries", "transmission_security_margin.jl"))
 
