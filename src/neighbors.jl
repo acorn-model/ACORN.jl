@@ -101,7 +101,7 @@ end
 
 The MW that `monthly_factors.csv` in `dir` adds to each region's load in every hour of a month, as a Dict from each
 region of `regions` to a Dict from month (1-12) to MW: the file's optional column `add_mw`, by region and month as
-`neighbor_factors` reads `factor`, or 0 in every month if the file has no `add_mw` column. genx-tools writes it for a
+`neighbor_factors` reads `factor`, or 0 in every month if the file has no `add_mw` column. GenXTools writes it for a
 region whose growth is added to its load instead of scaling it.
 """
 function neighbor_adders(dir, regions)

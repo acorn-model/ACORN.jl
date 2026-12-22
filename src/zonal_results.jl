@@ -12,8 +12,8 @@ const MERGED_TYPES = ["wind", "solar"]
 # The types with an available power in each hour; the part of it not dispatched is curtailment
 const CURTAILABLE_TYPES = ["hydro", "wind_onshore", "wind_offshore", "solar_upv", "wind", "solar"]
 const STORAGE_TYPES = ["battery", "pumped_hydro"]
-# The values of a wind unit's `technology`, and the name prefixes that genx-tools gives wind units after GenX's
-# technologies (src/genx.jl in acorn-model/genx-tools)
+# The values of a wind unit's `technology`, and the name prefixes that GenXTools gives wind units after GenX's
+# technologies (src/genx.jl in acorn-model/GenXTools.jl)
 const WIND_TECHNOLOGIES = Dict("offshore_wind" => "wind_offshore", "onshore_wind" => "wind_onshore")
 const WIND_NAME_PREFIXES = ("offshorewind_" => "wind_offshore", "landbasedwind_" => "wind_onshore",
                             "onshore_wind_turbine_" => "wind_onshore")
@@ -39,7 +39,7 @@ end
     thermal_type(unit_type, fuel)
 
 The generation type of a thermal unit from its `UnitType` and `FuelType` (thermal_config.csv): `nuclear` for
-`FuelType` Nuclear or Uranium (as genx-tools writes the neighbors' nuclear) or `UnitType` Nuclear; `hydrogen` and
+`FuelType` Nuclear or Uranium (as GenXTools writes the neighbors' nuclear) or `UnitType` Nuclear; `hydrogen` and
 `coal` by fuel; `gas_oil_steam` for a steam turbine burning natural gas or oil; `oil` for any other unit
 burning Fuel Oil 2, Fuel Oil 6 or Kerosene; `gas_cc` for a combined cycle burning natural gas or renewable natural gas
 (`FuelType` rng); `gas_ct` for a combustion turbine, jet engine or internal combustion engine burning either;
@@ -81,8 +81,8 @@ One row per unit that the model dispatches, from the tables that build them (con
 solar unit, whose `technology` is its kind (merge_by_bus), has the type `wind` or `solar`. Fuel is counted for New
 York's thermal and hydrogen units, as in co2_by_unit.csv, and for the neighbors' thermal units whose fuel has a CO2
 factor and that have a `fuel_price_column` or, with a constant marginal cost (COST_1), a positive heat rate
-(HeatRateLM_1), such as genx-tools' units burning hydrogen (`FuelType` Hydrogen, read as "hydrogen") or renewable
-natural gas (`FuelType` rng). The neighbors' nuclear and biomass units, as genx-tools writes them, have a constant cost
+(HeatRateLM_1), such as GenXTools' units burning hydrogen (`FuelType` Hydrogen, read as "hydrogen") or renewable
+natural gas (`FuelType` rng). The neighbors' nuclear and biomass units, as GenXTools writes them, have a constant cost
 and a heat rate, but their fuels (Uranium, Biomass) have no CO2 factor, so their fuel is not counted. A counted fuel
 "hydrogen", New York's or a neighbor's, becomes `hydrogen_fuel`: "hydrogen", or "rng" for renewable natural gas, whose
 CO2 is biogenic (BIOGENIC_CO2_KG_PER_MMBTU); FULL_SIMULATION.jl checks the option. The Shed_ units, the Sources and
@@ -142,7 +142,7 @@ function unit_catalog(; thermal, nuclear, hydrogen, hydro_large, hydro_cap, wind
                 priced = !ismissing(r.fuel_price_column) && !isempty(strip(string(r.fuel_price_column)))
                 # build_neighbors! accepts a priced unit whose fuel ACORN does not know (with a warning); its fuel
                 # and CO2 are not counted. A unit with a constant cost counts its fuel if ACORN knows the fuel and the
-                # unit has a heat rate. genx-tools' Hydrogen is ACORN's hydrogen, which hydrogen_fuel relabels below.
+                # unit has a heat rate. GenXTools' Hydrogen is ACORN's hydrogen, which hydrogen_fuel relabels below.
                 fuel = string(r.FuelType)
                 lowercase(fuel) == "hydrogen" && (fuel = "hydrogen")
                 known = haskey(CO2_KG_PER_MMBTU, fuel)
@@ -161,7 +161,7 @@ function unit_catalog(; thermal, nuclear, hydrogen, hydro_large, hydro_cap, wind
         error("cannot tell offshore from onshore wind for these wind units: " *
               "$(join(first(untyped_wind, 5), ", "))$(length(untyped_wind) > 5 ? ", ..." : ""). Give each a " *
               "technology of offshore_wind or onshore_wind in config/gen/wind_config.csv (or " *
-              "config/neighbors/renewable_config.csv), or leave technology empty and start the name as genx-tools " *
+              "config/neighbors/renewable_config.csv), or leave technology empty and start the name as GenXTools " *
               "does: " * join(first.(WIND_NAME_PREFIXES), "..., ") * "...")
     allunique(cat.unit) || error("unit names repeat across the generator tables: " *
                                  join(unique(cat.unit[nonunique(cat[!, [:unit]])]), ", "))

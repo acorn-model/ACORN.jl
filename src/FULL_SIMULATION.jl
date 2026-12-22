@@ -255,7 +255,7 @@ end
 df_nuclear  = CSV.read(joinpath(gen_dir, "nuclear_config.csv"), DataFrame)
 nrow(df_nuclear) == 0 || ("COST_1" in names(df_nuclear) && !any(ismissing, df_nuclear.COST_1)) ||
     error("$(joinpath(gen_dir, "nuclear_config.csv")) needs a COST_1 column with each unit's marginal cost in " *
-          "\$/MWh (genx-tools' build writes it from the GenX case)")
+          "\$/MWh (GenXTools' build writes it from the GenX case)")
 df_hydro    = CSV.read(joinpath(gen_dir, "hydro_config.csv"),   DataFrame)
 df_storage  = CSV.read(joinpath(gen_dir, "storage_config.csv"), DataFrame)
 df_wind       = CSV.read(joinpath(gen_dir, "wind_config.csv"),      DataFrame)
