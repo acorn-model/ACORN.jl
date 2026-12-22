@@ -58,7 +58,11 @@ end
         "neighbors" => ("ties", "neighbors must be \"sources\" or \"nodes\""),
         "neighbor_ev" => (1, "neighbor_ev must be true or false, not 1"),
         "neighbor_renewables" => ("zone", "neighbor_renewables must be \"units\" or \"bus\", not \"zone\""),
-        "tie_limits" => ("daily", "tie_limits must be \"static\" or \"hourly\""),
+        "tie_limits" => ("daily", "tie_limits must be \"rna2026\" or \"rna2020\" or the name of a file of hourly " *
+                                  "caps ending in \"_{year}.csv\""),
+        "tie_limits" => ("_{year}.csv", "tie_limits must be"),
+        "interface_limits" => ("nyiso", "interface_limits must be \"rna2026\" or \"rna2020\" or the name of a CSV " *
+                                        "file in the run's config/grid, not \"nyiso\""),
         "neighbor_tie_caps" => ("daily", "neighbor_tie_caps must be \"static\" or \"hourly\""),
         "source_schedules" => ("hourly", "source_schedules must be \"none\" or \"fixed\""),
         "export_price" => (-1, "export_price must be a non-negative number (\$/MWh)"),
@@ -174,13 +178,102 @@ reasons(files) = Dict(basename(f.path) => f.reason for f in files)
     @test sprint(ACORN.print_missing_inputs, absent) == "  every run:\n    $(joinpath(dir, "wind_1983.csv"))\n"
 end
 
+@testset "interface_limits and tie_limits: ACORN 1.2's values" begin
+    @test (@test_logs (:warn, r"tie_limits \"hourly\" is ACORN 1.2's value") ACORN.read_options(
+        config_with("tie_limits" => "hourly")))["tie_limits"] == "tie_limits_{year}.csv"
+    @test (@test_logs (:warn, r"tie_limits \"static\" is ACORN 1.2's value") ACORN.read_options(
+        config_with("tie_limits" => "static")))["tie_limits"] == "static"
+    nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
+    @test (@test_logs (:warn, r"neighbor_tie_caps is ACORN 1.2's option") ACORN.read_options(
+        config_with(nodes..., "tie_limits" => "tie_limits_{year}.csv", "neighbor_tie_caps" => "static")))[
+        "neighbor_tie_caps"] == "static"
+    @test_logs (:warn, r"neighbor_tie_caps is ACORN 1.2's option") (:warn, r"this run ignores it") ACORN.read_options(
+        config_with(nodes..., "neighbor_tie_caps" => "hourly"))
+    @test ACORN.read_options(TEST_RUN)["neighbor_tie_caps"] === nothing
+    # 1.2's "hourly" with neighbors "nodes" keeps 1.2's default of neighbor_tie_caps; the new name doesn't
+    @test (@test_logs (:warn, r"tie_limits \"hourly\".*keeps ACORN 1.2's hourly caps") ACORN.read_options(
+        config_with(nodes..., "tie_limits" => "hourly")))["neighbor_tie_caps"] == "hourly"
+    @test (@test_logs ACORN.read_options(config_with(nodes..., "tie_limits" => "tie_limits_{year}.csv")))[
+        "neighbor_tie_caps"] === nothing
+    @test ACORN.is_tie_file("caps_{year}.csv") && ACORN.tie_series("caps_{year}.csv") == "caps"
+    @test !ACORN.is_tie_file("rna2026")
+    # a file of interface limits is read from config/grid
+    files = inputs_for(config_with("interface_limits" => "genx_limits.csv"))
+    @test reasons(files)["genx_limits.csv"] == "interface_limits \"genx_limits.csv\""
+    @test length(inputs_for(config_with("interface_limits" => "interfaceflow_limits.csv"))) == 27
+end
+
+@testset "the interface and tie tables" begin
+    grid = joinpath(REPO, "runs", "test_run", "config", "grid")
+    run_table = ACORN.CSV.read(joinpath(grid, "interfaceflow_limits.csv"), ACORN.DataFrame)
+    # test_run's interfaces are rna2026's, and its IF_14 (PJM_East-PJM_Rest) isn't in the tables
+    df = @test_logs redirect_stdout(() -> ACORN.interface_limits(run_table, "rna2026", grid), devnull)
+    @test df.rating_lb == run_table.rating_lb && df.rating_ub == run_table.rating_ub
+    @test occursin("IF_14 (PJM_East-PJM_Rest) from interfaceflow_limits.csv",
+                   printed(() -> ACORN.interface_limits(run_table, "rna2026", grid)))
+    for name in ACORN.LIMIT_TABLES
+        t = ACORN.interface_table(name)
+        @test sort(t.zones) == sort(filter(!=("PJM_East-PJM_Rest"), string.(run_table.zones)))
+        @test all(t.rating_lb .<= 0 .<= t.rating_ub)
+    end
+    df = @test_logs (:warn, r"replaces limits of interfaceflow_limits.csv that differ") redirect_stdout(
+        () -> ACORN.interface_limits(run_table, "rna2020", grid), devnull)
+    @test df.rating_ub[df.zones .== "A-B"] == [2200.0] && df.rating_ub[df.zones .== "PJM_East-PJM_Rest"] == [10778.0]
+    # a file replaces the run's table
+    file = joinpath(mktempdir(), "limits.csv")
+    ACORN.CSV.write(file, ACORN.interface_table("rna2020"))
+    @test_throws "lists other interfaces" redirect_stdout(
+        () -> ACORN.interface_limits(run_table, basename(file), dirname(file)), devnull)
+    # and must not force a flow: rating_lb <= 0 <= rating_ub
+    bad = copy(run_table)
+    bad.rating_lb = Float64.(bad.rating_lb)
+    bad.rating_lb[1] = 2050.0
+    ACORN.CSV.write(file, bad)
+    @test_throws "interfaces 1 need rating_lb <= 0 <= rating_ub" redirect_stdout(
+        () -> ACORN.interface_limits(run_table, basename(file), dirname(file)), devnull)
+
+    branches = ACORN.CSV.read(joinpath(grid, "branch_config.csv"), ACORN.DataFrame)
+    buses = ACORN.CSV.read(joinpath(grid, "bus_config.csv"), ACORN.DataFrame)
+    external = Set(buses.busIdx[in.(string.(buses.zone), Ref(("ISONE", "PJM_East", "PJM_Rest", "IESO")))])
+    # the branches and links between New York and a neighbor, which FULL_SIMULATION.jl requires a table to cover
+    border = Set(["$(f)-$(t)" for (f, t) in zip(branches.from, branches.to) if (f in external) != (t in external)])
+    hvdc = ACORN.CSV.read(joinpath(grid, "hvdc_config.csv"), ACORN.DataFrame)
+    links = Set([string(h.name) for h in eachrow(hvdc) if h.status != 0 && (h.from_bus in external) != (h.to_bus in external)])
+    @test length(border) == 8 && length(links) == 4
+    ext = ACORN.CSV.read(joinpath(grid, "external_interconnects.csv"), ACORN.DataFrame)
+    sources = Dict("Source_$(r.name)_$(r.bus_id)" => string(r.interface) for r in eachrow(ext))
+    # each fixed-price cap: the ties' limits summed, within the group's
+    parts = Dict("Source_NEISO_37" => (["NEISO_F", "NEISO_G"], "NEISO"), "Source_NEISO_HVDC_80" => (["NEISO_HVDC"], ""),
+                 "Source_IESO_54" => (["IESO_A", "IESO_D"], "IESO"), "Source_PJM_66" => (["PJM_66"], ""),
+                 "Source_PJM_67" => (["PJM_67"], ""), "Source_PJM_75" => (["PJM_75"], ""),
+                 "Source_PJM_HVDC_Neptune_79" => (["PJM_Neptune"], ""),
+                 "Source_PJM_HTP_VFT_81" => (["PJM_HTP", "PJM_VFT"], ""))
+    for name in ACORN.LIMIT_TABLES
+        t = ACORN.tie_table(name)
+        modeled = Dict(r.name => r for r in eachrow(t) if r.applies_to == "modeled")
+        covered = Set(tie for r in values(modeled) for tie in ACORN.row_ties(r))
+        @test covered == union(border, links)
+        fixed = filter(r -> r.applies_to == "fixed_price", t)
+        # every Source but Hydro-Québec's, once
+        @test sort(fixed.ties) == sort([s for (s, area) in sources if area != "HQ"])
+        for r in eachrow(fixed)
+            ties, group = parts[r.ties]
+            for (col, mw) in ((:import_mw, r.import_mw), (:export_mw, r.export_mw))
+                cap = sum(modeled[x][col] for x in ties)
+                isempty(group) || (cap = min(cap, modeled[group][col]))
+                @test mw == cap
+            end
+        end
+    end
+end
+
 @testset "required_inputs: options that read files" begin
-    files = inputs_for(config_with("transmission_ratings" => "dynamic", "tie_limits" => "hourly",
+    files = inputs_for(config_with("transmission_ratings" => "dynamic", "tie_limits" => "tie_limits_{year}.csv",
                             "source_schedules" => "fixed", "hydro_energy_periods" => true,
                             "thermal_formulation" => "full_load_dispatch", "thermal_derating" => 0.9))
     r = reasons(files)
     @test r["interface_ratings_1983.csv"] == r["line_ratings_1983.csv"] == "transmission_ratings \"dynamic\""
-    @test r["tie_limits_1983.csv"] == "tie_limits \"hourly\""
+    @test r["tie_limits_1983.csv"] == "tie_limits \"tie_limits_{year}.csv\""
     @test r["tie_schedule_1983.csv"] == "source_schedules \"fixed\""
     @test r["hydro_periods_1983.csv"] == "hydro_energy_periods true"
     @test r["temperature_1983.csv"] == "thermal_derating 0.9"
@@ -226,12 +319,13 @@ end
 @testset "required_inputs: overlap_days" begin
     dir = mktempdir()
     touch_all(dir, vcat(core(1982), core(1983), ["tie_limits_1983.csv", "line_ratings_1983.csv"]))
-    config = config_with("overlap_days" => 7, "tie_limits" => "hourly", "transmission_ratings" => "dynamic")
+    config = config_with("overlap_days" => 7, "tie_limits" => "tie_limits_{year}.csv",
+                         "transmission_ratings" => "dynamic")
     files = inputs_for(config; series_dir=dir)
     r = reasons(files)
     # 1982 has every core series, so each series the run reads is also read for 1982; 1984 has none, so no overlap
     @test r["wind_1982.csv"] == "every run (overlap_days 7, 1982)"
-    @test r["tie_limits_1982.csv"] == "tie_limits \"hourly\" (overlap_days 7, 1982)"
+    @test r["tie_limits_1982.csv"] == "tie_limits \"tie_limits_{year}.csv\" (overlap_days 7, 1982)"
     @test !any(f -> occursin("1984", basename(f.path)), files)
     # line_ratings_1983.csv exists, so the run reads line_ratings for 1982 too
     @test only(f for f in files if endswith(f.path, "line_ratings_1982.csv")).required
@@ -272,7 +366,8 @@ end
         "$(job),b,test_run,v$(job),historical,1983,site,$(quoted(series)),$(quoted(options)),b/$(job)"
     write(manifest, join([header,
         row(0, ["time_series/historical"], Dict()),
-        row(1, ["time_series/historical"], Dict("transmission_ratings" => "dynamic", "tie_limits" => "hourly")),
+        row(1, ["time_series/historical"], Dict("transmission_ratings" => "dynamic",
+                                                "tie_limits" => "tie_limits_{year}.csv")),
         row(2, ["time_series/historical", "time_series/ratings"], Dict()),
         row(3, ["time_series/historical"], Dict("tie_limit" => "hourly")),
         row(4, ["time_series/historical"], Dict("overlap_days" => 1))], "\n") * "\n")
@@ -282,7 +377,7 @@ end
     @test !occursin("job 0 ", text) && !occursin("job 4 ", text)
     @test occursin("job 1 (test_run, v1, historical, 1983):\n  2 of 30 input files missing (series folders: " *
                    "time_series/historical)\n  transmission_ratings \"dynamic\":\n    interface_ratings_1983.csv\n" *
-                   "  tie_limits \"hourly\":\n    tie_limits_1983.csv\n", text)
+                   "  tie_limits \"tie_limits_{year}.csv\":\n    tie_limits_1983.csv\n", text)
     @test occursin("job 2 (test_run, v2, historical, 1983):\n  series folder time_series/ratings is not under", text)
     @test occursin("job 3 (test_run, v3, historical, 1983):\n  simulation.json: unknown key \"tie_limit\" " *
                    "(did you mean \"tie_limits\"?)", text)
@@ -294,7 +389,7 @@ end
     cp(joinpath(REPO, "runs", "test_run"), joinpath(root, "runs", "test_run"))
     touch_all(joinpath(root, "a"), core(1983))
     touch_all(joinpath(root, "b"), ["tie_limits_1983.csv"])
-    write(manifest, join([header, row(0, ["a", "b"], Dict("tie_limits" => "hourly"))], "\n") * "\n")
+    write(manifest, join([header, row(0, ["a", "b"], Dict("tie_limits" => "tie_limits_{year}.csv"))], "\n") * "\n")
     out = IOBuffer()
     @test CheckInputs.check_manifest(manifest, root; io=out) == 1
     @test occursin("  fuel_price_file:\n    time_series/fuelPriceWeekly_2023.csv\n", String(take!(out)))

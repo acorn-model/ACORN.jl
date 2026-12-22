@@ -11,8 +11,9 @@ is positive, "exporting" when negative.
 By default the branches to IESO, PJM_East, PJM_Rest and ISONE are left out. Under DC power flow a path through a
 neighbor carries a fixed share of any transfer between two NY zones, so it cannot route power around a binding NY
 interface; counting it as a connection hides pockets (A+B behind IF_2 in 1983 runs of a 2040 portfolio).
---through-neighbors keeps those branches (cut when IF_IESO_corridor, IF_PJM_corridor or IF_NEISO_corridor binds) and
-those between PJM_East and PJM_Rest (cut when IF_14 binds), for comparison. The script also reads results from before
+--through-neighbors keeps those branches (cut when a tie table's IF_<name>_tie limit on them binds, for runs whose
+timing.json names the table, or else when IF_IESO_corridor, IF_PJM_corridor or IF_NEISO_corridor binds) and those
+between PJM_East and PJM_Rest (cut when IF_14 binds), for comparison. The script also reads results from before
 PJM was split, whose area is PJM.
 
 This tests which limits bind, not prices: two zones on opposite sides of a cut need not have different LMPs. With
@@ -22,6 +23,7 @@ Prints the edges between zones with the limits that can cut each, then, for each
 partitions, the hours each group smaller than NY imports or exports at its limits (groups with 20 h or more), and the
 groups in hours with load shedding.
 """
+import json
 import re
 import sys
 from collections import Counter
@@ -34,11 +36,28 @@ AREAS = ["IESO", "PJM_East", "PJM_Rest", "PJM", "ISONE"]     # PJM: results from
 AREAS_OF_CORRIDOR = {"IF_IESO_corridor": {"IESO"}, "IF_PJM_corridor": {"PJM_East", "PJM_Rest", "PJM"},
                      "IF_NEISO_corridor": {"ISONE"}}
 TOL = 0.999
+TABLES = Path(__file__).resolve().parents[1] / "src" / "data"
 
 
 def bus_pair(name):
     a, b = re.match(r"(\d+)-(\d+)", name).groups()
     return tuple(sorted((int(a), int(b))))
+
+
+def tie_limits_of(results):
+    """The IF_<name>_tie interfaces that hold each border branch, by branch, from the tie table that the run's
+    timing.json names (src/data/tie_limits_<table>.csv), or None for a run without one."""
+    timing = results / "timing.json"
+    table = json.loads(timing.read_text()).get("options", {}).get("tie_table") if timing.exists() else None
+    if table is None:
+        return None
+    rows = pd.read_csv(TABLES / f"tie_limits_{table}.csv")
+    member = {}
+    for r in rows[rows.applies_to == "modeled"].itertuples():
+        for tie in r.ties.split(";"):
+            if re.fullmatch(r"\d+-\d+", tie.strip()):
+                member.setdefault(tie.strip(), set()).add(f"IF_{r.name}_tie")
+    return member
 
 
 def components(edges, cut):
@@ -75,11 +94,15 @@ def main(argv):
             br = br[br.from_zone.isin(NY) & br.to_zone.isin(NY)]
         edges = {r.branch: (r.from_zone, r.to_zone) for r in br.itertuples()}
         member = {}
+        ties = tie_limits_of(d)
         for r in br.itertuples():
             m = set(iface_of.get(bus_pair(r.branch), set()))
-            for c, areas in AREAS_OF_CORRIDOR.items():
-                if (r.from_zone in areas) != (r.to_zone in areas):     # a border branch, not one inside PJM
-                    m.add(c)
+            if ties is not None:
+                m |= ties.get(r.branch, set())
+            else:
+                for c, areas in AREAS_OF_CORRIDOR.items():
+                    if (r.from_zone in areas) != (r.to_zone in areas):     # a border branch, not one inside PJM
+                        m.add(c)
             member[r.branch] = m
         if n == 0:
             print("Edges between zones and the limits that can cut them:")

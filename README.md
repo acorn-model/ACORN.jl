@@ -123,7 +123,8 @@ These are the main keys of `simulation.json`; [docs/options.md](docs/options.md)
 | `flexible_demand` | on | lets 20% of EV load move up to 6 hours earlier or later, and 10% of heat-pump load 4 hours |
 | `hydro_energy_periods` | `false` | `true` limits large hydro's energy per period (a quarter-month) instead of hourly |
 | `transmission_ratings` | `"static"` | `"dynamic"` scales interface and line limits by hourly, weather-dependent ratings |
-| `tie_limits` | `"static"` | `"hourly"` reads hourly import and export limits for the ties |
+| `interface_limits` | `"rna2026"` | interface limits from NYISO's 2026 or 2020 Reliability Needs Assessment, or a file |
+| `tie_limits` | `"rna2026"` | the limits of the ties to ISO-NE, PJM and IESO, from the same assessments or a file |
 | `overlap_days` | `0` | days of the previous year run first, so the year starts from a warmed-up state |
 | `hydrogen_fuel` | `"hydrogen"` | `"rng"` counts the hydrogen units' fuel as renewable natural gas in the CO2 outputs |
 | `ny_gas_fuel` | `"gas"` | `"rng"` has New York's gas units burn renewable natural gas at `rng_fuel_price` ($/MMBtu) |

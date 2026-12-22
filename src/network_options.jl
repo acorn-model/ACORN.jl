@@ -6,14 +6,16 @@
 #                             interface_ratings_<year>.csv scales the limits of New York's interfaces and
 #                             line_ratings_<year>.csv the ratings of the lines that have their own rating (three border
 #                             lines; both files in TIMESERIES_DIR)
-#   tie_limits                "static"* | "hourly"  hourly import and export caps per Source from
-#                             tie_limits_<year>.csv in TIMESERIES_DIR (MW columns <Source>_import, <Source>_export);
-#                             with neighbors "nodes", the caps of ISO-NE's, PJM's and IESO's Sources bind the flows on
-#                             their border branches and links instead (Ties_* interfaces, add_tie_caps! in neighbors.jl)
-#   neighbor_tie_caps         "hourly"* | "static"  with neighbors "nodes" and tie_limits "hourly", "static" builds no
-#                             Ties_* interfaces: the border branches' ratings, the corridors and the links' limits
-#                             (hvdc_config.csv) limit the flows to ISO-NE, PJM and IESO. The HQ Sources keep their
-#                             hourly caps
+#   interface_limits          "rna2026"* | "rna2020" | a CSV file in config/grid  New York's interface limits (limits.jl)
+#   tie_limits                "rna2026"* | "rna2020" | "<name>_{year}.csv"  the ties' limits from NYISO's tables
+#                             (limits.jl; with neighbors "nodes", hard IF_<name>_tie interfaces and the links' limits),
+#                             or hourly import and export caps per Source from <name>_<year>.csv in TIMESERIES_DIR (MW
+#                             columns <Source>_import, <Source>_export; with "nodes", the HQ Sources' only). ACORN 1.2's
+#                             "static" and "hourly" still work until 1.4
+#   neighbor_tie_caps         unset* | "hourly" | "static"  ACORN 1.2's option, until 1.4: with neighbors "nodes" and a
+#                             tie_limits file, "hourly" holds the ties to ISO-NE, PJM and IESO within the file's caps
+#                             (Ties_* interfaces, add_tie_caps! in neighbors.jl) and "static" within the border
+#                             branches' ratings, the corridors and the links' limits (hvdc_config.csv)
 #   source_schedules          "none"* | "fixed"     "fixed" fixes the flow of each Source with a column in
 #                             tie_schedule_<year>.csv in TIMESERIES_DIR (MW, positive into New York, negative out) to
 #                             that column in every hour, at no cost; its tie_limits caps no longer apply
@@ -78,6 +80,9 @@ Set(keys(THERMAL_FORMULATIONS)) == Set(ACORN.THERMAL_FORMULATION_NAMES) ||
     error("THERMAL_FORMULATIONS and ACORN.THERMAL_FORMULATION_NAMES name different formulations")
 
 is_corridor(name) = endswith(name, "_corridor")
+# The interfaces that hold the ties to ISO-NE, PJM and IESO within a tie table's limits (neighbors "nodes"), hard as
+# the branch ratings they replace
+is_tie_limit(name) = startswith(name, "IF_") && endswith(name, "_tie")
 # The interfaces that hold the ties to a neighbor within its hourly caps (neighbors "nodes", tie_limits "hourly",
 # neighbor_tie_caps "hourly")
 is_tie_cap(name) = startswith(name, "Ties_")
@@ -143,15 +148,19 @@ function attach_interface_ratings!(sys, df, file, internal_names; static=String[
 end
 
 """
-    attach_line_ratings!(sys, df, file; dropped=String[])
+    attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
 
 Attach the hourly derating of individual Lines ("dynamic_line_ratings", a fraction of the static rating) from `df`
 (`file`, read with `read_hourly_csv`). Columns for the branches in `dropped` (not built because external_buses is
-false) are skipped.
+false) and in `replaced` (built unrated, since a tie table's limits replace their ratings) are skipped.
 """
-function attach_line_ratings!(sys, df, file; dropped=String[])
-    skipped = intersect(names(df), dropped)
-    isempty(skipped) || println("  No dynamic ratings for $(join(skipped, ", ")): not built without external buses")
+function attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
+    gone = intersect(names(df), dropped)
+    isempty(gone) || println("  No dynamic ratings for $(join(gone, ", ")): not built without external buses")
+    unrated = intersect(names(df), replaced)
+    isempty(unrated) ||
+        println("  No dynamic ratings for $(join(unrated, ", ")): the tie table's limits replace their ratings")
+    skipped = union(gone, unrated)
     for name in setdiff(names(df), skipped)
         line = PSY.get_component(PSY.Line, sys, name)
         line === nothing && error("$file has a column for $name, which is not a Line in the system")
@@ -378,7 +387,8 @@ end
 
 Set one ServiceModel per interface. The interfaces of interfaceflow_limits.csv (IF_1..IF_16) are
 VariableMaxInterfaceFlow when `dynamic` is true (IF_14's hourly ratio stays 1), with or without slack; the import
-corridors (IF_<area>_corridor) keep ConstantMaxInterfaceFlow with slack; the hourly tie caps (Ties_*) are
+corridors (IF_<area>_corridor) keep ConstantMaxInterfaceFlow with slack; a tie table's limits (IF_<name>_tie) and the
+branch ratings (BR_<branch>) are ConstantMaxInterfaceFlow without slack; the hourly tie caps (Ties_*) are
 VariableMaxInterfaceFlow with slack.
 """
 function set_interface_models!(template, sys; dynamic::Bool, internal_slack::Bool, duals::Bool)
@@ -386,12 +396,13 @@ function set_interface_models!(template, sys; dynamic::Bool, internal_slack::Boo
         name = PSY.get_name(iface)
         corridor = is_corridor(name)
         tie_cap = is_tie_cap(name)
-        # a branch's rating stays what the branch's own limits are: static and without slack
-        branch_rating = is_branch_rating(name)
-        formulation = (tie_cap || (dynamic && !corridor && !branch_rating)) ? VariableMaxInterfaceFlow :
+        # a branch's rating stays what the branch's own limits are: static and without slack, as are the tie
+        # table's limits that replace border branches' ratings
+        fixed = is_branch_rating(name) || is_tie_limit(name)
+        formulation = (tie_cap || (dynamic && !corridor && !fixed)) ? VariableMaxInterfaceFlow :
                       ConstantMaxInterfaceFlow
         set_service_model!(template, ServiceModel(PSY.TransmissionInterface, formulation, name;
-            use_slacks=!branch_rating && (corridor || tie_cap || internal_slack),
+            use_slacks=!fixed && (corridor || tie_cap || internal_slack),
             duals=duals ? [InterfaceFlowLimit] : DataType[]))
     end
     return

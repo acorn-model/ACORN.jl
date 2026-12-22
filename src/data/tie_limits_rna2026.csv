@@ -1,0 +1,22 @@
+applies_to,name,ties,import_mw,export_mw,nyiso
+modeled,NEISO_F,29-37,800,800,ISONE to F
+modeled,NEISO_G,35-73,600,800,ISONE to G
+modeled,NEISO,29-37;35-73,1400,1400,New England-New York group (ISONE to D is 0 in the 2020 RNA and has no value in 2026; ACORN has no such tie)
+modeled,NEISO_HVDC,NPX1385CSC,734,744,1385 cable (404 into K; 414 out) and Cross-Sound Cable (330 each way)
+modeled,IESO_A,54-102;54-103,1800,1650,IESO to A (winter; summer 1650 in and 1450 out)
+modeled,IESO_D,48-100,300,300,IESO to D
+modeled,IESO,54-102;54-103;48-100,2100,1800,ON-NY group (winter; summer 1950 in and 1600 out)
+modeled,PJM_66,66-134,600,200,PJMW to C (ACORN's branch from Watercure to Homer City)
+modeled,PJM_67,67-138,300,300,PJM to C (ACORN's branch from Hillside to East Towanda)
+modeled,PJM_75,75-124,705,1000,PJM to G: the 5018 line (1000 each way) and the JK lines (150 into G) within the PJM-G group (705 into G)
+modeled,PJM_Neptune,Neptune,660,0,Neptune into K
+modeled,PJM_HTP,HTP,660,0,HTP into J
+modeled,PJM_VFT,VFT,315,315,VFT into J
+fixed_price,NEISO,Source_NEISO_37,1400,1400,New England-New York group
+fixed_price,NEISO_HVDC,Source_NEISO_HVDC_80,734,744,1385 cable and Cross-Sound Cable
+fixed_price,IESO,Source_IESO_54,2100,1800,ON-NY group (winter)
+fixed_price,PJM_66,Source_PJM_66,600,200,PJMW to C
+fixed_price,PJM_67,Source_PJM_67,300,300,PJM to C
+fixed_price,PJM_75,Source_PJM_75,705,1000,PJM-G group into G; the 5018 line out
+fixed_price,PJM_Neptune,Source_PJM_HVDC_Neptune_79,660,0,Neptune into K
+fixed_price,PJM_HTP_VFT,Source_PJM_HTP_VFT_81,975,315,HTP (660 into J) and VFT (315 each way)

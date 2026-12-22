@@ -109,7 +109,8 @@ const OPTIONS = [
     # --- Network and transmission ---
     option("transmission_ratings", "static", "Network and transmission", raw"""
         `"static"` (default) or `"dynamic"`. `"dynamic"` scales the limits of the internal interfaces and the ratings
-        of the lines that have their own rating (three border lines) by hourly ratios in
+        of the lines that have their own rating (three border lines, unless a tie table's limits replace their
+        ratings with `neighbors: "nodes"`) by hourly ratios in
         `interface_ratings_<YEAR>.csv` and `line_ratings_<YEAR>.csv` (in `time_series/<CLIMATE_SCENARIO>`, from
         `preprocessing/make_ratings.py`).""";
         check=(v, s) -> (v in ("static", "dynamic") ||
@@ -150,6 +151,19 @@ const OPTIONS = [
         the solver can stop at a different solution than with `"all"`, both within `mip_gap` of the optimum. `"all"`
         builds every branch's flow.""";
         check=(v, s) -> (v in ("limited", "all") || error("monitored_branches must be \"limited\" or \"all\""); v)),
+    option("interface_limits", DEFAULT_LIMITS, "Network and transmission", raw"""
+        `"rna2026"` (default), `"rna2020"` or the name of a CSV file in the run's `config/grid`. `"rna2026"` sets New
+        York's interfaces to NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs Assessment, with the
+        winter limit where it gives two, and `"rna2020"` to its limits for 2024 to 2030 from its 2020 assessment
+        (`src/data/README.md` gives the sources). The interface between PJM_East and PJM_Rest (`IF_14`), which isn't
+        NYISO's, keeps its limits from `interfaceflow_limits.csv`. Where a table's limit differs from the one in
+        `interfaceflow_limits.csv`, the run uses the table's and warns. A file, with the columns and interfaces of
+        `interfaceflow_limits.csv` and each `rating_lb` at most 0 and `rating_ub` at least 0, replaces that file's
+        limits; `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. genx-tools writes such a file from a GenX
+        solution.""";
+        check=(v, s) -> check_interface_limits(v),
+        inputs=(v, o, run_dir) -> v in LIMIT_TABLES || v == "interfaceflow_limits.csv" ? Input[] :
+                                  [run_table("config", "grid", v)]),
     option("internal_interface_slack", true, "Network and transmission", raw"""
         `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack. Default `true`."""),
     option("interface_penalty", nothing, "Network and transmission", raw"""
@@ -187,19 +201,37 @@ const OPTIONS = [
         `unit_summary.csv` report the merged wind and solar units as the types `wind` and `solar`.""";
         check=(v, s) -> (v in ("units", "bus") ||
                          error("neighbor_renewables must be \"units\" or \"bus\", not $(repr(v))"); v)),
-    option("tie_limits", "static", "Neighbors and ties", raw"""
-        `"static"` (default) or `"hourly"`. `"hourly"` sets hourly tie limits (import and export caps per Source) from
-        `tie_limits_<YEAR>.csv` (MW columns `<Source>_import` and `<Source>_export`). With `neighbors: "nodes"`, which
-        builds no Sources for ISO-NE, PJM and IESO, the file's columns for those Sources cap the flows on the regions'
-        border branches and links, with a slack at `interface_penalty` (the `Ties_*` interfaces in
-        `docs/neighbors.md`).""";
-        check=(v, s) -> (v in ("static", "hourly") || error("tie_limits must be \"static\" or \"hourly\""); v),
-        inputs=(v, o, run_dir) -> v == "hourly" ? [series("tie_limits")] : Input[]),
-    option("neighbor_tie_caps", "hourly", "Neighbors and ties", raw"""
-        `"hourly"` (default) or `"static"`. With `neighbors: "nodes"` and `tie_limits: "hourly"`, `"static"` builds no
-        `Ties_*` interfaces, so the flows to ISO-NE, PJM and IESO are limited by the border branches' ratings, the
-        corridors and the links' limits (`hvdc_config.csv`); the HQ Sources keep their hourly caps.""";
-        check=(v, s) -> (v in ("static", "hourly") || error("neighbor_tie_caps must be \"static\" or \"hourly\""); v)),
+    option("tie_limits", DEFAULT_LIMITS, "Neighbors and ties", raw"""
+        `"rna2026"` (default), `"rna2020"` or the name of a file of hourly caps that ends in `_{year}.csv`.
+        `"rna2026"` and `"rna2020"` take the limits of the ties to ISO-NE, PJM and IESO from NYISO's 2026 or 2020
+        Reliability Needs Assessment (`src/data/tie_limits_<table>.csv`, with the winter limits where the 2026
+        assessment gives two). With `neighbors: "sources"`, they cap those Sources. With `"nodes"`, they are hard
+        limits on the flow into and out of New York on each border branch and link, and on the groups of branches that
+        NYISO limits together, in place of the border branches' ratings, the links' limits in `hvdc_config.csv` and
+        the corridors of `external_interconnects.csv` (`docs/neighbors.md`). Either way the Hydro-Québec Sources keep
+        their caps in `external_interconnects.csv`: the 2026 assessment sets their imports to 0 in winter because it
+        counts no Hydro-Québec capacity then, though energy still flows. A file name such as `"tie_limits_{year}.csv"`
+        sets hourly import and export caps per Source from that series for the run's year (`tie_limits_<YEAR>.csv` in
+        `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
+        `external_interconnects.csv`; genx-tools' `ties` writes such a file from a GenX solution's flows. With
+        `"nodes"`, the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits
+        of `"rna2026"`. ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the
+        caps of `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is
+        `"tie_limits_{year}.csv"` with, under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.""";
+        check=(v, s) -> check_tie_limits(v),
+        inputs=(v, o, run_dir) -> is_tie_file(v) ? [series(tie_series(v))] : Input[]),
+    option("neighbor_tie_caps", nothing, "Neighbors and ties", raw"""
+        `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4. With
+        `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
+        file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within
+        the border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in
+        `hvdc_config.csv`. Unset, they take the limits of `"rna2026"`, except under 1.2's `tie_limits: "hourly"`, which
+        keeps 1.2's default, `"hourly"`.""";
+        # unset with neighbors "nodes" and 1.2's tie_limits "hourly", it is 1.2's default, "hourly"
+        check=(v, s) -> v === nothing ?
+            (s["tie_limits"] == "hourly" && s["neighbors"] == "nodes" ? "hourly" : nothing) :
+            (v in ("static", "hourly") || error("neighbor_tie_caps must be \"static\" or \"hourly\"");
+             @warn "neighbor_tie_caps is ACORN 1.2's option and will be removed in 1.4 (docs/options.md)"; v)),
     option("tie_hurdle", 0.0, "Neighbors and ties", raw"""
         a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and IESO),
         in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so
@@ -580,6 +612,8 @@ function _check_combinations(o, config)
     nodes && !o["zonal_shedding"] &&
         error("neighbors \"nodes\" needs \"zonal_shedding\": true, so that the neighbors' load can go unserved at " *
               "their own buses, at load_shed_penalty")
+    o["neighbor_tie_caps"] !== nothing && !(nodes && is_tie_file(o["tie_limits"])) &&
+        @warn "neighbor_tie_caps applies only with neighbors \"nodes\" and a tie_limits file; this run ignores it"
     o["neighbor_ev"] && !nodes &&
         println("neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read")
     o["tie_hurdle"] > 0 && !nodes &&

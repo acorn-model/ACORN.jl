@@ -17,23 +17,27 @@ The network is the reduced NYgrid network from nygrid2sienna, with a DC power fl
 rating of their own; flows inside the state are limited by 15 interfaces (`IF_1` to `IF_13`, `IF_15` and `IF_16`),
 described below. With the neighbors as Sources (the default), the network ends at New York's border buses: the ISO-NE,
 PJM and IESO buses and the branches to them are not built (`external_buses`). Where they are built, the border branches
-to each neighbor except HQ also form an import corridor (`IF_<area>_corridor`), limited to the sum of that neighbor's
-tie limits, and `IF_14` limits the flow between PJM's two regions, PJM_East and PJM_Rest.
+to each neighbor except HQ have limits of their own: with `neighbors: "nodes"`, those of the tie table that
+`tie_limits` names (`IF_<name>_tie`), and otherwise import corridors (`IF_<name>_corridor`) at the sums of the Sources'
+caps in `external_interconnects.csv` (`docs/neighbors.md`). `IF_14` limits the flow between PJM's two regions,
+PJM_East and PJM_Rest.
 
 The interfaces are in `config/grid/interfaceflow_limits.csv` (limits in MW, with the zones each crosses) and
 `interfaceflow_mapping.csv` (each interface's branches, with the sign that counts flow in the named direction). A limit
 of -9999 leaves that direction unlimited. `IF_1` to `IF_12` are nygrid2sienna's interfaces, on its 2030 mapping
 (`Data/clcpa2040/config`). `IF_1` to `IF_11` are the zonal interfaces from A-B to I-K, and `IF_12` is E-F and E-G
-together. nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: the ties' limits are the
-Sources' (`tie_limits`). ACORN adds `IF_13`, the branch from Long Island to New York City (79-82), which nygrid2sienna's
+together. nygrid2sienna's interfaces 13 to 15, its ties to ISO-NE, IESO and PJM, are left out: `tie_limits` sets the ties'
+limits. ACORN adds `IF_13`, the branch from Long Island to New York City (79-82), which nygrid2sienna's
 network lacks; `IF_15`, the branches from I and J into K together; and `IF_16`, the branches into G from E, F and ISO-NE
 together.
 
-In `test_run`, New York's interfaces have NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs Assessment
+The default, `interface_limits: "rna2026"` (`src/data/interface_limits_rna2026.csv`), sets New York's interfaces to
+NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs Assessment
 (https://www.nyiso.com/documents/20142/59749217/2026-RNA-Appendices-Final.pdf/ba8f75b7-0fea-53ee-6308-27db5a1edad0):
 the table of transfer limits in the Appendices' Fig. 13 (page 38), and for the interfaces it leaves out, the topology
-for 2030 to 2036 in Fig. 15 (page 40). Where NYISO gives a summer and a winter limit, `test_run` has the winter one; the
-summer limit is in parentheses below.
+for 2030 to 2036 in Fig. 15 (page 40). `test_run`'s `interfaceflow_limits.csv` has the same limits. Where NYISO gives a
+summer and a winter limit, `interface_limits_rna2026.csv` has the winter one; the summer limit is in parentheses
+below.
 
 | Interface | Zones | NYISO's interface | Reverse limit, MW | Forward limit, MW |
 |---|---|---|---|---|
@@ -68,7 +72,8 @@ theirs.
 and PJM_Rest (132, 134, 138), limited to the capacity of GenX's line between the two regions, 10,778 MW each way in
 `test_run` (9,980 MW existing plus the 798 MW that GenX's least-cost solution builds). PJM_East and PJM_Rest are zones
 of `bus_config.csv`. `IF_14` is built only with the external buses, and its limits stay static even with
-`transmission_ratings: "dynamic"`.
+`transmission_ratings: "dynamic"`. It is not NYISO's, so neither `"rna2026"` nor `"rna2020"` has it, and a run keeps
+its limits from `interfaceflow_limits.csv`.
 
 In `test_run`, the links in `config/grid/hvdc_config.csv`, built only with `neighbors: "nodes"`, have NYISO's
 transfer capabilities. NYISO's Technical Bulletin 223 (recertified 2026-09-08,
@@ -78,7 +83,11 @@ for imports to New York only, and Linden VFT (`VFT`) 315 MW in both directions (
 in the network: the Cross-Sound Cable, 330 MW in both directions (TB-223, page 1), and the 1385 Northport-Norwalk
 cable, 200 MW in both directions. TB-223 does not cover the 1385 cable; its transfer capability is from NYISO's
 transfer limitations report of 2026-12-15 (`SCH - NPX_1385`, https://mis.nyiso.com/public/pdf/ttcf/20261215ttcf.pdf,
-page 3). `NPX1385CSC`'s limits are ±530 MW, their sum.
+page 3). `NPX1385CSC`'s limits are ±530 MW, their sum. A tie table (`tie_limits: "rna2026"`, the default, or
+`"rna2020"`) changes only `NPX1385CSC`'s limits, to -744 to 734 MW: the Reliability Needs Assessments give the 1385
+cable 404 MW into New York and 414 MW out (`src/data/README.md`). The two kinds of limit differ: the transfer
+limitations report gives the limits for scheduling, and the assessments give those of NYISO's resource adequacy model,
+for emergency conditions.
 
 ## Supply and fuel prices
 
@@ -162,8 +171,9 @@ the repository.
   IM3/HyperFACETS Thermodynamic Global Warming (TGW) Simulation Datasets [Data set].
   https://doi.org/10.57931/1885756
 - The conductor data in `preprocessing/data/conductor_types.csv` are `Data/Cablemodel.csv` from ny-clcpa2050.
-- Hourly tie limits (`tie_limits_<YEAR>.csv`, for `"tie_limits": "hourly"`) and tie schedules
-  (`tie_schedule_<YEAR>.csv`, for `"source_schedules": "fixed"`) are made outside this repository.
+- Hourly tie limits (`tie_limits_<YEAR>.csv`, for `"tie_limits": "tie_limits_{year}.csv"`) are made outside this
+  repository: genx-tools' `ties` writes them from a GenX solution's flows. Tie schedules (`tie_schedule_<YEAR>.csv`,
+  for `"source_schedules": "fixed"`) are also made outside it.
 - Hourly temperatures (`temperature_<YEAR>.csv`, for `thermal_derating`) have a `datetime` column, then New York's
   zones A–K and the regions ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's
   `workflow/load/temperature_series.jl` writes them from the TGW zone temperatures that the load model reads, a
