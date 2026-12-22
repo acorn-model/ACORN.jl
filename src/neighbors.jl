@@ -436,7 +436,7 @@ function report_neighbor_placement(ptdf, sys, nb; limits=Dict{String, Tuple{Floa
 end
 
 # The `interface` column of external_interconnects.csv names each neighbor's Sources: NEISO is ISO-NE's. `name` labels
-# the neighbor's tie interfaces (Ties_<name>_AC), and `regions` are the regions its border branches and links reach:
+# the neighbor in the tie hurdle, and `regions` are the regions its border branches and links reach:
 # PJM's reach PJM_East (75-124, Neptune, HTP and VFT) and PJM_Rest (66-134 and 67-138).
 const SOURCE_REGIONS = Dict("NEISO" => (name="ISONE", regions=("ISONE",)),
                             "PJM" => (name="PJM", regions=("PJM_East", "PJM_Rest")),
@@ -461,84 +461,6 @@ function into_new_york(sys, branches, regions)
         dirs[b] = fa in regions ? 1.0 : -1.0
     end
     return dirs
-end
-
-"""
-    add_tie_caps!(sys, df_ext, caps, penalty)
-
-With neighbors "nodes" and tie_limits "hourly", hold the flows between New York and ISO-NE, PJM and IESO within the
-hourly caps in `caps` (tie_limits_<year>.csv, MW columns <Source>_import and <Source>_export), which the Sources of
-external_interconnects.csv (`df_ext`) have in a "sources" run. For each neighbor, one TransmissionInterface
-`Ties_<neighbor>_AC` (ISONE, PJM or IESO, `SOURCE_REGIONS`) holds the flow into New York over the border branches of
-its Sources with `border_branches` within the sum of their caps, and one interface per Source without border branches
-(an HVDC Source) holds the links between that Source's bus and the neighbor's regions (`Ties_<Source name>`, for
-example `Ties_PJM_HTP_VFT` for HTP and VFT) within its caps. `Ties_PJM_AC` spans PJM_East's and PJM_Rest's border
-branches and holds their flow into New York within the summed caps of PJM's three Sources with border branches (at
-buses 66, 67 and 75). Positive flow is into New York. Each interface's static limits are its Sources' static caps, and
-its hourly limits are attached as fractions of them (VariableMaxInterfaceFlow); a violation takes a slack at
-`penalty`, as the corridors' do. Returns each interface's hourly limits in MW, name => (lb, ub).
-
-Under the PTDF network model, PowerSimulations 0.33.5 sums an interface's flow from its branches' PTDF flows
-(PTDFBranchFlow), which a link does not have, so the links are not contributing devices: their flows are added to the
-interface's expression from `INTERFACE_LINKS` (network_options.jl), and a link interface lists one of the region's
-border branches with direction 0 to pass PowerSimulations' check that an interface has a contributing device.
-"""
-function add_tie_caps!(sys, df_ext, caps, penalty)
-    area(b) = PSY.get_name(PSY.get_area(b))
-    links = collect(PSY.get_components(PSY.TwoTerminalGenericHVDCLine, sys))
-    has_branches(r) = !ismissing(r.border_branches) && !isempty(strip(string(r.border_branches)))
-    source(r) = "Source_$(r.name)_$(r.bus_id)"
-    groups = []
-    for (iface, src) in sort(collect(SOURCE_REGIONS); by=x -> last(x).name)
-        rows = filter(r -> string(r.interface) == iface, df_ext)
-        nrow(rows) == 0 && continue
-        ac = filter(has_branches, rows)
-        nrow(ac) == 0 && error("external_interconnects.csv has no $iface Source with border branches")
-        branches = unique(vcat([strip.(split(string(r.border_branches), ",")) for r in eachrow(ac)]...))
-        dirs = into_new_york(sys, branches, src.regions)
-        push!(groups, (name="Ties_$(src.name)_AC", rows=ac, dirs=dirs, links=Pair{String, Float64}[]))
-        for r in eachrow(filter(!has_branches, rows))
-            ls = Pair{String, Float64}[]
-            for l in links
-                f, t = PSY.get_arc(l).from, PSY.get_arc(l).to
-                if PSY.get_number(t) == r.bus_id && area(f) in src.regions
-                    push!(ls, PSY.get_name(l) => 1.0)
-                elseif PSY.get_number(f) == r.bus_id && area(t) in src.regions
-                    push!(ls, PSY.get_name(l) => -1.0)
-                end
-            end
-            isempty(ls) && error("no link in hvdc_config.csv joins bus $(r.bus_id) and $(join(src.regions, " or ")) " *
-                                 "for $(source(r))")
-            push!(groups, (name="Ties_$(r.name)", rows=DataFrame(r), dirs=Dict(first(keys(dirs)) => 0.0), links=ls))
-        end
-    end
-    bounds = Dict{String, NamedTuple{(:lb, :ub), Tuple{Vector{Float64}, Vector{Float64}}}}()
-    for g in groups
-        imp_static = sum(Float64.(g.rows.if_max_mw))
-        exp_static = -sum(Float64.(g.rows.if_min_mw))
-        imp, exp_ = zeros(nrow(caps)), zeros(nrow(caps))
-        for r in eachrow(g.rows)
-            cols = ("$(source(r))_import", "$(source(r))_export")
-            all(c -> c in names(caps), cols) || error("tie_limits file has no columns $(cols)")
-            imp .+= Float64.(caps[!, cols[1]])
-            exp_ .+= Float64.(caps[!, cols[2]])
-        end
-        (all(0.0 .<= imp .<= imp_static + 1e-6) && all(0.0 .<= exp_ .<= exp_static + 1e-6)) ||
-            error("$(g.name): hourly caps must lie within the static caps [0, $(imp_static)] and [0, $(exp_static)] MW")
-        iface = _build_interface_flow(sys; name=g.name, rating_lb=-exp_static, rating_ub=imp_static, ifdict=g.dirs)
-        PSY.set_violation_penalty!(iface, penalty)
-        ratio(x, s) = s > 0 ? x ./ s : zeros(length(x))
-        PSY.add_time_series!(sys, iface, _ts("max_active_power_flow_limit", ratio(imp, imp_static)))
-        PSY.add_time_series!(sys, iface, _ts("min_active_power_flow_limit", ratio(exp_, exp_static)))
-        isempty(g.links) || (INTERFACE_LINKS[g.name] = g.links)
-        bounds[g.name] = (lb=-exp_, ub=imp)
-        over = isempty(g.links) ? "border branches " * join(sort(collect(keys(g.dirs))), ", ") :
-                                  "links " * join(first.(g.links), ", ")
-        println("  $(g.name) over $(over): import cap mean $(round(sum(imp) / length(imp); digits=1)) of " *
-                "$(imp_static) MW, export cap mean $(round(sum(exp_) / length(exp_); digits=1)) of $(exp_static) MW " *
-                "($(join(source.(eachrow(g.rows)), ", ")))")
-    end
-    return bounds
 end
 
 # --- tie_hurdle: a cost on each neighbor's net flow with New York ---

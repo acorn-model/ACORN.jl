@@ -3,8 +3,10 @@
 #
 #     julia --project=. tests/test_neighbor_load.jl
 using Test
-using CSV, DataFrames, Dates
+using CSV, DataFrames, Dates, JuMP
 using InfrastructureSystems, PowerSystems, PowerSimulations
+const PSY = PowerSystems
+const PSI = PowerSimulations
 include(joinpath(@__DIR__, "..", "src", "neighbors.jl"))
 
 const REGIONS = ["IESO", "ISONE"]

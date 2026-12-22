@@ -115,7 +115,6 @@ load_shed_penalty    = options["load_shed_penalty"]
 transmission_ratings = options["transmission_ratings"]
 tie_limits_mode      = options["tie_limits"]
 interface_limits_value = options["interface_limits"]
-neighbor_tie_caps    = options["neighbor_tie_caps"]
 source_schedules     = options["source_schedules"]
 internal_slack       = options["internal_interface_slack"]
 interface_penalty    = options["interface_penalty"]
@@ -165,14 +164,14 @@ EXPORT_CUT_COST[] = options["cut_scheduled_exports"] ? export_cut_cost(options["
 # branches would only carry loop flow from New York's own dispatch, held to the ratings of the border branches.
 build_external = neighbor_nodes || external_buses
 # The ties' limits (tie_limits, src/limits.jl). With neighbors "nodes", the ties to ISO-NE, PJM and IESO take a named
-# table's limits ("modeled" rows), and with a file of hourly caps those of DEFAULT_LIMITS, unless neighbor_tie_caps
-# (ACORN 1.2's option) is set or tie_limits is 1.2's "static". With "sources", the Sources take a named table's caps
-# ("fixed_price" rows); with a file, the file's hourly caps within those of external_interconnects.csv.
+# table's limits ("modeled" rows), and with a file of hourly caps those of DEFAULT_LIMITS. With "sources", the Sources
+# take a named table's caps ("fixed_price" rows); with a file, the file's hourly caps within those of
+# external_interconnects.csv.
 tie_file = ACORN.is_tie_file(tie_limits_mode)
 tie_table_name = tie_limits_mode in ACORN.LIMIT_TABLES ? tie_limits_mode :
-                 neighbor_nodes && tie_file && neighbor_tie_caps === nothing ? ACORN.DEFAULT_LIMITS : nothing
+                 neighbor_nodes ? ACORN.DEFAULT_LIMITS : nothing
 tie_rows = tie_table_name === nothing ? nothing : ACORN.tie_table(tie_table_name)
-modeled_ties = neighbor_nodes && tie_rows !== nothing ? filter(r -> r.applies_to == "modeled", tie_rows) : nothing
+modeled_ties = neighbor_nodes ? filter(r -> r.applies_to == "modeled", tie_rows) : nothing
 fixed_price_caps = !neighbor_nodes && tie_rows !== nothing ? filter(r -> r.applies_to == "fixed_price", tie_rows) :
                    nothing
 println("Options: ratings=$(transmission_ratings), ties=$(tie_limits_mode), internal interface slack=$(internal_slack), " *
@@ -398,8 +397,8 @@ for (i, br) in enumerate(eachrow(df_branch))
 end
 
 # HVDC links between the external buses and New York's, built only with neighbors "nodes" (with "sources", the HVDC
-# Sources stand in for them). Limits Pmin to Pmax of hvdc_config.csv, positive from from_bus to to_bus.
-# A tie table's row for a link sets its limits into and out of New York.
+# Sources stand in for them), with flow positive from from_bus to to_bus. The tie table's row for each link sets its
+# limits into and out of New York, in place of Pmin and Pmax in hvdc_config.csv.
 if neighbor_nodes
     table_links = Dict{String, Any}()
     if modeled_ties !== nothing
@@ -485,7 +484,7 @@ isempty(rating_interfaces) ||
 # --- External interconnects (sources + corridor interface caps) ---
 df_ext = CSV.read(joinpath(grid_dir, "external_interconnects.csv"), DataFrame)
 # With neighbors "nodes", only Hydro-Québec's rows are Sources; ISO-NE, PJM and IESO are built at their external buses
-# below. The corridors are built from every row, as with "sources".
+# below, with the tie table's IF_<name>_tie interfaces in place of the corridors.
 df_src = neighbor_nodes ? filter(r -> string(r.interface) == "HQ", df_ext) : copy(df_ext)
 # With neighbors "sources" and a tie table, the table's "fixed_price" rows cap the Sources they name; the HQ Sources
 # keep their caps
@@ -573,9 +572,9 @@ for ic in eachrow(df_ext)
     iface_ub[ic.interface] = get(iface_ub, ic.interface, 0.0) + ic.if_max_mw
     iface_lb[ic.interface] = get(iface_lb, ic.interface, 0.0) + ic.if_min_mw
 end
-# Without external buses there are no border branches, and with them in a "sources" run a corridor's flow is the net
-# flow into a region with no injections, which is zero. With a tie table and neighbors "nodes", the table's rows of
-# border branches are the corridors in place of these.
+# The corridors are built only with external_buses true in a "sources" run, where their flow is the net flow into a
+# region with no injections, which is zero. With neighbors "nodes", the tie table's rows of border branches limit the
+# ties instead.
 (build_external && modeled_ties === nothing) || empty!(iface_branches)
 if modeled_ties !== nothing
     for r in eachrow(modeled_ties)
@@ -1045,7 +1044,6 @@ load_zones = sort(unique(collect(values(bus_zone))))
 interface_ratio = nothing
 line_ratio = nothing
 tie_caps = nothing
-interface_bounds = Dict()
 schedules = nothing
 if transmission_ratings == "dynamic"
     println("Attaching hourly transmission ratings...")
@@ -1070,16 +1068,8 @@ if tie_file
     f_tie = series_path(year_series, ACORN.tie_series(tie_limits_mode))
     tie_caps = read_hourly_csv(year_series, ACORN.tie_series(tie_limits_mode))
     attach_tie_limits!(sys, tie_caps, f_tie, source_static)
-    # With neighbors "nodes", the file caps the HQ Sources only, and the ties to ISO-NE, PJM and IESO keep the
-    # limits of a tie table, unless neighbor_tie_caps (ACORN 1.2's option) is set: "hourly" holds them within the
-    # file's caps for their Sources, and "static" within the border branches' ratings, the corridors and the links'
-    # limits
-    if neighbor_nodes && neighbor_tie_caps == "hourly"
-        interface_bounds = add_tie_caps!(sys, df_ext, tie_caps, violation_penalty)
-    elseif neighbor_nodes
-        println("  The ties to ISO-NE, PJM and IESO keep the limits of " *
-                (tie_table_name === nothing ? "their branches, corridors and links" : "tie table $(tie_table_name)"))
-    end
+    # With neighbors "nodes", the file caps the HQ Sources only
+    neighbor_nodes && println("  The ties to ISO-NE, PJM and IESO keep the limits of tie table $(tie_table_name)")
 end
 PSY.set_units_base_system!(sys, UnitSystem.SYSTEM_BASE)
 
@@ -1371,7 +1361,7 @@ println("Total simulation objective value: $(round(total_objective; digits=2))")
 export_network_flows(results_uc, sys, results_path;
     interface_ratio=interface_ratio, line_ratio=line_ratio, tie_caps=tie_caps, tie_static=source_static,
     shed_units=shed_units, load_zones=load_zones, thermal_units=thermal_units, neighbor_regions=neighbor_regions,
-    interface_bounds=interface_bounds, schedules=schedules)
+    schedules=schedules)
 # A failure in the neighbors' outputs is logged rather than stopping the run before its other outputs.
 if neighbors !== nothing
     try
@@ -1426,7 +1416,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                          for region in unique(floored.region)),
         "options" => Dict("transmission_ratings" => transmission_ratings, "tie_limits" => tie_limits_mode,
                           "interface_limits" => interface_limits_value, "tie_table" => tie_table_name,
-                          "neighbor_tie_caps" => neighbor_tie_caps, "source_schedules" => source_schedules,
+                          "source_schedules" => source_schedules,
                           "internal_interface_slack" => internal_slack, "interface_penalty" => interface_penalty,
                           "tie_hurdle" => tie_hurdle,
                           "cut_scheduled_exports" => options["cut_scheduled_exports"],

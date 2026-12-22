@@ -78,14 +78,14 @@ its limits from `interfaceflow_limits.csv`.
 In `test_run`, the links in `config/grid/hvdc_config.csv`, built only with `neighbors: "nodes"`, have NYISO's
 transfer capabilities. NYISO's Technical Bulletin 223 (recertified 2026-09-08,
 https://www.nyiso.com/documents/20142/2931465/TB-223.pdf) gives Neptune 660 MW (page 1) and HTP 660 MW (page 2), each
-for imports to New York only, and Linden VFT (`VFT`) 315 MW in both directions (page 1), so Neptune's and HTP's
-`Pmin` is 0. `NPX1385CSC` (21-80) stands for two ties between Connecticut and Long Island, both at bus 80 (Northport)
-in the network: the Cross-Sound Cable, 330 MW in both directions (TB-223, page 1), and the 1385 Northport-Norwalk
-cable, 200 MW in both directions. TB-223 does not cover the 1385 cable; its transfer capability is from NYISO's
-transfer limitations report of 2026-12-15 (`SCH - NPX_1385`, https://mis.nyiso.com/public/pdf/ttcf/20261215ttcf.pdf,
-page 3). `NPX1385CSC`'s limits are ±530 MW, their sum. A tie table (`tie_limits: "rna2026"`, the default, or
-`"rna2020"`) changes only `NPX1385CSC`'s limits, to -744 to 734 MW: the Reliability Needs Assessments give the 1385
-cable 404 MW into New York and 414 MW out (`src/data/README.md`). The two kinds of limit differ: the transfer
+for imports to New York only, and Linden VFT (`VFT`) 315 MW in both directions (page 1), so Neptune's and HTP's `Pmin`
+is 0. `NPX1385CSC` (21-80) stands for two ties between Connecticut and Long Island, both at bus 80 (Northport) in the
+network: the Cross-Sound Cable, 330 MW in both directions (TB-223, page 1), and the 1385 Northport-Norwalk cable, 200 MW
+in both directions. TB-223 does not cover the 1385 cable; its transfer capability is from NYISO's transfer limitations
+report of 2026-12-15 (`SCH - NPX_1385`, https://mis.nyiso.com/public/pdf/ttcf/20261215ttcf.pdf, page 3). `NPX1385CSC`'s
+limits are ±530 MW, their sum. A run takes the links' limits from a tie table instead (`"rna2026"`, or `"rna2020"` if
+`tie_limits` names it), which differs only for `NPX1385CSC`, at -744 to 734 MW: the Reliability Needs Assessments give
+the 1385 cable 404 MW into New York and 414 MW out (`src/data/README.md`). The two kinds of limit differ: the transfer
 limitations report gives the limits for scheduling, and the assessments give those of NYISO's resource adequacy model,
 for emergency conditions.
 

@@ -10,12 +10,7 @@
 #   tie_limits                "rna2026"* | "rna2020" | "<name>_{year}.csv"  the ties' limits from NYISO's tables
 #                             (limits.jl; with neighbors "nodes", hard IF_<name>_tie interfaces and the links' limits),
 #                             or hourly import and export caps per Source from <name>_<year>.csv in TIMESERIES_DIR (MW
-#                             columns <Source>_import, <Source>_export; with "nodes", the HQ Sources' only). ACORN 1.2's
-#                             "static" and "hourly" still work until 1.4
-#   neighbor_tie_caps         unset* | "hourly" | "static"  ACORN 1.2's option, until 1.4: with neighbors "nodes" and a
-#                             tie_limits file, "hourly" holds the ties to ISO-NE, PJM and IESO within the file's caps
-#                             (Ties_* interfaces, add_tie_caps! in neighbors.jl) and "static" within the border
-#                             branches' ratings, the corridors and the links' limits (hvdc_config.csv)
+#                             columns <Source>_import, <Source>_export; with "nodes", the HQ Sources' only)
 #   source_schedules          "none"* | "fixed"     "fixed" fixes the flow of each Source with a column in
 #                             tie_schedule_<year>.csv in TIMESERIES_DIR (MW, positive into New York, negative out) to
 #                             that column in every hour, at no cost; its tie_limits caps no longer apply
@@ -62,7 +57,8 @@
 #   neighbor_renewables       "units"* | "bus"      with "nodes", "bus" builds each external bus's wind, solar and
 #                             hydro units as one unit of each kind, with summed Pmax and capacity-weighted series
 #   external_buses            true | false*         with "sources", true also builds the ISO-NE, PJM and IESO buses,
-#                             the branches to them and the corridors; "nodes" always builds them
+#                             the branches to them and the corridors; "nodes" always builds the buses and
+#                             branches, without the corridors
 #   monitored_branches        "limited"* | "all"    "limited" builds flows, and flow limits where the branches have
 #                             them, only for the branches that monitored_branch_set keeps (a rating, an interface, an
 #                             hourly rating, two zones or regions, a parallel circuit); the others stay in the PTDF
@@ -85,9 +81,6 @@ is_corridor(name) = endswith(name, "_corridor")
 # The interfaces that hold the ties to ISO-NE, PJM and IESO within a tie table's limits (neighbors "nodes"), hard as
 # the branch ratings they replace
 is_tie_limit(name) = startswith(name, "IF_") && endswith(name, "_tie")
-# The interfaces that hold the ties to a neighbor within its hourly caps (neighbors "nodes", tie_limits "hourly",
-# neighbor_tie_caps "hourly")
-is_tie_cap(name) = startswith(name, "Ties_")
 # The interfaces that limit rated branches' flows to their ratings (branch_rating_interfaces)
 is_branch_rating(name) = startswith(name, "BR_")
 # The ratings (MW) that branch_rating_interfaces moved to interfaces, by branch: the branches are built unrated, and
@@ -436,21 +429,18 @@ end
 Set one ServiceModel per interface. The interfaces of interfaceflow_limits.csv (IF_1..IF_16) are
 VariableMaxInterfaceFlow when `dynamic` is true (IF_14's hourly ratio stays 1), with or without slack; the import
 corridors (IF_<area>_corridor) keep ConstantMaxInterfaceFlow with slack; a tie table's limits (IF_<name>_tie) and the
-branch ratings (BR_<branch>) are ConstantMaxInterfaceFlow without slack; the hourly tie caps (Ties_*) are
-VariableMaxInterfaceFlow with slack.
+branch ratings (BR_<branch>) are ConstantMaxInterfaceFlow without slack.
 """
 function set_interface_models!(template, sys; dynamic::Bool, internal_slack::Bool, duals::Bool)
     for iface in PSY.get_components(PSY.TransmissionInterface, sys)
         name = PSY.get_name(iface)
         corridor = is_corridor(name)
-        tie_cap = is_tie_cap(name)
         # a branch's rating stays what the branch's own limits are: static and without slack, as are the tie
         # table's limits that replace border branches' ratings
         fixed = is_branch_rating(name) || is_tie_limit(name)
-        formulation = (tie_cap || (dynamic && !corridor && !fixed)) ? VariableMaxInterfaceFlow :
-                      ConstantMaxInterfaceFlow
+        formulation = dynamic && !corridor && !fixed ? VariableMaxInterfaceFlow : ConstantMaxInterfaceFlow
         set_service_model!(template, ServiceModel(PSY.TransmissionInterface, formulation, name;
-            use_slacks=!fixed && (corridor || tie_cap || internal_slack),
+            use_slacks=!fixed && (corridor || internal_slack),
             duals=duals ? [InterfaceFlowLimit] : DataType[]))
     end
     return
@@ -491,39 +481,6 @@ function PSI.construct_service!(
     PSI.add_parameters!(container, PSI.MinInterfaceFlowLimitParameter, interface, model)
     PSI.add_parameters!(container, PSI.MaxInterfaceFlowLimitParameter, interface, model)
     PSI.add_feedforward_arguments!(container, model, interface)
-    return
-end
-
-# HVDC links in an interface. Under PTDF, PSI 0.33.5 sums an interface's flow from its branches' PTDFBranchFlow
-# expressions, which a link does not have, so the links of an interface (with their directions) are listed here by
-# interface name (add_tie_caps! in neighbors.jl), and this method, more specific than PSI's (PTDFPowerModel only), adds
-# their flows to the interface's expression after PSI has added the AC branches'. An interface with links only lists
-# one AC branch with direction 0, and PSI's method is skipped for it. With no interface listed, the method is PSI's.
-const INTERFACE_LINKS = Dict{String, Vector{Pair{String, Float64}}}()
-
-function PSI.add_to_expression!(
-    container::PSI.OptimizationContainer,
-    ::Type{PSI.InterfaceTotalFlow},
-    ::Type{PSI.PTDFBranchFlow},
-    service::PSY.TransmissionInterface,
-    model::PSI.ServiceModel{PSY.TransmissionInterface, PSI.VariableMaxInterfaceFlow},
-    network_model::PSI.NetworkModel{PSI.PTDFPowerModel},
-)
-    name = PSY.get_name(service)
-    links = get(INTERFACE_LINKS, name, nothing)
-    if links === nothing || any(!iszero, values(PSY.get_direction_mapping(service)))
-        invoke(PSI.add_to_expression!,
-               Tuple{PSI.OptimizationContainer, Type{PSI.InterfaceTotalFlow}, Type{PSI.PTDFBranchFlow},
-                     PSY.TransmissionInterface, PSI.ServiceModel{PSY.TransmissionInterface, PSI.VariableMaxInterfaceFlow},
-                     PSI.NetworkModel{<:PSI.AbstractPTDFModel}},
-               container, PSI.InterfaceTotalFlow, PSI.PTDFBranchFlow, service, model, network_model)
-    end
-    links === nothing && return
-    expression = PSI.get_expression(container, PSI.InterfaceTotalFlow(), PSY.TransmissionInterface)
-    flow = PSI.get_variable(container, PSI.FlowActivePowerVariable(), PSY.TwoTerminalGenericHVDCLine)
-    for (link, direction) in links, t in PSI.get_time_steps(container)
-        JuMP.add_to_expression!(expression[name, t], flow[link, t], direction)
-    end
     return
 end
 
@@ -574,8 +531,8 @@ uses:
 
 - "rating": a rating in the network data (below 99000 MW), whether the branch keeps it or a `BR_` interface holds it
   (BRANCH_RATINGS);
-- "interface": a branch of a TransmissionInterface: the `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the
-  `Ties_` interfaces;
+- "interface": a branch of a TransmissionInterface: the `BR_` interfaces, `IF_1` to `IF_16`, the tie table's `IF_`
+  interfaces and the corridors;
 - "hourly rating": a column of `line_ratio`, the hourly ratings of transmission_ratings "dynamic";
 - "areas": a branch joining two areas (New York's zones or the neighbor regions), so that the flows between areas in
   zone_flows.csv, zonal.nc, neighbors.csv and results.nc are the model's own;
