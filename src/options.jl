@@ -159,7 +159,7 @@ const OPTIONS = [
         NYISO's, keeps its limits from `interfaceflow_limits.csv`. Where a table's limit differs from the one in
         `interfaceflow_limits.csv`, the run uses the table's and warns. A file, with the columns and interfaces of
         `interfaceflow_limits.csv` and each `rating_lb` at most 0 and `rating_ub` at least 0, replaces that file's
-        limits; `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. genx-tools writes such a file from a GenX
+        limits; `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. GenXTools writes such a file from a GenX
         solution.""";
         check=(v, s) -> check_interface_limits(v),
         inputs=(v, o, run_dir) -> v in LIMIT_TABLES || v == "interfaceflow_limits.csv" ? Input[] :
@@ -213,7 +213,7 @@ const OPTIONS = [
         counts no Hydro-Québec capacity then, though energy still flows. A file name such as `"tie_limits_{year}.csv"`
         sets hourly import and export caps per Source from that series for the run's year (`tie_limits_<YEAR>.csv` in
         `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
-        `external_interconnects.csv`; genx-tools' `ties` writes such a file from a GenX solution's flows. With
+        `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With
         `"nodes"`, the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits
         of `"rna2026"`. ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the
         caps of `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is
@@ -404,7 +404,7 @@ const OPTIONS = [
           the heating values that `hydrogen_balance` uses, from the Alternative Fuels Data Center, which GREET's table
           matches.
         - A neighbor unit without a `fuel_price_column` costs a constant `COST_1` $/MWh. If its fuel has a ratio and its
-          `HeatRateLM_1` is positive, as for the hydrogen and renewable natural gas units that genx-tools writes (whose
+          `HeatRateLM_1` is positive, as for the hydrogen and renewable natural gas units that GenXTools writes (whose
           `COST_1` is the heat rate times the fuel price), its `COST_1` is multiplied by the ratio too. Uranium and
           biomass have no ratio, so nuclear and biomass units are unchanged.
         - With `"lhv"`, the run stops if one of New York's thermal units, or a neighbor unit with a `fuel_price_column`,

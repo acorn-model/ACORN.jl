@@ -19,8 +19,8 @@ include(joinpath(@__DIR__, "..", "src", "zonal_results.jl"))
 end
 
 # New York's gas and hydrogen units, and neighbor units: a hydrogen unit with a fuel price; hydrogen units with a
-# constant cost and a heat rate, one with ACORN's fuel name "hydrogen" and one with genx-tools' "Hydrogen" (both
-# counted as hydrogen); and a unit burning renewable natural gas at a constant cost, as genx-tools adds them
+# constant cost and a heat rate, one with ACORN's fuel name "hydrogen" and one with GenXTools' "Hydrogen" (both
+# counted as hydrogen); and a unit burning renewable natural gas at a constant cost, as GenXTools adds them
 function catalog(hydrogen_fuel)
     none(cols...) = DataFrame([c => [] for c in cols])
     thermal = DataFrame(Name=["CC_1"], UnitType=["Combined Cycle"], FuelType=["NG"], zone=["J"], bus_id=[1],

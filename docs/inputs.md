@@ -172,7 +172,7 @@ the repository.
   https://doi.org/10.57931/1885756
 - The conductor data in `preprocessing/data/conductor_types.csv` are `Data/Cablemodel.csv` from ny-clcpa2050.
 - Hourly tie limits (`tie_limits_<YEAR>.csv`, for `"tie_limits": "tie_limits_{year}.csv"`) are made outside this
-  repository: genx-tools' `ties` writes them from a GenX solution's flows. Tie schedules (`tie_schedule_<YEAR>.csv`,
+  repository: GenXTools' `ties` writes them from a GenX solution's flows. Tie schedules (`tie_schedule_<YEAR>.csv`,
   for `"source_schedules": "fixed"`) are also made outside it.
 - Hourly temperatures (`temperature_<YEAR>.csv`, for `thermal_derating`) have a `datetime` column, then New York's
   zones A–K and the regions ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's

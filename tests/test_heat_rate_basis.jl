@@ -78,7 +78,7 @@ end
 end
 
 @testset "neighbor_heat_rates_to_hhv! (the neighbors' table)" begin
-    # as genx-tools writes it: priced gas and coal (COST_1 0), constant-cost nuclear, biomass and hydrogen (COST_1 the
+    # as GenXTools writes it: priced gas and coal (COST_1 0), constant-cost nuclear, biomass and hydrogen (COST_1 the
     # heat rate times the hydrogen price), a turbine added to burn renewable natural gas at a constant cost, and a
     # constant-cost hydrogen unit without a heat rate
     neighbors() = DataFrame(

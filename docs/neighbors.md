@@ -50,7 +50,7 @@ interface's Sources that list border branches; it is built only with the externa
 into a region with no injections, is always zero. The links in `hvdc_config.csv` (NPX1385CSC 21-80, Neptune 124-79, HTP
 and VFT 125-81; VFT is an AC variable frequency transformer) are not built; the three HVDC Sources stand in for them.
 With a `tie_limits` file name such as `"tie_limits_{year}.csv"`, each Source's limits follow that series for the run's
-year (`tie_limits_<year>.csv`), within the caps of `external_interconnects.csv`; genx-tools' `ties` writes it from a
+year (`tie_limits_<year>.csv`), within the caps of `external_interconnects.csv`; GenXTools' `ties` writes it from a
 GenX solution's flows.
 
 ## The option `"neighbors": "nodes"`
@@ -82,7 +82,7 @@ With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
 - The interface between PJM_East and PJM_Rest: `IF_14` (`PJM_East-PJM_Rest` in `interfaceflow_limits.csv`) holds the
   flow from PJM_East to PJM_Rest on the six branches between their buses (124-132, 124-134, 124-138, 125-132, 125-134
   and 125-138) within ±10,778 MW in `test_run`: GenX's existing 9,980 MW from PJM_East to PJM_Rest plus the 798 MW
-  its least-cost solution builds. genx-tools sets it from each GenX solution. It is built whenever the external buses
+  its least-cost solution builds. GenXTools sets it from each GenX solution. It is built whenever the external buses
   are, and its limits stay static with `transmission_ratings: "dynamic"`. The lines inside each of the two regions
   stay unrated.
 - Links: each row of `hvdc_config.csv` with a nonzero `status` becomes a lossless `TwoTerminalGenericHVDCLine` (device
@@ -156,7 +156,7 @@ A run with `"nodes"` needs these files besides those of a `"sources"` run.
 | `config/neighbors/loads.csv` | region, bus_id, share; regions `ISONE`, `PJM_East`, `PJM_Rest`, `IESO`; each region's shares sum to 1 |
 | `config/neighbors/monthly_factors.csv` | month, factor; 12 rows, for every region. Or region, month, factor; 12 rows for each region of `loads.csv`. Optionally `add_mw`, MW added to the region's load in every hour of the month |
 | `config/neighbors/thermal_config.csv` | the columns of `config/gen/thermal_config.csv`, plus `region` and `fuel_price_column` (a column of the run's fuel price file, or empty for a constant marginal cost of `COST_1` $/MWh), and optionally `floor_practice` and `floor_engineering` (`full_load_dispatch`'s floors, fractions of Pmax; see `output_floor` in `docs/options.md`) |
-| `config/neighbors/renewable_config.csv` | the columns of `config/gen/wind_config.csv`, plus `region` and `kind` (`wind` or `solar`); a wind row needs `technology` `onshore_wind` or `offshore_wind` (genx-tools writes it), or a name with one of the prefixes in `docs/outputs.md`, or the run stops |
+| `config/neighbors/renewable_config.csv` | the columns of `config/gen/wind_config.csv`, plus `region` and `kind` (`wind` or `solar`); a wind row needs `technology` `onshore_wind` or `offshore_wind` (GenXTools writes it), or a name with one of the prefixes in `docs/outputs.md`, or the run stops |
 | `config/neighbors/hydro_config.csv` | the columns of `config/gen/hydro_config.csv`, plus `region` |
 | `config/neighbors/storage_config.csv` | optional; the columns of `config/gen/storage_config.csv`, plus `region` |
 | `neighbor_load_<year>.csv` | in `TIMESERIES_DIR`: `datetime` (2019 calendar, UTC), then `ISONE`, `PJM_East`, `PJM_Rest`, `IESO` in MW at the 2019 level |
@@ -210,7 +210,7 @@ Outputs, besides the usual files:
   limits (`lb_mw`, `ub_mw`) and slacks.
 - The CO2 and curtailment CSV files cover New York's units only. `zonal.nc` and `unit_summary.csv` also cover the
   neighbor regions' units: their generation, available and curtailed power, and the fuel and CO2 of the units with a
-  `fuel_price_column` (gas and coal, as genx-tools writes them) or with a constant `COST_1` and a heat rate (hydrogen
+  `fuel_price_column` (gas and coal, as GenXTools writes them) or with a constant `COST_1` and a heat rate (hydrogen
   and renewable natural gas; `docs/outputs.md`). Nuclear and biomass units' fuel and CO2 are not counted.
 - The objective includes the neighbors' production cost, so it cannot be compared with a `"sources"` run's.
 - `scripts/compare_runs.py` adds each region's hourly net flow into New York, from `neighbors.csv`, to the imports and
@@ -320,7 +320,7 @@ ACORN reads no GenX output. For the paper's runs, ny-energy-transition writes th
   `load_scaling.res` and `load_scaling.com`; not EV, decision 8) and L̄_base,m is New York's mean baseline load in
   month *m*, both over the years of the run's TGW experiment. ny-energy-transition computes the factors and writes
   `monthly_factors.csv`; ACORN applies the factor of each hour's month, without interpolating between months. With a
-  `region` column, the file can give each region its own factors: genx-tools' `--growth efs` scales New York's growth
+  `region` column, the file can give each region its own factors: GenXTools' `--growth efs` scales New York's growth
   by each region's growth in an EFS scenario relative to New York's, and IESO keeps New York's.
 - Generators: GenX's neighbor zones, aggregated by region, technology and external bus (one row each, `Pmin` 0);
   GenX's PJM_East and PJM_Rest zones are the regions of the same names.
@@ -350,6 +350,6 @@ uses one `fuel_price_file` for every weather year.
   `PJM_HTP_VFT` -1320 to 1320 MW, while Neptune imports only and HTP and VFT together import up to 975 MW and export
   up to 315 MW, as the tie tables have them. The least-cost run's caps for 2012 let the Neptune Source export in 591
   hours (up to 660 MW) and the HTP and VFT Source import 1230 MW in every hour.
-- Neighbor pumped storage has no table of its own: genx-tools writes it into `storage_config.csv` with the batteries,
+- Neighbor pumped storage has no table of its own: GenXTools writes it into `storage_config.csv` with the batteries,
   so ACORN builds it like a battery and `zonal.nc` types it `battery`. The neighbors' CO2 and curtailment are in
   `zonal.nc` and `unit_summary.csv` only, and their CO2 leaves out biomass.

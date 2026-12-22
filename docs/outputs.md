@@ -131,7 +131,7 @@ Each unit's generation type comes from the table that builds it. For a thermal u
 `thermal_config.csv`), the first of the rules from `nuclear` to `other_thermal` that fits its `UnitType` and
 `FuelType` sets the type:
 
-- `nuclear`: `nuclear_config.csv`, and a neighbor's thermal unit with `FuelType` Nuclear or Uranium (as genx-tools
+- `nuclear`: `nuclear_config.csv`, and a neighbor's thermal unit with `FuelType` Nuclear or Uranium (as GenXTools
   writes them) or `UnitType` Nuclear;
 - `hydrogen`: `hydrogen_config.csv`, and a neighbor's thermal unit with `FuelType` Hydrogen;
 - `coal`: `FuelType` Coal;
@@ -144,8 +144,8 @@ Each unit's generation type comes from the table that builds it. For a thermal u
 - `hydro`: large hydro (the rows of `hydro_config.csv` that are not `is_small`), and the neighbors' hydro;
 - `wind_onshore` and `wind_offshore`: New York's wind (`wind_config.csv`) and the neighbors' (the `wind` rows of
   `config/neighbors/renewable_config.csv`), by technology. A unit's `technology` sets its type: `onshore_wind` or
-  `offshore_wind`, as in `test_run`'s table and genx-tools' neighbor tables. A unit without a `technology` value gets
-  its type from the start of its name, as genx-tools names New York's wind after GenX's technologies: `offshorewind_`
+  `offshore_wind`, as in `test_run`'s table and GenXTools' neighbor tables. A unit without a `technology` value gets
+  its type from the start of its name, as GenXTools names New York's wind after GenX's technologies: `offshorewind_`
   for offshore wind, `landbasedwind_` or `onshore_wind_turbine_` for onshore wind. The run stops with an error, before
   the simulation, if a unit's `technology` is any other value, or if it has none and its name starts with none of
   these prefixes;
@@ -300,7 +300,7 @@ demand devices), with its totals over the simulated hours:
 Fuel is counted for New York's thermal and hydrogen units, as in `co2_by_unit.csv`, and for the neighbors' thermal
 units with a fuel that `CO2_KG_PER_MMBTU` (`src/post_process.jl`) lists and either a `fuel_price_column` or, with a
 constant marginal cost (`COST_1`), a positive `HeatRateLM_1`; the run warns about priced units with other fuels.
-genx-tools gives the neighbors' gas and coal units a fuel price column. It gives its hydrogen units (`FuelType`
+GenXTools gives the neighbors' gas and coal units a fuel price column. It gives its hydrogen units (`FuelType`
 Hydrogen, counted as `hydrogen`) and the turbines it adds to burn renewable natural gas (`FuelType` rng) a constant
 cost and a heat rate, so their fuel is counted. `hydrogen_fuel` sets the hydrogen units' fuel, New York's and the
 neighbors' alike, and `ny_gas_fuel` that of New York's gas units. The neighbors' other units with a constant cost,
