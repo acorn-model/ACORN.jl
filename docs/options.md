@@ -39,9 +39,9 @@ Each optional key has the default given with it. `src/network_options.jl` descri
 ### Network and transmission
 
 - `transmission_ratings`: `"static"` (default) or `"dynamic"`. `"dynamic"` scales the limits of the internal
-  interfaces and the ratings of the lines that have their own rating (three border lines) by hourly ratios in
-  `interface_ratings_<YEAR>.csv` and `line_ratings_<YEAR>.csv` (in `time_series/<CLIMATE_SCENARIO>`, from
-  `preprocessing/make_ratings.py`).
+  interfaces and the ratings of the lines that have their own rating (three border lines, unless a tie table's limits
+  replace their ratings with `neighbors: "nodes"`) by hourly ratios in `interface_ratings_<YEAR>.csv` and
+  `line_ratings_<YEAR>.csv` (in `time_series/<CLIMATE_SCENARIO>`, from `preprocessing/make_ratings.py`).
 - `branch_flow_limits`: `"auto"` (default) or `"always"`. A branch with no rating in the network data gets 99999 MW,
   which never binds. With `"auto"`, `transmission_ratings: "static"` and `price_duals: false`, the branches are
   built unrated and have no flow limits; each branch with a rating in the network data gets an interface of its own,
@@ -70,6 +70,14 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   limits of the unmonitored branches, which never bind, and with `price_duals` their duals, which would be 0. The model
   is then smaller, so the solver can stop at a different solution than with `"all"`, both within `mip_gap` of the
   optimum. `"all"` builds every branch's flow.
+- `interface_limits`: `"rna2026"` (default), `"rna2020"` or the name of a CSV file in the run's `config/grid`.
+  `"rna2026"` sets New York's interfaces to NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs
+  Assessment, with the winter limit where it gives two, and `"rna2020"` to its limits for 2024 to 2030 from its 2020
+  assessment (`src/data/README.md` gives the sources). The interface between PJM_East and PJM_Rest (`IF_14`), which
+  isn't NYISO's, keeps its limits from `interfaceflow_limits.csv`. Where a table's limit differs from the one in
+  `interfaceflow_limits.csv`, the run uses the table's and warns. A file, with the columns and interfaces of
+  `interfaceflow_limits.csv` and each `rating_lb` at most 0 and `rating_ub` at least 0, replaces that file's limits;
+  `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. genx-tools writes such a file from a GenX solution.
 - `internal_interface_slack`: `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack.
   Default `true`.
 - `interface_penalty`: the cost of interface slack, in $/MWh. Without it, `load_shed_penalty` is applied to a per-unit
@@ -95,14 +103,28 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   wind units as one wind unit, its solar units as one solar unit and its hydro units as one hydro unit, with the
   units' summed `Pmax` and their capacity factors averaged weighted by `Pmax` (`docs/neighbors.md`). `zonal.nc` and
   `unit_summary.csv` report the merged wind and solar units as the types `wind` and `solar`.
-- `tie_limits`: `"static"` (default) or `"hourly"`. `"hourly"` sets hourly tie limits (import and export caps per
-  Source) from `tie_limits_<YEAR>.csv` (MW columns `<Source>_import` and `<Source>_export`). With
-  `neighbors: "nodes"`, which builds no Sources for ISO-NE, PJM and IESO, the file's columns for those Sources cap the
-  flows on the regions' border branches and links, with a slack at `interface_penalty` (the `Ties_*` interfaces in
-  `docs/neighbors.md`).
-- `neighbor_tie_caps`: `"hourly"` (default) or `"static"`. With `neighbors: "nodes"` and `tie_limits: "hourly"`,
-  `"static"` builds no `Ties_*` interfaces, so the flows to ISO-NE, PJM and IESO are limited by the border branches'
-  ratings, the corridors and the links' limits (`hvdc_config.csv`); the HQ Sources keep their hourly caps.
+- `tie_limits`: `"rna2026"` (default), `"rna2020"` or the name of a file of hourly caps that ends in `_{year}.csv`.
+  `"rna2026"` and `"rna2020"` take the limits of the ties to ISO-NE, PJM and IESO from NYISO's 2026 or 2020
+  Reliability Needs Assessment (`src/data/tie_limits_<table>.csv`, with the winter limits where the 2026 assessment
+  gives two). With `neighbors: "sources"`, they cap those Sources. With `"nodes"`, they are hard limits on the flow
+  into and out of New York on each border branch and link, and on the groups of branches that NYISO limits together,
+  in place of the border branches' ratings, the links' limits in `hvdc_config.csv` and the corridors of
+  `external_interconnects.csv` (`docs/neighbors.md`). Either way the Hydro-Québec Sources keep their caps in
+  `external_interconnects.csv`: the 2026 assessment sets their imports to 0 in winter because it counts no
+  Hydro-Québec capacity then, though energy still flows. A file name such as `"tie_limits_{year}.csv"` sets hourly
+  import and export caps per Source from that series for the run's year (`tie_limits_<YEAR>.csv` in
+  `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
+  `external_interconnects.csv`; genx-tools' `ties` writes such a file from a GenX solution's flows. With `"nodes"`,
+  the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits of `"rna2026"`.
+  ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the caps of
+  `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is `"tie_limits_{year}.csv"` with,
+  under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.
+- `neighbor_tie_caps`: `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4.
+  With `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
+  file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within the
+  border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in `hvdc_config.csv`.
+  Unset, they take the limits of `"rna2026"`, except under 1.2's `tie_limits: "hourly"`, which keeps 1.2's default,
+  `"hourly"`.
 - `tie_hurdle`: a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and
   IESO), in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so without
   the cost the optimizer is indifferent between shedding in New York and in a neighbor, and it can send power to a

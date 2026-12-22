@@ -25,6 +25,16 @@ which import up to `if_max_mw` at the price `interconnect_prices[interface]` and
 | HQ_D, HQ_J | 48 (D), 81 (J) | -1250 to 1250 each | none |
 | NEISO_HVDC, PJM_HVDC_Neptune, PJM_HTP_VFT | 80 (K), 79 (K), 81 (J) | -530 to 530, -660 to 660, -1320 to 1320 | none |
 
+These are the caps of `external_interconnects.csv`. With `tie_limits: "rna2026"` (the default) or `"rna2020"`, the
+tie table's `fixed_price` rows (`src/data/README.md`) cap every Source but Hydro-Québec's in their place:
+
+| Source | `"rna2026"` (MW) | `"rna2020"` (MW) |
+|---|---|---|
+| NEISO | -1400 to 1400 | -1400 to 1400 |
+| IESO | -1800 to 2100 | -1600 to 2000 |
+| PJM at 66, 67 and 75 | -200 to 600, -300 to 300, -1000 to 705 | -200 to 600, -300 to 300, -1000 to 1045 |
+| NEISO_HVDC, PJM_HVDC_Neptune, PJM_HTP_VFT | -744 to 734, 0 to 660, -315 to 975 | the same |
+
 The external buses (ISO-NE 21, 29, 35; IESO 100, 102, 103; PJM_East 124, 125; PJM_Rest 132, 134, 138) and the branches
 to them are not built by default. With `external_buses: true` they are, as in britols/sienna_ny. They then have no load
 or generators, and the lines between them are unrated (`IF_14` limits the six between PJM_East and PJM_Rest together),
@@ -39,17 +49,29 @@ interface (`IF_NEISO_corridor`, `IF_IESO_corridor`, `IF_PJM_corridor`), limited 
 interface's Sources that list border branches; it is built only with the external buses, where its flow, the net flow
 into a region with no injections, is always zero. The links in `hvdc_config.csv` (NPX1385CSC 21-80, Neptune 124-79, HTP
 and VFT 125-81; VFT is an AC variable frequency transformer) are not built; the three HVDC Sources stand in for them.
-With `tie_limits: "hourly"`, each Source's limits follow `tie_limits_<year>.csv`, which ny-energy-transition (the
-paper's meta-repository) writes from a GenX solution.
+With a `tie_limits` file name such as `"tie_limits_{year}.csv"`, each Source's limits follow that series for the run's
+year (`tie_limits_<year>.csv`), within the caps of `external_interconnects.csv`; genx-tools' `ties` writes it from a
+GenX solution's flows.
 
 ## The option `"neighbors": "nodes"`
 
 With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
-- Sources: only the rows of `external_interconnects.csv` whose `interface` is `HQ`. With `tie_limits: "hourly"`, the HQ
-  Sources follow `tie_limits_<year>.csv` as in a `"sources"` run. With `source_schedules: "fixed"`, an HQ Source with a
+- Sources: only the rows of `external_interconnects.csv` whose `interface` is `HQ`. With a `tie_limits` file, the HQ
+  Sources follow it as in a `"sources"` run. With `source_schedules: "fixed"`, an HQ Source with a
   column in `tie_schedule_<year>.csv` follows that schedule instead, at no cost (`source_schedules` in
   `docs/options.md`).
-- Corridors: as with `"sources"`, from every row of `external_interconnects.csv` that lists border branches, so
+- Tie limits on the border branches: one interface `IF_<name>_tie` for each `modeled` row of border branches in the
+  tie table. The tie table is `"rna2026"` (the default) or `"rna2020"` as `tie_limits` names it, or `"rna2026"` when
+  `tie_limits` names a file and `neighbor_tie_caps` is unset. For `"rna2026"`, in MW into New York: `IF_NEISO_F_tie`
+  (29-37) -800 to 800, `IF_NEISO_G_tie` (35-73) -800 to 600, `IF_NEISO_tie` (both) -1400 to 1400, `IF_IESO_A_tie`
+  (54-102 and 54-103) -1650 to 1800, `IF_IESO_D_tie` (48-100) -300 to 300, `IF_IESO_tie` (all three) -1800 to 2100,
+  `IF_PJM_66_tie` (66-134) -200 to 600, `IF_PJM_67_tie` (67-138) -300 to 300 and `IF_PJM_75_tie` (75-124) -1000 to
+  705; `"rna2020"` differs at A (`IF_IESO_A_tie`, -1300 to 1700), in IESO's group (`IF_IESO_tie`, -1650 to 2000) and
+  at 75-124 (-1000 to 1045). These limits are hard, with no slack, as the ratings they replace are: the table's
+  border branches are built unrated, in place of their ratings in `branch_config.csv`. The run stops if the table
+  has no limit for one of the network's border branches or links.
+- Corridors: with ACORN 1.2's `tie_limits: "static"`, or with a `tie_limits` file and `neighbor_tie_caps` set, the
+  corridors are those of `"sources"`, from every row of `external_interconnects.csv` that lists border branches, so
   `IF_NEISO_corridor` (-1400 to 1400 MW over 29-37 and 35-73), `IF_IESO_corridor` (-1600 to 1950 MW over 48-100,
   54-102 and 54-103) and `IF_PJM_corridor` (-2975 to 2975 MW over 66-134, 67-138 and 75-124). The links are not in
   them. A corridor counts each branch's flow into New York, whichever end of the branch is in New York, so its upper
@@ -67,11 +89,15 @@ With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
   model `HVDCTwoTerminalLossless`) from `from_bus` (external) to `to_bus` (New York), with its flow between `Pmin` and
   `Pmax`. In `test_run`, these limits are NYISO's transfer capabilities (sources in `docs/inputs.md`): NPX1385CSC 21-80
   (the Cross-Sound Cable and the 1385 Northport-Norwalk cable) at ±530 MW, Neptune 124-79 and HTP 125-81 at 0 to 660
-  MW (imports only) and VFT 125-81 at ±315 MW.
-- Tie limits to ISO-NE, PJM and IESO: the ratings of the border branches (`rating_A` in `branch_config.csv`: 29-37
-  200 MW, 35-73 1400 MW, 48-100 450 MW, 54-102 and 54-103 650 MW each, 66-134 315 MW, 67-138 660 MW, 75-124 2000
-  MW), the links' limits and the corridors. With `tie_limits: "hourly"` and `neighbor_tie_caps: "hourly"` (its
-  default), the caps that `tie_limits_<year>.csv` gives the Sources of ISO-NE, PJM and IESO also bind, as
+  MW (imports only) and VFT 125-81 at ±315 MW. A tie table changes only `NPX1385CSC`'s limits, to -744 to 734 MW:
+  the RNAs give the 1385 cable 404 MW into New York and 414 MW out, and the Cross-Sound Cable 330 MW each way.
+- Tie limits to ISO-NE, PJM and IESO: with a tie table, its `IF_<name>_tie` interfaces and its limits on the links.
+  With ACORN 1.2's
+  `tie_limits: "static"`, or a `tie_limits` file with `neighbor_tie_caps: "static"`, the ratings of the border
+  branches (`rating_A` in `branch_config.csv`: 29-37 200 MW, 35-73 1400 MW, 48-100 450 MW, 54-102 and 54-103 650 MW
+  each, 66-134 315 MW, 67-138 660 MW, 75-124 2000 MW), the links' limits in `hvdc_config.csv` and the corridors of
+  `external_interconnects.csv`. With a file and `neighbor_tie_caps: "hourly"` (which 1.2's `tie_limits: "hourly"`
+  sets when the option is unset), the caps that the file gives the Sources of ISO-NE, PJM and IESO also bind, as
   `TransmissionInterface`s named `Ties_*` with hourly limits (`add_tie_caps!` in `src/neighbors.jl`). Positive flow is
   into New York:
   - `Ties_ISONE_AC`, `Ties_PJM_AC` and `Ties_IESO_AC`: the flow into New York summed over the neighbor's border
@@ -88,9 +114,8 @@ With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
   PTDF network model, so `src/network_options.jl` adds them (see `add_tie_caps!`). In the 2-day test of decision 13,
   rerun with the caps, every flow stayed within its caps in every hour, and no slack was used.
 
-  With `tie_limits: "static"` or `neighbor_tie_caps: "static"`, no `Ties_*` interface is built, so the model sets each
-  flow within the border branches' ratings, the corridors and the links' limits. With `neighbor_tie_caps: "static"`,
-  the HQ Sources still follow `tie_limits_<year>.csv`.
+  Without `neighbor_tie_caps: "hourly"`, no `Ties_*` interface is built, and the HQ Sources still follow a
+  `tie_limits` file.
 - Load: a `StandardLoad` named `load_<bus>` at each bus of `loads.csv`. In each hour, its load is the region's column
   of `neighbor_load_<year>.csv` times the bus's share times the factor in `monthly_factors.csv` for the hour's month
   (2019 calendar). The factor is the region's own if the file has a `region` column, and otherwise the same for every
@@ -180,8 +205,9 @@ Outputs, besides the usual files:
   so the totals in `batch/job.py`'s `DONE` and in `batch/collect.py` are New York's. `DONE` reports the neighbors'
   shedding separately, as `unserved_neighbors_mwh`.
 - `zone_flows.csv` includes the links' flows. `ties.csv` lists the HQ Sources only.
-- `interfaces.csv` includes `IF_14` between PJM_East and PJM_Rest and, when `tie_limits` and `neighbor_tie_caps` are
-  both `"hourly"`, the `Ties_*` interfaces with their hourly limits (`lb_mw`, `ub_mw`) and slacks.
+- `interfaces.csv` includes `IF_14` between PJM_East and PJM_Rest, the tie table's `IF_<name>_tie` interfaces or the
+  corridors and, with a `tie_limits` file and `neighbor_tie_caps: "hourly"`, the `Ties_*` interfaces with their hourly
+  limits (`lb_mw`, `ub_mw`) and slacks.
 - The CO2 and curtailment CSV files cover New York's units only. `zonal.nc` and `unit_summary.csv` also cover the
   neighbor regions' units: their generation, available and curtailed power, and the fuel and CO2 of the units with a
   `fuel_price_column` (gas and coal, as genx-tools writes them) or with a constant `COST_1` and a heat rate (hydrogen
@@ -242,11 +268,14 @@ region's generators at that region's LBMP, so the offset costs it nothing.
    proportion to the buses' tie ratings. Whether flows then split as they did historically (decision 2) has not been
    checked.
 10. The validation below is not run yet.
-11. The links' limits are those of `hvdc_config.csv`, NYISO's transfer capabilities (`docs/inputs.md`): Neptune and
-    HTP 660 MW for imports only, VFT ±315 MW and NPX1385CSC ±530 MW.
-12. The corridors leave out the links, and the HQ Sources keep `tie_limits: "hourly"`.
-13. The tie limits to ISO-NE, PJM and IESO are the ratings of the border branches and the links. With
-    `tie_limits: "hourly"`, GenX's hourly caps also bind the flows to ISO-NE, PJM and IESO, per region over the border
+11. The links' limits are those of the tie table (`tie_limits: "rna2026"` by default): NPX1385CSC -744 to 734 MW,
+    Neptune and HTP 0 to 660 MW and VFT ±315 MW. With a `tie_limits` file and `neighbor_tie_caps` set, or with
+    `"static"`, they are those of `hvdc_config.csv`, NYISO's transfer capabilities (`docs/inputs.md`), with
+    NPX1385CSC at ±530 MW.
+12. A tie table limits each link on its own, and the corridors leave out the links. The HQ Sources keep a
+    `tie_limits` file's caps.
+13. Until ACORN 1.3, the tie limits to ISO-NE, PJM and IESO were the ratings of the border branches and the links.
+    With `tie_limits: "hourly"`, GenX's hourly caps also bound the flows to ISO-NE, PJM and IESO, per region over the border
     branches and per HVDC Source over the links, with a slack at `interface_penalty`. In a 2-day test (4-5 June of
     weather year 1983) without the caps, and with Neptune, HTP and VFT each allowed ±660 MW, New York exported 4955 MW
     to PJM at 2 a.m. on 4 June: the 2975 MW corridor plus the three links at 660 MW each. Over those two days, the
@@ -256,7 +285,8 @@ region's generators at that region's LBMP, so the offset costs it nothing.
     direction of each flow. GenX's least-cost solution sends power from New York to IESO in nearly every hour: in the
     least-cost run's `tie_limits_2012.csv`, the IESO Source's import cap is 0 in 8570 of 8760 hours, so with the caps
     New York can import from IESO, without slack, in only 190 hours. Hydro-Québec stays a Source whose imports follow
-    its contracts, so the HQ Sources keep their hourly caps. The option's default, `"hourly"`, keeps decision 13's caps.
+    its contracts, so the HQ Sources keep their hourly caps. In ACORN 1.2 the option's default, `"hourly"`, kept
+    decision 13's caps.
 15. With `source_schedules: "fixed"`, Hydro-Québec's ties follow fixed hourly schedules rather than priced imports
     under hourly caps.
 16. With `tie_hurdle` above 0, a cost in $/MWh on the net flow between New York and each neighbor, in either direction.
@@ -267,6 +297,14 @@ region's generators at that region's LBMP, so the offset costs it nothing.
     shed. The cost on the net flow makes a region that is shedding keep its own power, and it favors no region. Power
     that crosses New York from one neighbor to another pays the cost at both borders. With `price_duals`, the prices
     include the cost (`docs/outputs.md`).
+17. From ACORN 1.3, the ties to ISO-NE, PJM and IESO take NYISO's limits from its 2026 Reliability Needs Assessment by
+    default (`tie_limits: "rna2026"`, `src/data/README.md`): its limit for each tie and each group of ties, as hard
+    limits in place of the border branches' ratings in NYgrid's network. NYgrid rates 29-37 at 200 MW, where NYISO's
+    limit from ISO-NE into F is 800 MW, and 75-124 at 2000 MW, where NYISO's limit from PJM into G is 705 MW. NYISO
+    sets these limits for emergency conditions in its resource adequacy model; ACORN uses them as the limits on each
+    hour's flows. The tables have no rows for Hydro-Québec, whose ties follow their schedules or their caps in
+    `external_interconnects.csv`, and they leave out NYISO's statewide limit on the emergency assistance New York can
+    receive from its neighbors together, which NYISO applies in addition to the limits of the individual ties.
 
 ## Where the inputs come from
 
@@ -307,13 +345,11 @@ uses one `fuel_price_file` for every weather year.
 - Prices: `neighbors.csv` has no price column. A region's price would be the load-weighted mean of its buses' nodal
   prices, from the duals that `price_duals` records; `scripts/nodal_prices.py` has not been checked with load at the
   external buses.
-- Link Sources in a `"sources"` run: `external_interconnects.csv` gives `PJM_HVDC_Neptune` -660 to 660 MW and
+- Link Sources with a `tie_limits` file: whether these Sources should take the tie table's limits is not decided.
+  `external_interconnects.csv` gives `PJM_HVDC_Neptune` -660 to 660 MW and
   `PJM_HTP_VFT` -1320 to 1320 MW, while Neptune imports only and HTP and VFT together import up to 975 MW and export
-  up to 315 MW. With `tie_limits: "hourly"`, the least-cost run's caps for 2012 let the Neptune Source export in 591
-  hours (up to 660 MW) and the HTP and VFT Source import 1230 MW in every hour. Whether these Sources should take the
-  links' limits is not decided.
-- Corridor limits: the corridors keep the limits of the `"sources"` model. A limit below the sum of a corridor's
-  branch ratings would need a new column in `external_interconnects.csv`.
+  up to 315 MW, as the tie tables have them. The least-cost run's caps for 2012 let the Neptune Source export in 591
+  hours (up to 660 MW) and the HTP and VFT Source import 1230 MW in every hour.
 - Neighbor pumped storage has no table of its own: genx-tools writes it into `storage_config.csv` with the batteries,
   so ACORN builds it like a battery and `zonal.nc` types it `battery`. The neighbors' CO2 and curtailment are in
   `zonal.nc` and `unit_summary.csv` only, and their CO2 leaves out biomass.

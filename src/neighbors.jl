@@ -394,15 +394,17 @@ function _between_regions(sys, regions)
 end
 
 """
-    report_neighbor_placement(ptdf, sys, nb)
+    report_neighbor_placement(ptdf, sys, nb; limits=Dict())
 
 Print, for each neighbor region, the flow into New York on each of its border branches when its thermal units run in
 proportion to their capacity to meet its mean load. A transfer between two buses of a region flows partly through New
 York (the lines inside a region are unrated, but the paths through New York are parallel to them), so where a region's
 thermal capacity is placed differently from its load, that flow can reach the branches' ratings, and the model then
-redispatches, sheds load or uses interface slack on both sides. Warns when a flow exceeds half a branch's rating.
+redispatches, sheds load or uses interface slack on both sides. Warns when a flow exceeds half a branch's rating, or
+for a branch in `limits` (MW into and out of New York, by branch: the tie table's limits that replace the ratings) half
+its limit in the flow's direction.
 """
-function report_neighbor_placement(ptdf, sys, nb)
+function report_neighbor_placement(ptdf, sys, nb; limits=Dict{String, Tuple{Float64, Float64}}())
     PSY.set_units_base_system!(sys, PSY.UnitSystem.NATURAL_UNITS)
     ties = filter(r -> r.kind == "branch", _neighbor_ties(sys, nb.regions))
     PSY.set_units_base_system!(sys, PSY.UnitSystem.SYSTEM_BASE)
@@ -419,10 +421,12 @@ function report_neighbor_placement(ptdf, sys, nb)
         parts = String[]
         for t in eachrow(filter(r -> r.region == region, ties))
             flow = t.sign * sum(ptdf[t.tie, b] * x for (b, x) in injection)
-            push!(parts, "$(t.tie) $(round(flow; digits=0)) MW (rating $(coalesce(t.rating_mw, Inf)))")
-            !ismissing(t.rating_mw) && abs(flow) > 0.5 * t.rating_mw &&
+            # a tie table's limit in the flow's direction, or else the branch's rating
+            limit, what = haskey(limits, t.tie) ? (limits[t.tie][flow >= 0 ? 1 : 2], "limit") : (t.rating_mw, "rating")
+            push!(parts, "$(t.tie) $(round(flow; digits=0)) MW ($(what) $(coalesce(limit, Inf)))")
+            !ismissing(limit) && abs(flow) > 0.5 * limit &&
                 @warn "$(region): with its thermal units dispatched in proportion to capacity, $(round(abs(flow); digits=0)) " *
-                      "MW flows through New York on border branch $(t.tie) (rating $(t.rating_mw) MW), because the " *
+                      "MW flows through New York on border branch $(t.tie) ($(what) $(limit) MW), because the " *
                       "region's thermal capacity and load are placed differently across its buses"
         end
         println("  $(region) placement check, flow into New York at mean load with thermal units in proportion to " *
@@ -450,7 +454,7 @@ function into_new_york(sys, branches, regions)
     dirs = Dict{String, Float64}()
     for b in branches
         br = PSY.get_component(PSY.ACBranch, sys, b)
-        br === nothing && error("external_interconnects.csv: border branch $b is not in the system")
+        br === nothing && error("border branch $b is not in the system")
         fa, ta = area(PSY.get_arc(br).from), area(PSY.get_arc(br).to)
         (fa in regions) != (ta in regions) ||
             error("border branch $b does not join $(join(regions, " or ")) and New York")

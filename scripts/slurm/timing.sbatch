@@ -7,7 +7,7 @@
 #   interface_ratings_1983.csv, line_ratings_1983.csv   from scripts/slurm/ratings_tgw.sbatch
 #                         (--array=83 historical <TGW directory>)
 #   tie_limits_1983.csv   hourly import and export caps per Source (MW columns <Source>_import, <Source>_export),
-#                         made outside this repository (the runs that use it set "tie_limits": "hourly")
+#                         made outside this repository (the runs that use it set "tie_limits": "tie_limits_{year}.csv")
 #
 # Submit from the repository root on a SLURM cluster (logs/ must exist):
 #   mkdir -p logs
@@ -56,8 +56,8 @@ ln -sfn "$PROJECT_DIR/runs/$SOURCE_RUN/config" "$RUN_DIR/config"
 
 case "$CASE" in
     base) OPTIONS='{}' ;;
-    new)  OPTIONS='{"transmission_ratings": "dynamic", "tie_limits": "hourly", "internal_interface_slack": false,
-                    "zonal_shedding": true, "interface_penalty": 5000}' ;;
+    new)  OPTIONS='{"transmission_ratings": "dynamic", "tie_limits": "tie_limits_{year}.csv",
+                    "internal_interface_slack": false, "zonal_shedding": true, "interface_penalty": 5000}' ;;
 esac
 # The source run's simulation.json with the case's options, 1983, Gurobi and the thread count (later keys win).
 # Julia writes it, since the compute nodes have no jq.

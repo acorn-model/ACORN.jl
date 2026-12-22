@@ -20,7 +20,7 @@
   "experiment": {
    "options": {
     "transmission_ratings": "dynamic",
-    "tie_limits": "hourly",
+    "tie_limits": "tie_limits_{year}.csv",
     "internal_interface_slack": false,
     "interface_penalty": 5000,
     "zonal_shedding": true,
@@ -34,7 +34,7 @@
   "experiment_rng": {
    "options": {
     "transmission_ratings": "dynamic",
-    "tie_limits": "hourly",
+    "tie_limits": "tie_limits_{year}.csv",
     "internal_interface_slack": false,
     "interface_penalty": 5000,
     "zonal_shedding": true,
