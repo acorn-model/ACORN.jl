@@ -44,8 +44,8 @@ function _shed_hours(dir, zones)
 end
 
 # The zone pairs each interface's branches join, in the interface's direction ("E-F+E-G"), from interface_branches.csv,
-# which only a run with price_duals has. A link's own interface lists a border branch with direction 0 as a placeholder
-# (src/neighbors.jl), which says nothing about the link's zones.
+# which only a run with price_duals has. Results from ACORN 1.3 or earlier can have interfaces for links (Ties_*), which
+# list a border branch with direction 0 as a placeholder; it says nothing about the link's zones.
 function _interface_zones(dir, branches)
     isfile(joinpath(dir, "interface_branches.csv")) || return Dict{String, String}()
     zones = Dict(r.branch => (r.from_zone, r.to_zone) for r in eachrow(branches))

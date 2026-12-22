@@ -135,21 +135,21 @@ const OPTIONS = [
         branches (`monitored_branch_set` in `src/network_options.jl`). These are the branches whose flows a constraint
         other than a 99999 MW limit uses, the branches that join two zones or regions, and the circuits in parallel
         with another. The first group is every branch with a rating in the network data, every branch of an interface
-        (the `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the `Ties_` interfaces) and every branch with an
-        hourly rating. The other branches, unrated and within one zone or region, stay in the PTDF network and still
-        carry flow; the option relies on the PTDF network model, the only one ACORN builds. `branch_flows.csv` still
-        has every branch: the unmonitored branches' flows are computed from the PTDF and the buses' net injections,
-        and the run applies the same computation to the monitored branches, compares it with their built flows and
-        warns if the two differ by more than 0.000001 MW. `results.nc` (`results_detail: "full"`) has the monitored
-        branches' flows only. If the built model lacks the flow of a branch that a constraint uses, the run stops after
-        the build, before the first step. With no branch limits (the default, in which the `BR_` interfaces hold the
-        ratings), the solver gets the same model either way, and `"limited"` saves only time outside the solver. In a
-        21-day test of the GenX least-cost run with `neighbors: "nodes"` (Gurobi on one thread, every step solved from
-        scratch), a step took 17.4 s instead of 21.9 s: 9.6 s instead of 13.9 s outside the solver, and 7.8 s instead
-        of 8.0 s in it. With branch limits, `"limited"` also leaves out the 99999 MW limits of the unmonitored
-        branches, which never bind, and with `price_duals` their duals, which would be 0. The model is then smaller, so
-        the solver can stop at a different solution than with `"all"`, both within `mip_gap` of the optimum. `"all"`
-        builds every branch's flow.""";
+        (the `BR_` interfaces, `IF_1` to `IF_16`, the tie table's `IF_<name>_tie` interfaces and the corridors) and
+        every branch with an hourly rating. The other branches, unrated and within one zone or region, stay in the PTDF
+        network and still carry flow; the option relies on the PTDF network model, the only one ACORN builds.
+        `branch_flows.csv` still has every branch: the unmonitored branches' flows are computed from the PTDF and the
+        buses' net injections, and the run applies the same computation to the monitored branches, compares it with
+        their built flows and warns if the two differ by more than 0.000001 MW. `results.nc` (`results_detail:
+        "full"`) has the monitored branches' flows only. If the built model lacks the flow of a branch that a
+        constraint uses, the run stops after the build, before the first step. With no branch limits (the default, in
+        which the `BR_` interfaces hold the ratings), the solver gets the same model either way, and `"limited"`
+        saves only time outside the solver. In a 21-day test of the GenX least-cost run with `neighbors: "nodes"`
+        (Gurobi on one thread, every step solved from scratch), a step took 17.4 s instead of 21.9 s: 9.6 s instead
+        of 13.9 s outside the solver, and 7.8 s instead of 8.0 s in it. With branch limits, `"limited"` also leaves
+        out the 99999 MW limits of the unmonitored branches, which never bind, and with `price_duals` their duals,
+        which would be 0. The model is then smaller, so the solver can stop at a different solution than with
+        `"all"`, both within `mip_gap` of the optimum. `"all"` builds every branch's flow.""";
         check=(v, s) -> (v in ("limited", "all") || error("monitored_branches must be \"limited\" or \"all\""); v)),
     option("interface_limits", DEFAULT_LIMITS, "Network and transmission", raw"""
         `"rna2026"` (default), `"rna2020"` or the name of a CSV file in the run's `config/grid`. `"rna2026"` sets New
@@ -215,23 +215,9 @@ const OPTIONS = [
         `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
         `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With
         `"nodes"`, the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits
-        of `"rna2026"`. ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the
-        caps of `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is
-        `"tie_limits_{year}.csv"` with, under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.""";
+        of `"rna2026"`.""";
         check=(v, s) -> check_tie_limits(v),
         inputs=(v, o, run_dir) -> is_tie_file(v) ? [series(tie_series(v))] : Input[]),
-    option("neighbor_tie_caps", nothing, "Neighbors and ties", raw"""
-        `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4. With
-        `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
-        file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within
-        the border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in
-        `hvdc_config.csv`. Unset, they take the limits of `"rna2026"`, except under 1.2's `tie_limits: "hourly"`, which
-        keeps 1.2's default, `"hourly"`.""";
-        # unset with neighbors "nodes" and 1.2's tie_limits "hourly", it is 1.2's default, "hourly"
-        check=(v, s) -> v === nothing ?
-            (s["tie_limits"] == "hourly" && s["neighbors"] == "nodes" ? "hourly" : nothing) :
-            (v in ("static", "hourly") || error("neighbor_tie_caps must be \"static\" or \"hourly\"");
-             @warn "neighbor_tie_caps is ACORN 1.2's option and will be removed in 1.4 (docs/options.md)"; v)),
     option("tie_hurdle", 0.0, "Neighbors and ties", raw"""
         a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and IESO),
         in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so
@@ -624,8 +610,6 @@ function _check_combinations(o, config)
     nodes && !o["zonal_shedding"] &&
         error("neighbors \"nodes\" needs \"zonal_shedding\": true, so that the neighbors' load can go unserved at " *
               "their own buses, at load_shed_penalty")
-    o["neighbor_tie_caps"] !== nothing && !(nodes && is_tie_file(o["tie_limits"])) &&
-        @warn "neighbor_tie_caps applies only with neighbors \"nodes\" and a tie_limits file; this run ignores it"
     o["neighbor_ev"] && !nodes &&
         println("neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read")
     o["tie_hurdle"] > 0 && !nodes &&

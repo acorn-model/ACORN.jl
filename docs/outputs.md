@@ -674,11 +674,11 @@ With `zones=["A", "B", "C"]`, it counts the shedding of those zones only. The ru
 it, unserved load falls to the PTDF reference bus, which the function does not count, and it warns when there is any.
 
 After the interfaces of `interfaces.csv`, the function lists limits on imports: each link to a modeled neighbor, and
-each line that has a rating, at the rating in `neighbor_ties.csv`; and each Source, at its import cap in `ties.csv`.
-With the tie limits of `"rna2026"` (the default) or `"rna2020"`, the lines have no ratings, and their limits are the
-`IF_<name>_tie` interfaces. A line that `interfaces.csv` limits as `BR_<branch>` is listed under both names. A Source is
-at its cap in any hour when the cap is 0, and in every hour when it has a schedule (`source_schedules: "fixed"`). The
-columns are:
+each line that has a rating, at the rating in `neighbor_ties.csv`; and each Source, at its import cap in `ties.csv`. The
+lines to modeled neighbors have no ratings of their own, and their limits are the `IF_<name>_tie` interfaces; only
+results from ACORN 1.3 or earlier can have rated lines. A line that `interfaces.csv` limits as `BR_<branch>` is listed
+under both names. A Source is at its cap in any hour when the cap is 0, and in every hour when it has a schedule
+(`source_schedules: "fixed"`). The columns are:
 
 | Column | Meaning |
 |---|---|

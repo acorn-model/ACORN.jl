@@ -63,7 +63,8 @@ end
         "tie_limits" => ("_{year}.csv", "tie_limits must be"),
         "interface_limits" => ("nyiso", "interface_limits must be \"rna2026\" or \"rna2020\" or the name of a CSV " *
                                         "file in the run's config/grid, not \"nyiso\""),
-        "neighbor_tie_caps" => ("daily", "neighbor_tie_caps must be \"static\" or \"hourly\""),
+        "tie_limits" => ("static", "tie_limits must be"),
+        "tie_limits" => ("hourly", "tie_limits must be"),
         "source_schedules" => ("hourly", "source_schedules must be \"none\" or \"fixed\""),
         "cut_scheduled_exports" => (1, "cut_scheduled_exports must be true or false"),
         "export_price" => (-1, "export_price must be a non-negative number (\$/MWh)"),
@@ -179,23 +180,12 @@ reasons(files) = Dict(basename(f.path) => f.reason for f in files)
     @test sprint(ACORN.print_missing_inputs, absent) == "  every run:\n    $(joinpath(dir, "wind_1983.csv"))\n"
 end
 
-@testset "interface_limits and tie_limits: ACORN 1.2's values" begin
-    @test (@test_logs (:warn, r"tie_limits \"hourly\" is ACORN 1.2's value") ACORN.read_options(
-        config_with("tie_limits" => "hourly")))["tie_limits"] == "tie_limits_{year}.csv"
-    @test (@test_logs (:warn, r"tie_limits \"static\" is ACORN 1.2's value") ACORN.read_options(
-        config_with("tie_limits" => "static")))["tie_limits"] == "static"
+@testset "interface_limits and tie_limits: files" begin
+    # neighbor_tie_caps was an option until 1.4
+    @test_throws "neighbor_tie_caps" ACORN.read_options(config_with("neighbor_tie_caps" => "static"))
     nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
-    @test (@test_logs (:warn, r"neighbor_tie_caps is ACORN 1.2's option") ACORN.read_options(
-        config_with(nodes..., "tie_limits" => "tie_limits_{year}.csv", "neighbor_tie_caps" => "static")))[
-        "neighbor_tie_caps"] == "static"
-    @test_logs (:warn, r"neighbor_tie_caps is ACORN 1.2's option") (:warn, r"this run ignores it") ACORN.read_options(
-        config_with(nodes..., "neighbor_tie_caps" => "hourly"))
-    @test ACORN.read_options(TEST_RUN)["neighbor_tie_caps"] === nothing
-    # 1.2's "hourly" with neighbors "nodes" keeps 1.2's default of neighbor_tie_caps; the new name doesn't
-    @test (@test_logs (:warn, r"tie_limits \"hourly\".*keeps ACORN 1.2's hourly caps") ACORN.read_options(
-        config_with(nodes..., "tie_limits" => "hourly")))["neighbor_tie_caps"] == "hourly"
     @test (@test_logs ACORN.read_options(config_with(nodes..., "tie_limits" => "tie_limits_{year}.csv")))[
-        "neighbor_tie_caps"] === nothing
+        "tie_limits"] == "tie_limits_{year}.csv"
     @test ACORN.is_tie_file("caps_{year}.csv") && ACORN.tie_series("caps_{year}.csv") == "caps"
     @test !ACORN.is_tie_file("rna2026")
     # a file of interface limits is read from config/grid

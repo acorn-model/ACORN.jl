@@ -56,7 +56,8 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   monitored branches (`monitored_branch_set` in `src/network_options.jl`). These are the branches whose flows a
   constraint other than a 99999 MW limit uses, the branches that join two zones or regions, and the circuits in parallel
   with another. The first group is every branch with a rating in the network data, every branch of an interface (the
-  `BR_` interfaces, `IF_1` to `IF_16`, the corridors and the `Ties_` interfaces) and every branch with an hourly rating.
+  `BR_` interfaces, `IF_1` to `IF_16`, the tie table's `IF_<name>_tie` interfaces and the corridors) and every branch
+  with an hourly rating.
   The other branches, unrated and within one zone or region, stay in the PTDF network and still carry flow; the option
   relies on the PTDF network model, the only one ACORN builds. `branch_flows.csv` still has every branch: the
   unmonitored branches' flows are computed from the PTDF and the buses' net injections, and the run applies the same
@@ -116,15 +117,6 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
   `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With `"nodes"`,
   the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits of `"rna2026"`.
-  ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the caps of
-  `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is `"tie_limits_{year}.csv"` with,
-  under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.
-- `neighbor_tie_caps`: `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4.
-  With `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
-  file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within the
-  border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in `hvdc_config.csv`.
-  Unset, they take the limits of `"rna2026"`, except under 1.2's `tie_limits: "hourly"`, which keeps 1.2's default,
-  `"hourly"`.
 - `tie_hurdle`: a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and
   IESO), in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so without
   the cost the optimizer is indifferent between shedding in New York and in a neighbor, and it can send power to a
