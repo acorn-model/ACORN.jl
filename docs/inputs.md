@@ -176,5 +176,13 @@ the repository.
   for `"source_schedules": "fixed"`) are also made outside it.
 - Hourly temperatures (`temperature_<YEAR>.csv`, for `thermal_derating`) have a `datetime` column, then New York's
   zones A–K and the regions ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's
-  `workflow/load/temperature_series.jl` writes them from the TGW zone temperatures that the load model reads, a
-  region's temperature being the population-weighted mean of its zones'.
+  `workflow/load/temperature_series.jl` writes them from the corrected TGW zone temperatures that the load model
+  reads, a region's temperature being the population-weighted mean of its zones'.
+- Correct a climate product's temperatures before using them here or in the load model. The outage rates of
+  `thermal_derating` are fitted to observed temperatures, and NYLoadModel.jl's networks, from its release
+  `inputs-2026-12-22` on, to ERA5's. TGW is too cold in winter: from December to February it is 1.8 to 4.5 °C colder
+  than NOAA's nClimGrid-Daily, depending on the New York zone (2010–2019, averaged over each zone's area). The scripts
+  of [temperature-correction](https://github.com/acorn-model/temperature-correction) correct a product to the ERA5
+  reanalysis by location, day of the year and hour, and keep its warming. NYLoadModel.jl's release
+  [`inputs-2026-12-22`](https://github.com/acorn-model/NYLoadModel.jl/releases/tag/inputs-2026-12-22) has the corrected
+  zone temperatures of TGW's historical simulation and its four 2020–2059 futures.

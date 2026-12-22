@@ -34,6 +34,10 @@ repository. [docs/inputs.md](docs/inputs.md) describes each input and its source
 - Climate scenarios and weather, used by the load model and for the transmission ratings: Jones, A. D., Rastogi, D.,
   Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P., and Rice, J. S. (2022). IM3/HyperFACETS
   Thermodynamic Global Warming (TGW) Simulation Datasets [Data set]. https://doi.org/10.57931/1885756
+- Temperature: TGW is too cold in winter, so its temperatures are corrected to the ERA5 reanalysis for the load model
+  and the thermal units' outage rates, with the scripts of
+  [temperature-correction](https://github.com/acorn-model/temperature-correction). The transmission ratings use TGW's
+  own temperatures.
 - Load and renewable series: the 1983 example series come from britols/sienna_ny. For other years,
   [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl), a separate package, writes the baseline,
   residential, commercial and EV load.
