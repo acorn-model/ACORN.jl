@@ -227,6 +227,15 @@ Each optional key has the default given with it. `src/network_options.jl` descri
     of capacity in hot air and warm cooling water, which the generators' outage reports do not count as deratings, so
     ACORN's thermal units still reach their nameplate capacity in the hottest hours unless a forced outage takes some
     of it.
+  - The rates include outages for lack of fuel, so a run that also limits the fuel supply counts some shortages twice.
+    The models behind the table (Murphy, Sowell and Apt 2019, Applied Energy 253, 113513,
+    doi:10.1016/j.apenergy.2019.113513) are fitted to all unscheduled outages and deratings in the generators' reports,
+    with no exclusion by cause described, and NERC's reporting instructions give fuel shortages their own cause codes
+    (9130 and 9131). The 2020 paper attributes gas generators' lower availability in the cold partly to fuel shortages.
+    Neither paper gives fuel's share of the rates, so it can't be taken out of them. The rates can understate outages in
+    extreme cold: the 2019 paper's models underpredict those of the January 2014 polar vortex, which it attributes to
+    fuel shortages that their inputs, temperature and load, don't capture. Hydrogen units take the CC rates, so theirs
+    include gas generators' fuel shortages too.
   - Types: combined cycles (with or without carbon capture) and hydrogen units take the CC rates; combustion turbines
     and jet engines CT; internal combustion DS; steam turbines ST (PJM's are mostly coal); nuclear NU.
   - Each fleet (New York, ISO-NE, IESO, PJM) loses the q quantile of its capacity out, from a normal approximation
