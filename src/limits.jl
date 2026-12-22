@@ -25,18 +25,18 @@ end
     check_tie_limits(value)
 
 The value of the option tie_limits: one of LIMIT_TABLES, or the name of a file of hourly caps that ends in
-`_{year}.csv`. ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the caps of
+`_{year}.csv`. ACORN 1.2's values still work, with a warning, and will be removed in 2.0: `"static"` keeps the caps of
 external_interconnects.csv and the border branches' ratings, and `"hourly"` is the file `"tie_limits_{year}.csv"`, with
 1.2's default of neighbor_tie_caps (the option's check).
 """
 function check_tie_limits(value)
     if value == "static"
-        @warn "tie_limits \"static\" is ACORN 1.2's value and will be removed in 1.4: it keeps the caps of " *
+        @warn "tie_limits \"static\" is ACORN 1.2's value and will be removed in 2.0: it keeps the caps of " *
               "external_interconnects.csv and the border branches' ratings. The default, \"rna2026\", takes the ties' " *
               "limits from NYISO's 2026 Reliability Needs Assessment (docs/options.md)."
         return "static"
     elseif value == "hourly"
-        @warn "tie_limits \"hourly\" is ACORN 1.2's value and will be removed in 1.4; its new name is " *
+        @warn "tie_limits \"hourly\" is ACORN 1.2's value and will be removed in 2.0; its new name is " *
               "\"tie_limits$(YEAR_SUFFIX)\". With neighbors \"nodes\", \"hourly\" keeps ACORN 1.2's hourly caps on " *
               "the ties to ISO-NE, PJM and IESO; under the new name they take the limits of \"$(DEFAULT_LIMITS)\" " *
               "unless neighbor_tie_caps is \"hourly\" (docs/options.md)."

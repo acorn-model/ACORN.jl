@@ -215,13 +215,13 @@ const OPTIONS = [
         `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
         `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With
         `"nodes"`, the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits
-        of `"rna2026"`. ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the
+        of `"rna2026"`. ACORN 1.2's values still work, with a warning, and will be removed in 2.0: `"static"` keeps the
         caps of `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is
         `"tie_limits_{year}.csv"` with, under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.""";
         check=(v, s) -> check_tie_limits(v),
         inputs=(v, o, run_dir) -> is_tie_file(v) ? [series(tie_series(v))] : Input[]),
     option("neighbor_tie_caps", nothing, "Neighbors and ties", raw"""
-        `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4. With
+        `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 2.0. With
         `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
         file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within
         the border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in
@@ -231,7 +231,7 @@ const OPTIONS = [
         check=(v, s) -> v === nothing ?
             (s["tie_limits"] == "hourly" && s["neighbors"] == "nodes" ? "hourly" : nothing) :
             (v in ("static", "hourly") || error("neighbor_tie_caps must be \"static\" or \"hourly\"");
-             @warn "neighbor_tie_caps is ACORN 1.2's option and will be removed in 1.4 (docs/options.md)"; v)),
+             @warn "neighbor_tie_caps is ACORN 1.2's option and will be removed in 2.0 (docs/options.md)"; v)),
     option("tie_hurdle", 0.0, "Neighbors and ties", raw"""
         a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and IESO),
         in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so

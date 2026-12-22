@@ -116,10 +116,10 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
   `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With `"nodes"`,
   the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits of `"rna2026"`.
-  ACORN 1.2's values still work, with a warning, and will be removed in 1.4: `"static"` keeps the caps of
+  ACORN 1.2's values still work, with a warning, and will be removed in 2.0: `"static"` keeps the caps of
   `external_interconnects.csv` and the border branches' ratings, and `"hourly"` is `"tie_limits_{year}.csv"` with,
   under `"nodes"`, 1.2's `neighbor_tie_caps: "hourly"`.
-- `neighbor_tie_caps`: `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 1.4.
+- `neighbor_tie_caps`: `"hourly"`, `"static"` or unset (default). ACORN 1.2's option, which will be removed in 2.0.
   With `neighbors: "nodes"` and a `tie_limits` file, `"hourly"` holds the ties to ISO-NE, PJM and IESO within the
   file's hourly caps for their Sources (the `Ties_*` interfaces in `docs/neighbors.md`), and `"static"` within the
   border branches' ratings, the corridors of `external_interconnects.csv` and the links' limits in `hvdc_config.csv`.

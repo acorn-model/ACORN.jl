@@ -11,8 +11,8 @@
 #                             (limits.jl; with neighbors "nodes", hard IF_<name>_tie interfaces and the links' limits),
 #                             or hourly import and export caps per Source from <name>_<year>.csv in TIMESERIES_DIR (MW
 #                             columns <Source>_import, <Source>_export; with "nodes", the HQ Sources' only). ACORN 1.2's
-#                             "static" and "hourly" still work until 1.4
-#   neighbor_tie_caps         unset* | "hourly" | "static"  ACORN 1.2's option, until 1.4: with neighbors "nodes" and a
+#                             "static" and "hourly" still work until 2.0
+#   neighbor_tie_caps         unset* | "hourly" | "static"  ACORN 1.2's option, until 2.0: with neighbors "nodes" and a
 #                             tie_limits file, "hourly" holds the ties to ISO-NE, PJM and IESO within the file's caps
 #                             (Ties_* interfaces, add_tie_caps! in neighbors.jl) and "static" within the border
 #                             branches' ratings, the corridors and the links' limits (hvdc_config.csv)
