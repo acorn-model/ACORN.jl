@@ -288,7 +288,8 @@ region's generators at that region's LBMP, so the offset costs it nothing.
     its contracts, so the HQ Sources keep their hourly caps. In ACORN 1.2 the option's default, `"hourly"`, kept
     decision 13's caps.
 15. With `source_schedules: "fixed"`, Hydro-Québec's ties follow fixed hourly schedules rather than priced imports
-    under hourly caps.
+    under hourly caps. The schedule holds even while New York sheds load, unless `cut_scheduled_exports` is
+    `true`, which lets the model cut exports where that saves enough shedding. `tie_hurdle` has no effect on a schedule.
 16. With `tie_hurdle` above 0, a cost in $/MWh on the net flow between New York and each neighbor, in either direction.
     New York's and the neighbors' shedding have the same penalty, so in an hour when both shed, moving 1 MW of shedding
     from one to the other leaves the objective unchanged. In the demonstration's 28 reference cases with modeled

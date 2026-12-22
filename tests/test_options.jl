@@ -65,6 +65,7 @@ end
                                         "file in the run's config/grid, not \"nyiso\""),
         "neighbor_tie_caps" => ("daily", "neighbor_tie_caps must be \"static\" or \"hourly\""),
         "source_schedules" => ("hourly", "source_schedules must be \"none\" or \"fixed\""),
+        "cut_scheduled_exports" => (1, "cut_scheduled_exports must be true or false"),
         "export_price" => (-1, "export_price must be a non-negative number (\$/MWh)"),
         "ny_load_multiplier" => (-0.5, "ny_load_multiplier must be a number of at least 0, not -0.5"),
         "ny_load_multiplier" => (true, "ny_load_multiplier must be a number of at least 0, not true"),

@@ -158,6 +158,9 @@ neighbor_nodes = neighbors_mode == "nodes"
 # neighbors.jl)
 tie_hurdle           = options["tie_hurdle"]
 TIE_HURDLE[] = Float64(tie_hurdle)
+# $/MWh on a cut of a scheduled export, which ACORNProblem's build reads (add_export_cuts! in network_options.jl); 0
+# holds the schedules
+EXPORT_CUT_COST[] = options["cut_scheduled_exports"] ? export_cut_cost(options["load_shed_penalty"]) : 0.0
 # With "sources", every Source sits on a New York bus, so nothing is injected at the ISO-NE, PJM and IESO buses: their
 # branches would only carry loop flow from New York's own dispatch, held to the ratings of the border branches.
 build_external = neighbor_nodes || external_buses
@@ -1253,7 +1256,8 @@ set_service_model!(template_uc,
 
 models = SimulationModels(
     decision_models=[
-        # ACORNProblem (src/hydro_periods.jl) adds the hydro period ends, the tie hurdle and the Shed_ units' limits
+        # ACORNProblem (src/hydro_periods.jl) adds the hydro period ends, the tie hurdle, the cuts of scheduled exports
+        # and the Shed_ units' limits
         DecisionModel{hydro_energy_periods || tie_hurdle > 0 || zonal_shedding ? ACORNProblem :
                       PSI.GenericOpProblem}(
             template_uc,
@@ -1418,6 +1422,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "neighbor_tie_caps" => neighbor_tie_caps, "source_schedules" => source_schedules,
                           "internal_interface_slack" => internal_slack, "interface_penalty" => interface_penalty,
                           "tie_hurdle" => tie_hurdle,
+                          "cut_scheduled_exports" => options["cut_scheduled_exports"],
                           "zonal_shedding" => zonal_shedding, "thermal_formulation" => thermal_formulation,
                           "output_floor" => thermal_formulation == "full_load_dispatch" ? output_floor : nothing,
                           "ny_output_floor" => thermal_formulation == "full_load_dispatch" ? ny_output_floor : nothing,

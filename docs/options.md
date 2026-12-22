@@ -136,6 +136,16 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   positive into New York, negative out of it) to that column in every hour. Its flow costs nothing, and its
   `tie_limits` caps no longer apply; a schedule above its static caps in `external_interconnects.csv` is followed,
   with a warning. Sources without a column are unchanged. With `neighbors: "nodes"`, only the HQ Sources remain.
+- `cut_scheduled_exports`: with `source_schedules: "fixed"`, `true` lets the model cut a scheduled export, by any
+  amount in any hour, at half of `load_shed_penalty`. An export is then cut where a MWh of it saves more than half a
+  MWh of shedding, in New York or in a modeled neighbor, in that hour or, through storage, in another. With
+  `load_shed_penalty` at 5,000 $/MWh and `base_power` 100, a cut costs 2,500 $/MWh, more than a reserve shortage
+  (1,000). NYISO's Emergency Operations Manual allows cuts in an alert or major emergency state: exports "may be
+  curtailed [...] to avoid involuntary load curtailment" in New York. It exempts exports served by suppliers that sell
+  New York no capacity, which this option does not, and it does not cover cuts that serve a neighbor's load. Scheduled
+  imports are never cut. The cut is `export_cap_mw` less `export_mw` in `ties.csv`. A cut can set prices near its
+  cost; `price_summary` leaves out hours priced above its threshold (1,000 $/MWh by default). `false` (default) holds
+  the schedule even while load goes unserved. Needs `zonal_shedding: true`.
 - `export_price`: what an export earns, in $/MWh (default 0.01, so the model exports only output it cannot use in NY).
   The run warns if it is above the cheapest import price, because the model could then import power and export it
   again for a profit, to the same neighbor or another, up to the tie limits and transmission limits.
