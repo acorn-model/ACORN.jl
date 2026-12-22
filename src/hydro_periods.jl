@@ -117,7 +117,8 @@ PSI.get_multiplier_value(::HydroLevelLimitParameter, d::PSY.HydroReservoir, ::Hy
 """
 ACORN's decision problem: PowerSimulations' default build, then the period ends of the reservoirs, if the template
 has a HydroReservoir model, the cost on the flows with the neighbors, if `TIE_HURDLE` is above 0 (`add_tie_hurdle!` in
-neighbors.jl), and the limit on each Shed_ unit, if the system has any (`add_shed_limits!` in network_options.jl). A
+neighbors.jl), the cuts of scheduled exports, if `EXPORT_CUT_COST` is above 0 (`add_export_cuts!` in
+network_options.jl), and the limit on each Shed_ unit, if the system has any (`add_shed_limits!`, in the same file). A
 model built with `rebuild_model` stops the run: PowerSimulations would rebuild it after the first step without these
 additions.
 """
@@ -133,6 +134,7 @@ function PSI.build_model!(model::PSI.DecisionModel{ACORNProblem})
     haskey(PSI.get_device_models(template), :HydroReservoir) &&
         add_period_ends!(container, PSI.get_model(template, PSY.HydroReservoir), sys)
     TIE_HURDLE[] > 0 && add_tie_hurdle!(container, sys, TIE_HURDLE[])
+    EXPORT_CUT_COST[] > 0 && add_export_cuts!(container, EXPORT_CUT_COST[])
     add_shed_limits!(container, sys)
     return
 end

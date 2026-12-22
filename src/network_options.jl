@@ -20,6 +20,8 @@
 #                             tie_schedule_<year>.csv in TIMESERIES_DIR (MW, positive into New York, negative out) to
 #                             that column in every hour, at no cost; its tie_limits caps no longer apply
 #                             (attach_source_schedules!). The other Sources are unchanged
+#   cut_scheduled_exports     true | false*         with source_schedules "fixed", lets the model cut a scheduled export
+#                             at half of load_shed_penalty (add_export_cuts!)
 #   internal_interface_slack  true* | false         false makes IF_1..IF_16 hard limits (corridors keep slack)
 #   interface_penalty         $/MWh                 cost of an interface slack. Unset: load_shed_penalty applied to a
 #                             per-unit slack, i.e. load_shed_penalty / base_power $/MWh
@@ -294,6 +296,52 @@ function PSI.construct_device!(
             end
         end
     end
+    return
+end
+
+# --- cut_scheduled_exports: cut a scheduled export before shedding load ---
+
+"""
+The cost of cutting a scheduled export in \$/MWh, which FULL_SIMULATION.jl sets from `export_cut_cost` before the model
+is built and `ACORNProblem`'s build reads (src/hydro_periods.jl). At 0 the schedule holds in every hour.
+"""
+const EXPORT_CUT_COST = Ref(0.0)
+
+"""
+    export_cut_cost(load_shed_penalty)
+
+The cost of cutting a scheduled export: half that of shedding load, so an export is cut where a MWh of it saves more
+than half a MWh of shedding. A cost just below `load_shed_penalty` would leave exports in place while load is shed: with
+a line at its limit, or energy moved between hours through storage, a MWh cut saves less than a MWh of shedding.
+"""
+export_cut_cost(load_shed_penalty) = load_shed_penalty / 2
+
+struct ScheduledExportCut <: PSI.VariableType end
+
+"""
+    add_export_cuts!(container, cost)
+
+Let the scheduled Sources export less than their schedules (`attach_source_schedules!`), at `cost` \$/MWh. For each
+Source and hour, the lower bound on the export x_t, which the schedule s_t sets, becomes x_t + c_t >= s_t, with the cut
+c_t >= 0 and cost × c_t in the objective. The upper bound x_t <= s_t stays, and so do the imports' bounds.
+"""
+function add_export_cuts!(container, cost)
+    PSI.get_resolution(container) == Dates.Millisecond(Dates.Hour(1)) ||
+        error("cut_scheduled_exports costs \$/MWh over hourly steps, so the model's resolution must be 1 hour")
+    PSI.has_container_key(container, SourceScheduleConstraint, PSY.Source, "in") || return
+    con = PSI.get_constraint(container, SourceScheduleConstraint(), PSY.Source, "in")
+    names, time_steps = axes(con)
+    jm = PSI.get_jump_model(container)
+    cut = PSI.add_variable_container!(container, ScheduledExportCut(), PSY.Source, names, time_steps)
+    per_unit_cost = cost * PSI.get_base_power(container)   # flows are in per unit of the system base
+    for name in names, t in time_steps
+        cut[name, t] = JuMP.@variable(jm, base_name="ScheduledExportCut_$(name)_$(t)", lower_bound=0.0)
+        JuMP.set_normalized_coefficient(con[name, t], cut[name, t], 1.0)
+        PSI.add_to_objective_invariant_expression!(container, per_unit_cost * cut[name, t])
+        # The first step's objective is already in JuMP (add_tie_hurdle! in neighbors.jl)
+        JuMP.set_objective_coefficient(jm, cut[name, t], per_unit_cost)
+    end
+    println("  Scheduled exports can be cut at $(cost) \$/MWh: $(join(names, ", "))")
     return
 end
 

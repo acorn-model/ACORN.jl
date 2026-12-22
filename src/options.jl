@@ -251,6 +251,18 @@ const OPTIONS = [
         `neighbors: "nodes"`, only the HQ Sources remain.""";
         check=(v, s) -> (v in ("none", "fixed") || error("source_schedules must be \"none\" or \"fixed\""); v),
         inputs=(v, o, run_dir) -> v == "fixed" ? [series("tie_schedule")] : Input[]),
+    option("cut_scheduled_exports", false, "Neighbors and ties", raw"""
+        with `source_schedules: "fixed"`, `true` lets the model cut a scheduled export, by any amount in any hour, at
+        half of `load_shed_penalty`. An export is then cut where a MWh of it saves more than half a MWh of shedding, in
+        New York or in a modeled neighbor, in that hour or, through storage, in another. With `load_shed_penalty` at
+        5,000 $/MWh and `base_power` 100, a cut costs 2,500 $/MWh, more than a reserve shortage (1,000). NYISO's
+        Emergency Operations Manual allows cuts in an alert or major emergency state: exports "may be curtailed [...]
+        to avoid involuntary load curtailment" in New York. It exempts exports served by suppliers that sell New York
+        no capacity, which this option does not, and it does not cover cuts that serve a neighbor's load. Scheduled
+        imports are never cut. The cut is `export_cap_mw` less `export_mw` in `ties.csv`. A cut can set prices near its
+        cost; `price_summary` leaves out hours priced above its threshold (1,000 $/MWh by default). `false` (default)
+        holds the schedule even while load goes unserved. Needs `zonal_shedding: true`.""";
+        check=(v, s) -> (v isa Bool || error("cut_scheduled_exports must be true or false"); v)),
     option("export_price", 0.01, "Neighbors and ties", raw"""
         what an export earns, in $/MWh (default 0.01, so the model exports only output it cannot use in NY). The run
         warns if it is above the cheapest import price, because the model could then import power and export it again
@@ -618,6 +630,13 @@ function _check_combinations(o, config)
         println("neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read")
     o["tie_hurdle"] > 0 && !nodes &&
         error("tie_hurdle needs neighbors \"nodes\": with \"sources\", the Sources' prices set the cost of trade")
+    if o["cut_scheduled_exports"]
+        o["source_schedules"] == "fixed" ||
+            error("cut_scheduled_exports needs source_schedules \"fixed\": without it no export is scheduled")
+        o["zonal_shedding"] ||
+            error("cut_scheduled_exports needs \"zonal_shedding\": true, since a cut is weighed against the " *
+                  "Shed_ units' cost, load_shed_penalty")
+    end
     o["thermal_derating"] !== nothing && o["thermal_formulation"] != "full_load_dispatch" &&
         error("thermal_derating needs thermal_formulation \"full_load_dispatch\": PowerSimulations' other dispatch " *
               "formulations ignore an availability series")
