@@ -1330,7 +1330,14 @@ println("Executing simulation...")
 # results_cache_mib bounds the results PowerSimulations keeps in memory after writing them, for reading back (default
 # 128 MiB; PowerSimulations' own default is 1024). Whatever the cache's size, each table of results (a variable, dual,
 # parameter or expression) is written once it has 1 MiB unwritten, and the simulation state's rows at every step.
-execute_seconds = @elapsed execute!(sim; enable_progress_bar=false, cache_size_mib=options["results_cache_mib"])
+execute_seconds = @elapsed begin
+    simulation_status = execute!(sim; enable_progress_bar=false, cache_size_mib=options["results_cache_mib"])
+end
+# When a step fails, execute! logs the error and returns FAILED instead of throwing. Its results have zeros in the hours
+# that were not solved, so the run stops before writing any.
+simulation_status == PSI.RunStatus.SUCCESSFULLY_FINALIZED ||
+    error("the simulation of $(sim_year) ended with status $(simulation_status), so no results were written; " *
+          "PowerSimulations' error is in the log above and in simulation.log, under the staging folder $(staging_dir)")
 println("  Executed in $(round(execute_seconds; digits=1)) s")
 mark_stage!("execute")
 

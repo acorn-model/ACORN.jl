@@ -24,9 +24,10 @@ where `<batch>` is the batch spec's `name`: `test_run_options` for `batch/exampl
 
 PowerSimulations works in a staging folder beside the year's folder, `<OUTPUT_DIR>/.<year>.partial/`. When the run has
 written every output, it moves them into `<OUTPUT_DIR>/<year>/`, replacing an earlier run of that year, and deletes the
-staging folder with PowerSimulations' results file. A run that fails leaves the earlier results in place and the staging
-folder for inspection. A run stops with an error before building the system if `<OUTPUT_DIR>/<year>/` exists, isn't
-empty and has no `timing.json`, so that it never deletes a folder it didn't write.
+staging folder with PowerSimulations' results file. A run that fails ends with an error, leaves the earlier results in
+place and keeps the staging folder for inspection. If the simulation itself fails, for example at a step without a
+solution, the run stops before writing any outputs. A run stops with an error before building the system if
+`<OUTPUT_DIR>/<year>/` exists, isn't empty and has no `timing.json`, so that it never deletes a folder it didn't write.
 
 ## Files
 
