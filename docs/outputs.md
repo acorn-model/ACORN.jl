@@ -665,6 +665,63 @@ The script prints the year's row and the days with the lowest margin, each with 
 Days that tie, such as days when storage covers every deficit and the margin with storage is 0, are listed in order of
 their margin without storage.
 
+## Interface limits during shedding
+
+`ACORN.limits_in_shedding(<year folder>)` (`src/queries/limits_in_shedding.jl`) counts, for each interface and each of
+its two directions, the hours the flow is at the limit, and how many of those are hours in which New York sheds load.
+With `zones=["A", "B", "C"]`, it counts the shedding of those zones only. The run needs `zonal_shedding: true`: without
+it, unserved load falls to the PTDF reference bus, which the function does not count, and it warns when there is any.
+
+After the interfaces of `interfaces.csv`, the function lists limits on imports: each link to a modeled neighbor, and
+each line that has a rating, at the rating in `neighbor_ties.csv`; and each Source, at its import cap in `ties.csv`.
+With the tie limits of `"rna2026"` (the default) or `"rna2020"`, the lines have no ratings, and their limits are the
+`IF_<name>_tie` interfaces. A line that `interfaces.csv` limits as `BR_<branch>` is listed under both names. A Source is
+at its cap in any hour when the cap is 0, and in every hour when it has a schedule (`source_schedules: "fixed"`). The
+columns are:
+
+| Column | Meaning |
+|---|---|
+| `interface` | the interface, line, link or Source |
+| `zone_pairs` | the zones its branches join, in its direction (`E-F+E-G`); empty for the interfaces of a run without `price_duals`. For a Source, its zone |
+| `side` | `upper` for flow in that direction, `lower` for flow against it. Imports are `upper` |
+| `mean_limit_mw` | the limit, averaged over the hours that have one; negative for `lower`. A side with no limit has no row, except with `transmission_ratings: "dynamic"`, whose hourly ratios scale the 9999 MW that stands for no limit |
+| `hours_at_limit` | hours the flow is within 1 MW of the limit, or past it |
+| `shedding_hours` | hours in which the zones shed more than 0.01 MW, the same in every row |
+| `shedding_hours_at_limit` | hours at the limit in which the zones shed load |
+| `shed_mwh_at_limit`, `share_of_shed_mwh` | the energy the zones shed in those hours, and its share of all the energy they shed (NaN when they shed none) |
+
+An interface can be at its limit during shedding without causing it: when all of New York is short, a higher limit may
+only move the shedding to another zone. In a run with `price_duals`, compare the prices (`lmp_usd_per_mwh` in
+`zonal.nc`) of the zones at the interface's two ends. Equal prices mean that a slightly higher limit would not have
+lowered the cost. Different prices mean that something separates the zones, but it may be another limit, such as that of
+an overlapping interface, or `tie_hurdle` at a border.
+
+## Comparing two runs
+
+`ACORN.compare_results(<year folder a>, <year folder b>)` compares two runs of the same hours. It returns a row for each
+`quantity` and `item`, with the runs' values in `a` and `b` and the difference, `b` less `a`, in `change`. The
+quantities are:
+
+- `unserved_mwh`: load shed in New York (`NY`), in each zone and in each modeled neighbor, and the unserved load at the
+  PTDF reference bus, which is where a run without `zonal_shedding` puts it;
+- `shedding_hours`: New York's hours with shedding, not counting the reference bus;
+- `net_import_mwh`: New York's net imports from each modeled neighbor, and from all the Sources together;
+- `generation_mwh`: New York's generation by type;
+- `co2_t`: New York's fossil CO2;
+- `limit_mw`, `hours_at_limit` and `shedding_hours_at_limit`: for each interface limit, as in the table above.
+
+For an item that only one run has, the other's generation and hours at a limit are 0, and any other value is NaN. A
+lower limit is negative, so a negative `change` in it means a looser limit. The function does not compare the runs'
+options or input tables, so check those before naming a cause. It warns when the two runs simulate different years,
+since every run's hours are stamped 2019.
+
+`julia --project=. scripts/compare_results.jl [--out <file.csv>] <results a> <results b>` prints this table without the
+items that are 0 in both runs. Given two folders that hold year folders, such as two batches, it compares the years that
+both have at the same path within them and prints the averages, each over the pairs of year folders in which either run
+has the item. If any year folder in a batch has a `DONE` file, the script uses only that batch's folders that have one,
+and it prints how many folders had no match. `--out` writes the table for every pair of year folders, before averaging,
+with the path in the column `run`.
+
 ## price_summary.csv and penalty_hours.csv
 
 The run does not write these files, so they do not change the results schema either.

@@ -134,9 +134,11 @@ add MbedTLS_jll
 `scripts/plot_zone_flows.py` draws a week of zone-to-zone flows. For comparing results folders,
 `scripts/compare_runs.py` gives yearly totals side by side, `scripts/shed_compare.py` lists shedding events by zone
 and the interfaces at a limit during shedding, and `scripts/pockets.py` finds the groups of zones that binding limits
-(interfaces and branch ratings) cut off from each other. `scripts/co2_attribution.jl` splits the emissions embodied in
-New York's consumption, at average intensities, between New York's own units and its imports, gives New York's
-emissions under several accounting conventions, and writes `co2_summary.csv`, `co2_hourly.csv` and
+(interfaces and branch ratings) cut off from each other. `scripts/compare_results.jl` compares two runs, or the runs
+that two batches share, with the change in each total and the hours each interface is at its limits (`docs/outputs.md`);
+it counts a flow as at its limit within 1 MW, and `shed_compare.py` within 0.1%. `scripts/co2_attribution.jl` splits
+the emissions embodied in New York's consumption, at average intensities, between New York's own units and its imports,
+gives New York's emissions under several accounting conventions, and writes `co2_summary.csv`, `co2_hourly.csv` and
 `co2_accounting.csv` beside a year's `zonal.nc` (`docs/outputs.md`). `scripts/hydrogen_balance.jl` compares the
 hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
 burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
