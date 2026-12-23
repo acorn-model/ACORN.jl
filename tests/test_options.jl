@@ -83,6 +83,7 @@ end
         "floor_ramp" => (0.25, "floor_ramp must map unit types to {\"up\": u, \"down\": d}"),
         "thermal_derating" => (1.0, "thermal_derating must be false or a quantile between 0 and 1"),
         "thermal_derating" => (true, "thermal_derating must be false or a quantile between 0 and 1"),
+        "thermal_ratings" => ("seasonal", "thermal_ratings must be \"static\" or \"temperature\", not \"seasonal\""),
         "storage_discharge_cost" => (-1, "storage_discharge_cost must be a non-negative number (\$/MWh)"),
         "storage_reservation" => ("no", "storage_reservation must be true or false"),
         "hydro_energy_periods" => (1, "hydro_energy_periods must be true or false"),
@@ -110,6 +111,8 @@ end
     @test_throws "so external_buses can't be false" ACORN.read_options(config_with(nodes..., "external_buses" => false))
     @test_throws "thermal_derating needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
         config_with("thermal_derating" => 0.5))
+    @test_throws "thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
+        config_with("thermal_ratings" => "temperature"))
     # overlap_days against horizon and interval: with horizon 48 and interval 24 the last step needs 1 day
     @test ACORN.read_options(config_with("overlap_days" => 1))["overlap_days"] == 1
     @test_throws "overlap_days (1) must be a whole number of steps of interval (36 h)" ACORN.read_options(
@@ -261,17 +264,19 @@ end
 @testset "required_inputs: options that read files" begin
     files = inputs_for(config_with("transmission_ratings" => "dynamic", "tie_limits" => "tie_limits_{year}.csv",
                             "source_schedules" => "fixed", "hydro_energy_periods" => true,
-                            "thermal_formulation" => "full_load_dispatch", "thermal_derating" => 0.9))
+                            "thermal_formulation" => "full_load_dispatch", "thermal_derating" => 0.9,
+                            "thermal_ratings" => "temperature"))
     r = reasons(files)
     @test r["interface_ratings_1983.csv"] == r["line_ratings_1983.csv"] == "transmission_ratings \"dynamic\""
     @test r["tie_limits_1983.csv"] == "tie_limits \"tie_limits_{year}.csv\""
     @test r["tie_schedule_1983.csv"] == "source_schedules \"fixed\""
     @test r["hydro_periods_1983.csv"] == "hydro_energy_periods true"
     @test r["temperature_1983.csv"] == "thermal_derating 0.9"
+    @test r["rating_temperatures.csv"] == "thermal_ratings \"temperature\""
     # line_ratings is read only if it exists, so it is never missing
     @test sort([basename(f.path) for f in ACORN.missing_inputs(files)]) ==
-          ["hydro_periods_1983.csv", "interface_ratings_1983.csv", "temperature_1983.csv", "tie_limits_1983.csv",
-           "tie_schedule_1983.csv"]
+          ["hydro_periods_1983.csv", "interface_ratings_1983.csv", "rating_temperatures.csv", "temperature_1983.csv",
+           "tie_limits_1983.csv", "tie_schedule_1983.csv"]
     # neighbor_ev with neighbors "sources" reads nothing more (read_options prints a note, tested above)
     @test length(redirect_stdout(() -> inputs_for(config_with("neighbor_ev" => true)), devnull)) == 27
 end

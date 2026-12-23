@@ -35,6 +35,7 @@ const SCRIPT = joinpath(@__DIR__, "FULL_SIMULATION.jl")
 
 include(joinpath("model", "full_load_dispatch.jl"))
 include(joinpath("model", "thermal_derating.jl"))
+include(joinpath("model", "thermal_ratings.jl"))
 include("limits.jl")
 include("options.jl")
 include("inputs.jl")

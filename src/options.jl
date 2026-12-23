@@ -355,14 +355,23 @@ const OPTIONS = [
         `thermal_config.csv`, `nuclear_config.csv` and `hydrogen_config.csv` (and, with `neighbors: "nodes"`, each
         neighbor thermal unit) produces at most its available share of Pmax less its upward reserves, and a unit with a
         floor at least its floor times that share.
-        - A unit's share out follows its type's forced outage rate at the hour's temperature in its zone or region.
-          The rates are Table 5 of Murphy, Lavin and Apt (2020, Applied Energy 262, 114424,
+        - A unit's share out follows its type's forced outage rate at the hour's temperature in its zone or region. The
+          rates are Table 5 of Murphy, Lavin and Apt (2020, Applied Energy 262, 114424,
           doi:10.1016/j.apenergy.2019.114424): capacity-weighted rates for PJM's generators in 1995–2018, from −15 to
           35 °C in 5 °C steps, with each forced derating counted by the capacity it takes. Rates are interpolated
-          between steps and held at the end values outside them. ACORN's Pmax is nameplate capacity, and the rates are
-          shares of it. They leave out the routine loss of capacity in hot air and warm cooling water, which the
-          generators' outage reports do not count as deratings, so ACORN's thermal units still reach their nameplate
-          capacity in the hottest hours unless a forced outage takes some of it.
+          between steps and held at the end values outside them. They are shares of nameplate capacity, and ACORN
+          applies them to a unit's Pmax, or with `thermal_ratings` to its capacity at the hour's temperature. They
+          leave out the routine loss of capacity in hot air and warm cooling water, which the generators' outage
+          reports do not count as deratings. `thermal_ratings` models the loss in hot air.
+        - The rates include outages for lack of fuel, so a run that also limits the fuel supply counts some shortages
+          twice. The models behind the table (Murphy, Sowell and Apt 2019, Applied Energy 253, 113513,
+          doi:10.1016/j.apenergy.2019.113513) are fitted to all unscheduled outages and deratings in the generators'
+          reports, with no exclusion by cause described, and NERC's reporting instructions give fuel shortages their
+          own cause codes (9130 and 9131). The 2020 paper attributes gas generators' lower availability in the cold
+          partly to fuel shortages. Neither paper gives fuel's share of the rates, so it can't be taken out of them.
+          The rates can understate outages in extreme cold: the 2019 paper's models underpredict those of the January
+          2014 polar vortex, which it attributes to fuel shortages that their inputs, temperature and load, don't
+          capture. Hydrogen units take the CC rates, so theirs include gas generators' fuel shortages too.
         - Types: combined cycles (with or without carbon capture) and hydrogen units take the CC rates; combustion
           turbines and jet engines CT; internal combustion DS; steam turbines ST (PJM's are mostly coal); nuclear NU.
         - Each fleet (New York, ISO-NE, IESO, PJM) loses the q quantile of its capacity out, from a normal
@@ -378,6 +387,26 @@ const OPTIONS = [
           (`src/model/thermal_derating.jl`).""";
         check=(v, s) -> check_thermal_derating(v),
         inputs=(v, o, run_dir) -> v === nothing ? Input[] : [series("temperature")]),
+    option("thermal_ratings", "static", "Thermal units", raw"""
+        with `"full_load_dispatch"`: `"static"` (default) or `"temperature"`. With `"static"`, a thermal unit's capacity
+        is its Pmax in every hour. With `"temperature"`, it follows the hour's temperature in the unit's zone or region:
+        - Each unit has a winter and a summer rating, in the columns `winter_mw` and `summer_mw` of
+          `thermal_config.csv`, `nuclear_config.csv`, `hydrogen_config.csv` and, with `neighbors: "nodes"`, the
+          neighbors' `thermal_config.csv`. Neither may be above Pmax. `config/gen/rating_temperatures.csv` gives the
+          temperatures at which they hold (`docs/inputs.md`).
+        - Capacity is the winter rating at and below the winter temperature. Above it, capacity follows the straight
+          line through the two ratings, which continues past the summer temperature. If a unit's summer rating is above
+          its winter rating, its capacity instead stays at the summer rating in hours hotter than the summer
+          temperature.
+        - With `thermal_derating` too, the forced outage rates apply to the capacity at the hour's temperature.
+        - This loss of capacity is separate from forced outages. New York's reserve margin study also applies
+          temperature curves to gas turbines and combined cycles in addition to their outage rates (New York State
+          Reliability Council, 2025–2026 Installed Reserve Margin study, Appendices, A.3, item 10).
+        - Needs the series `temperature_<year>.csv`, as `thermal_derating` does (`src/model/thermal_ratings.jl`).""";
+        check=(v, s) -> (v in ("static", "temperature") ||
+                         error("thermal_ratings must be \"static\" or \"temperature\", not $(repr(v))"); v),
+        inputs=(v, o, run_dir) -> v == "static" ? Input[] :
+            [series("temperature"), run_table("config", "gen", "rating_temperatures.csv")]),
     option("heat_rate_basis", "hhv", "Thermal units", raw"""
         `"hhv"` (default) or `"lhv"`, the heating value at which the unit tables give their heat rates, in MMBtu per MWh
         (`HeatRateLM_1` and `HeatRateLM_0` of `thermal_config.csv` and of the neighbors' `thermal_config.csv`, and
@@ -624,6 +653,9 @@ function _check_combinations(o, config)
     o["thermal_derating"] !== nothing && o["thermal_formulation"] != "full_load_dispatch" &&
         error("thermal_derating needs thermal_formulation \"full_load_dispatch\": PowerSimulations' other dispatch " *
               "formulations ignore an availability series")
+    o["thermal_ratings"] == "temperature" && o["thermal_formulation"] != "full_load_dispatch" &&
+        error("thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\": PowerSimulations' " *
+              "other dispatch formulations ignore an availability series")
     o["ny_gas_fuel"] == "rng" && o["rng_fuel_price"] === nothing &&
         error("ny_gas_fuel \"rng\" needs rng_fuel_price, the price of renewable natural gas in \$/MMBtu")
     o["ny_gas_fuel"] == "gas" && o["rng_fuel_price"] !== nothing &&
