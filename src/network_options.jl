@@ -36,6 +36,10 @@
 #   thermal_derating          false* | 0 < q < 1    with full_load_dispatch, each thermal unit's output limited in each
 #                             hour by temperature-dependent forced outages, at quantile q of each fleet's capacity out
 #                             (src/model/thermal_derating.jl); needs temperature_<year>.csv in the series
+#   thermal_ratings           "static"* | "temperature"  with full_load_dispatch, "temperature" makes each thermal
+#                             unit's capacity follow the hour's temperature along the line through its summer and
+#                             winter ratings, instead of staying at Pmax (src/model/thermal_ratings.jl); needs
+#                             temperature_<year>.csv, the ratings in the unit tables and rating_temperatures.csv
 #   source_reservation        true* | false         ImportExportSourceModel's binary that stops a Source importing
 #                             and exporting in the same hour
 #   solver                    "gurobi"* | "highs"; mip_gap (1e-2), time_limit (10000 s), threads (solver default)

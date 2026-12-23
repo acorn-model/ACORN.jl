@@ -222,11 +222,11 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   - A unit's share out follows its type's forced outage rate at the hour's temperature in its zone or region. The rates
     are Table 5 of Murphy, Lavin and Apt (2020, Applied Energy 262, 114424, doi:10.1016/j.apenergy.2019.114424):
     capacity-weighted rates for PJM's generators in 1995–2018, from −15 to 35 °C in 5 °C steps, with each forced
-    derating counted by the capacity it takes. Rates are interpolated between steps and held at the end values
-    outside them. ACORN's Pmax is nameplate capacity, and the rates are shares of it. They leave out the routine loss
-    of capacity in hot air and warm cooling water, which the generators' outage reports do not count as deratings, so
-    ACORN's thermal units still reach their nameplate capacity in the hottest hours unless a forced outage takes some
-    of it.
+    derating counted by the capacity it takes. Rates are interpolated between steps and held at the end values outside
+    them. They are shares of nameplate capacity, and ACORN applies them to a unit's Pmax, or with `thermal_ratings` to
+    its capacity at the hour's temperature. They leave out the routine loss of capacity in hot air and warm cooling
+    water, which the generators' outage reports do not count as deratings. `thermal_ratings` models the loss in hot
+    air.
   - The rates include outages for lack of fuel, so a run that also limits the fuel supply counts some shortages twice.
     The models behind the table (Murphy, Sowell and Apt 2019, Applied Energy 253, 113513,
     doi:10.1016/j.apenergy.2019.113513) are fitted to all unscheduled outages and deratings in the generators' reports,
@@ -248,6 +248,21 @@ Each optional key has the default given with it. `src/network_options.jl` descri
     years' files too. A file whose `datetime` column does not hold ACORN's 2019 timestamps, or with a value outside
     −60 to 60 °C, stops the run. The log prints each fleet's mean and lowest available share
     (`src/model/thermal_derating.jl`).
+- `thermal_ratings`, with `"full_load_dispatch"`: `"static"` (default) or `"temperature"`. With `"static"`, a thermal
+  unit's capacity is its Pmax in every hour. With `"temperature"`, it follows the hour's temperature in the unit's zone
+  or region:
+  - Each unit has a winter and a summer rating, in the columns `winter_mw` and `summer_mw` of `thermal_config.csv`,
+    `nuclear_config.csv`, `hydrogen_config.csv` and, with `neighbors: "nodes"`, the neighbors' `thermal_config.csv`.
+    Neither may be above Pmax. `config/gen/rating_temperatures.csv` gives the temperatures at which they hold
+    (`docs/inputs.md`).
+  - Capacity is the winter rating at and below the winter temperature. Above it, capacity follows the straight line
+    through the two ratings, which continues past the summer temperature. If a unit's summer rating is above its winter
+    rating, its capacity instead stays at the summer rating in hours hotter than the summer temperature.
+  - With `thermal_derating` too, the forced outage rates apply to the capacity at the hour's temperature.
+  - This loss of capacity is separate from forced outages. New York's reserve margin study also applies temperature
+    curves to gas turbines and combined cycles in addition to their outage rates (New York State Reliability Council,
+    2025–2026 Installed Reserve Margin study, Appendices, A.3, item 10).
+  - Needs the series `temperature_<year>.csv`, as `thermal_derating` does (`src/model/thermal_ratings.jl`).
 - `heat_rate_basis`: `"hhv"` (default) or `"lhv"`, the heating value at which the unit tables give their heat rates, in
   MMBtu per MWh (`HeatRateLM_1` and `HeatRateLM_0` of `thermal_config.csv` and of the neighbors' `thermal_config.csv`,
   and `hydrogen_heat_rate` of `hydrogen_config.csv`). ACORN's CO2 factors are per MMBtu at the higher heating value

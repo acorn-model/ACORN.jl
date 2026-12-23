@@ -174,10 +174,16 @@ the repository.
 - Hourly tie limits (`tie_limits_<YEAR>.csv`, for `"tie_limits": "tie_limits_{year}.csv"`) are made outside this
   repository: GenXTools' `ties` writes them from a GenX solution's flows. Tie schedules (`tie_schedule_<YEAR>.csv`,
   for `"source_schedules": "fixed"`) are also made outside it.
-- Hourly temperatures (`temperature_<YEAR>.csv`, for `thermal_derating`) have a `datetime` column, then New York's
-  zones A–K and the regions ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's
+- Hourly temperatures (`temperature_<YEAR>.csv`, for `thermal_derating` and `thermal_ratings`) have a `datetime`
+  column, then New York's zones A–K and the regions ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's
   `workflow/load/temperature_series.jl` writes them from the corrected TGW zone temperatures that the load model
   reads, a region's temperature being the population-weighted mean of its zones'.
+- Ratings for `thermal_ratings: "temperature"`: the unit tables' columns `summer_mw` and `winter_mw`, a unit's capacity
+  in MW at the summer and winter peaks, and `config/gen/rating_temperatures.csv`, with the columns `region` (New York's
+  zones, and the neighbor regions with `neighbors: "nodes"`), `summer_c` and `winter_c`, the temperatures in °C at which
+  those ratings hold. Form EIA-860 gives both ratings for nearly all generators at U.S. plants of 1 MW or more. Each is
+  the output demonstrated at the time of the season's peak demand, so it holds at the temperature of the peak hours.
+  GenXTools writes the columns and the file.
 - Correct a climate product's temperatures before using them here or in the load model. The outage rates of
   `thermal_derating` are fitted to observed temperatures, and NYLoadModel.jl's networks, from its release
   `inputs-2026-12-22` on, to ERA5's. TGW is too cold in winter: from December to February it is 1.8 to 4.5 °C colder

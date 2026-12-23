@@ -71,11 +71,11 @@ function _csv_path(dir, name)
     return nothing
 end
 
-# The run's thermal_derating option from timing.json beside zonal.nc, or nothing
-function _thermal_derating_option(dir)
+# The run's option `name` from timing.json beside zonal.nc, or nothing
+function _run_option(dir, name)
     path = joinpath(dir, "timing.json")
     isfile(path) || return nothing
-    return get(get(JSON.parsefile(path), "options", Dict()), "thermal_derating", nothing)
+    return get(get(JSON.parsefile(path), "options", Dict()), name, nothing)
 end
 
 # Each bus's zone, from the branches in branches.csv, or nothing without the file
@@ -191,8 +191,8 @@ discharges it at the efficiency of its type (`STORAGE_EFFICIENCY`). The hours mu
 NYISO's peak day. Full is, for each storage type, the most energy the run stored in the zones, which is that type's
 energy capacity if the run filled it at some hour.
 
-The query counts the thermal units at Pmax, without the temperature derating of the option `thermal_derating`, and
-warns when the run used that option. ACORN's units are GenX's clusters, and a cluster may hold several units, so the
+The query counts the thermal units at Pmax, ignoring the options `thermal_derating` and `thermal_ratings`, and warns
+when the run used either. ACORN's units are GenX's clusters, and a cluster may hold several units, so the
 query cannot find the largest single unit in the zones. It warns when a thermal cluster there has a Pmax above the
 pairs' smallest `lost_unit_mw`, since a single unit that large would be a larger loss than the pairs assume.
 
@@ -260,9 +260,11 @@ function transmission_security_margin(dir::AbstractString; zones=["J"], continge
     all(==(Dates.Hour(1)), diff(z.time)) || error("$path: the hours are not consecutive")
     season = _season.(z.time)
 
-    derating = _thermal_derating_option(dir)
+    derating = _run_option(dir, "thermal_derating")
     derating === nothing || derating === false ||
         @warn "$dir was run with thermal_derating $(repr(derating)); the margin counts the thermal units at Pmax"
+    _run_option(dir, "thermal_ratings") == "temperature" &&
+        @warn "$dir was run with thermal_ratings \"temperature\"; the margin counts the thermal units at Pmax"
 
     units_path = _csv_path(dir, "unit_summary.csv")
     units_path === nothing && error("$dir has no unit_summary.csv")

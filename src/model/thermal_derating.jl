@@ -111,7 +111,7 @@ function derating_units(; thermal, nuclear, hydrogen, neighbor_units=nothing, ne
 end
 
 """
-    availability(units, temperature, q)
+    availability(units, temperature, q; rated=nothing)
 
 Each unit's available share of its capacity in each hour, a matrix of hours (the rows of `temperature`, a table with a
 column for each of `units.column`) by `units` (from derating_units). As Murphy, Lavin and Apt (2020) do, each generator
@@ -121,11 +121,14 @@ variance v = Σ c s p (1 - p) over its units (capacity c, generator size s, outa
 from the normal distribution with that mean and variance, Q = m + z_q √v, between 0 and the fleet's capacity. Each
 unit's share out is its rate times Q / m, at most 1, so that each unit's share keeps its rate's proportion to the
 others' and the fleet's capacity out is Q unless the cap of 1 binds, when it is less. At q = 0.5, z_q is 0 and each
-unit's share out is its rate. Murphy, Sowell and Apt (2019) count a generator's failures at their average size (78%
-of nameplate capacity on average, 96% at the median). Counting each as a full outage with probability p overstates v,
-by about 4% for failures of 96% and 30% for failures of 78% when p is near 0.03, and so overstates Q for q above 0.5.
+unit's share out is its rate. `rated`, a matrix like the result, gives each unit's capacity in each hour as a share
+of `capacity_mw` (rated_shares); the fleet's capacity then changes from hour to hour.
+
+Murphy, Sowell and Apt (2019) count a generator's failures at their average size (78% of nameplate capacity on average,
+96% at the median). Counting each as a full outage with probability p overstates v, by about 4% for failures of 96% and
+30% for failures of 78% when p is near 0.03, and so overstates Q for q above 0.5.
 """
-function availability(units::DataFrame, temperature::DataFrame, q::Real)
+function availability(units::DataFrame, temperature::DataFrame, q::Real; rated=nothing)
     z = Distributions.quantile(Distributions.Normal(), q)
     absent = setdiff(unique(units.column), names(temperature))
     isempty(absent) || error("the temperature series has no column for $(join(sort(absent), ", "))")
@@ -136,9 +139,10 @@ function availability(units::DataFrame, temperature::DataFrame, q::Real)
     available = similar(p)
     for fleet in unique(units.fleet)
         idx = findall(==(fleet), units.fleet)
-        c, s = units.capacity_mw[idx], units.unit_mw[idx]
+        capacity, size_mw = units.capacity_mw[idx], units.unit_mw[idx]
         for t in axes(p, 1)
             pt = p[t, idx]
+            c, s = rated === nothing ? (capacity, size_mw) : (capacity .* rated[t, idx], size_mw .* rated[t, idx])
             m = sum(c .* pt)
             Q = clamp(m + z * sqrt(sum(c .* s .* pt .* (1 .- pt))), 0.0, sum(c))
             available[t, idx] .= 1 .- min.(1.0, m > 0 ? pt .* (Q / m) : zero(pt))
