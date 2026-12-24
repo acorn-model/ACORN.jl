@@ -164,6 +164,9 @@ end
 # The functions of the API page, by task: each name, as it is called, with what it is for. Every other docstring of
 # the package goes to the developers' page.
 const API_GROUPS = [
+    "Set up a run" => [
+        "new_run" => "write a run folder from a configuration file",
+    ],
     "Run a year" => [
         "run_year" => "simulate one weather year of a run folder and return its results folder",
         "run_years" => "simulate several years of a run folder, some at the same time",

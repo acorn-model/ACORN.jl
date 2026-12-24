@@ -144,9 +144,17 @@ import ACORN
 results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
 ```
 
-To set up your own run, copy `runs/test_run/config` and `runs/test_run/simulation.json` to a new folder,
-`runs/<name>`, edit them, and give that folder to the same command. [Running ACORN](docs/running.md) covers several
-years at a time and checking a run before it starts.
+To set up your own run, copy `runs/example.toml`, a configuration file with every option, and change what you need.
+`scripts/new_run.jl` turns it into a run folder:
+
+```
+cp runs/example.toml my_run.toml
+julia --project=. scripts/new_run.jl my_run.toml
+julia --project=. scripts/run.jl runs/my_run
+```
+
+[Running ACORN](docs/running.md) explains the configuration file, running several years at a time and checking a run
+before it starts.
 
 ## Documentation
 

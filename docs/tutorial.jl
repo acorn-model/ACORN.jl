@@ -655,8 +655,7 @@ price_by_run
 #   the example does not have.
 # - Read more of the results: [Outputs](outputs.md) describes every file, and the [API reference](api.md) the
 #   functions for emissions, reliability and prices.
-# - Set up a run of your own: copy `runs/test_run/config` and `runs/test_run/simulation.json` to a new folder and
-#   change the tables.
+# - Set up a run of your own from a configuration file: [Running ACORN](running.md) shows how.
 #
 #md # This page is made from `docs/tutorial.jl`, which `docs/make.jl` runs when it builds the site.
 #nb # This notebook is made from `docs/tutorial.jl` by `julia --project=docs docs/make.jl notebook`. To change it,

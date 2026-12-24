@@ -1,6 +1,7 @@
 # docs/options.md, written from OPTIONS (src/options.jl): options_page returns the page and write_options_page writes
-# it. tests/test_options.jl checks that the committed page is the one the table gives; after changing an option's
-# description, run
+# it, with runs/example.toml, the configuration file with every option (configuration_page in src/new_run.jl).
+# tests/test_options.jl checks that the committed files are the ones the table gives; after changing an option's
+# description or default, run
 #
 #     julia --project=. scripts/write_options_page.jl
 
@@ -8,8 +9,11 @@
 const OPTIONS_PAGE_INTRO = raw"""
 # Run options
 
-A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. `runs/test_run/simulation.json` is an
-example with the required keys. Every other key has a default.
+A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. The easiest way to set them is a
+configuration file, from which `scripts/new_run.jl` writes the run folder ([Running ACORN](running.md)).
+`runs/example.toml` is a configuration file with every option.
+
+`runs/test_run/simulation.json` is an example with the required keys. Every other key has a default.
 
 A key that is not an option stops the run. The error suggests the option with the closest name, such as
 `transmission_ratings` for `transmision_ratings`. Keys that start with `_`, such as `_comment`, are skipped.
@@ -99,7 +103,8 @@ options (option, default and summary) and an entry for each option under a headi
 """
 function options_page()
     out = [strip(OPTIONS_PAGE_INTRO), "", "## Common setups", "",
-           "Set these keys in a copy of `runs/test_run/simulation.json`, replacing any that are already there."]
+           _wrap("Set these keys in the run's `simulation.json`. In a configuration file, write them below `[options]`, " *
+                 "as in `solver = \"highs\"`, but give the years as `years`, above `[options]`, instead of `sim_years`.")]
     for s in COMMON_SETUPS
         keys = join(["\"$(k)\": $(JSON.json(v))" for (k, v) in s.settings], ",\n")
         push!(out, "", "### $(s.title)", "", "```json", keys, "```", "", _wrap(s.text))
@@ -115,8 +120,11 @@ function options_page()
 end
 
 """
-    write_options_page(path=joinpath(dirname(@__DIR__), "docs", "options.md"))
+    write_options_page(dir=dirname(@__DIR__))
 
-Write `options_page()` to `path`.
+Write `options_page()` to `docs/options.md` and `configuration_page()` to `runs/example.toml`, both in `dir`.
 """
-write_options_page(path=joinpath(dirname(@__DIR__), "docs", "options.md")) = write(path, options_page())
+function write_options_page(dir=dirname(@__DIR__))
+    write(joinpath(dir, "docs", "options.md"), options_page())
+    write(joinpath(dir, "runs", "example.toml"), configuration_page())
+end

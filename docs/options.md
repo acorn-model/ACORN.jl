@@ -1,7 +1,10 @@
 # Run options
 
-A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. `runs/test_run/simulation.json` is an
-example with the required keys. Every other key has a default.
+A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. The easiest way to set them is a
+configuration file, from which `scripts/new_run.jl` writes the run folder ([Running ACORN](running.md)).
+`runs/example.toml` is a configuration file with every option.
+
+`runs/test_run/simulation.json` is an example with the required keys. Every other key has a default.
 
 A key that is not an option stops the run. The error suggests the option with the closest name, such as
 `transmission_ratings` for `transmision_ratings`. Keys that start with `_`, such as `_comment`, are skipped.
@@ -15,7 +18,8 @@ Each section below starts with a table of its options. Each option then has its 
 
 ## Common setups
 
-Set these keys in a copy of `runs/test_run/simulation.json`, replacing any that are already there.
+Set these keys in the run's `simulation.json`. In a configuration file, write them below `[options]`, as in `solver =
+"highs"`, but give the years as `years`, above `[options]`, instead of `sim_years`.
 
 ### A quick check with HiGHS
 
@@ -68,7 +72,7 @@ of units on.
 | [`horizon`](#horizon) | required | How many hours ahead each optimization looks. |
 | [`interval`](#interval) | required | The hours from the start of one optimization to the start of the next. |
 | [`base_power`](#base_power) | required | The base power of the system and its generators, in MVA. |
-| [`load_scaling`](#load_scaling) | required | Multipliers for the four load series. |
+| [`load_scaling`](#load_scaling) | required | Multipliers for the four load series, all four of which a run needs. |
 | [`import_prices`](#import_prices) | required | The price of imports over the fixed-price ties, in $/MWh. |
 | [`load_shed_penalty`](#load_shed_penalty) | required | The cost of unserved load, in $/MWh. |
 | [`fuel_price_file`](#fuel_price_file) | required | The file of weekly fuel prices. |
@@ -122,7 +126,7 @@ Notes:
 
 ### `load_scaling`
 
-Multipliers for the four load series.
+Multipliers for the four load series, all four of which a run needs.
 
 - Default: required
 - Values:
@@ -674,7 +678,7 @@ The most that the output of a unit with a floor changes in an hour, by unit type
 
 - Default: no entries
 - Values:
-  - an object from unit type to `{"up": u, "down": d}`, in shares of capacity per hour
+  - for each unit type, the largest rise (`up`) and fall (`down`) in an hour, as shares of capacity
 - Needs: [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); otherwise the run ignores the key, with a
   warning.
 

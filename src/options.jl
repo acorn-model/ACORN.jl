@@ -125,7 +125,7 @@ const OPTIONS = [
         ],
         check=(v, s) -> Float64(v)),
     option("load_scaling", REQUIRED, "Required keys";
-        summary="Multipliers for the four load series.",
+        summary="Multipliers for the four load series, all four of which a run needs.",
         values=[
             "`base`: multiplies `load_baseline_<YEAR>.csv`",
             "`res`: multiplies `load_resstock_<YEAR>.csv`",
@@ -689,7 +689,9 @@ const OPTIONS = [
         summary="The most that the output of a unit with a floor changes in an hour, by unit type.",
         shown="no entries",
         values=[
-            "an object from unit type to `{\"up\": u, \"down\": d}`, in shares of capacity per hour",
+            """
+                for each unit type, the largest rise (`up`) and fall (`down`) in an hour, as shares of
+                capacity""",
         ],
         needs="""
             [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); otherwise the run ignores
@@ -1200,6 +1202,15 @@ function _closest_option(key)
     return OPTIONS[argmin([_edit_distance(key, o.name) for o in OPTIONS])].name
 end
 
+# Stops if `config` has a key that is no option, naming the closest one. `file` is the file that the message names.
+function _check_option_names(config, file)
+    unknown = sort([k for k in keys(config) if !startswith(k, "_") && !any(o -> o.name == k, OPTIONS)])
+    isempty(unknown) ||
+        error("$(file): unknown key$(length(unknown) > 1 ? "s" : "") " *
+              join(["$(repr(k)) (did you mean $(repr(_closest_option(k)))?)" for k in unknown], ", ") *
+              "; docs/options.md lists the keys")
+end
+
 """
     read_options(config) -> Dict{String, Any}
 
@@ -1234,11 +1245,7 @@ options["neighbors"]   # "fixed_price", the default
 """
 function read_options(config::AbstractDict)
     config = _current_settings(config)
-    unknown = sort([k for k in keys(config) if !startswith(k, "_") && !any(o -> o.name == k, OPTIONS)])
-    isempty(unknown) ||
-        error("simulation.json: unknown key$(length(unknown) > 1 ? "s" : "") " *
-              join(["$(repr(k)) (did you mean $(repr(_closest_option(k)))?)" for k in unknown], ", ") *
-              "; docs/options.md lists the keys")
+    _check_option_names(config, "simulation.json")
     absent = [o.name for o in OPTIONS if o.default === REQUIRED && !haskey(config, o.name)]
     isempty(absent) ||
         error("simulation.json has no $(join(repr.(absent), ", ", " or ")), which every run needs (docs/options.md)")
