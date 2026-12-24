@@ -167,9 +167,12 @@ fuel prices are quoted ([`heat_rate_basis`](options.md#heat_rate_basis)).
 
 ## Time series
 
-A run's series are in `time_series/<CLIMATE_SCENARIO>`. The climate scenario is one of `historical`, `rcp45cooler`,
-`rcp45hotter`, `rcp85cooler` and `rcp85hotter`. These are the experiments of the Thermodynamic Global Warming (TGW)
-climate simulations, and each has its own series.
+A run's series are in `time_series/<CLIMATE_SCENARIO>`. You choose the name of a climate scenario's folder, and each
+folder holds the series of one climate. The weather behind the series can come from any observed dataset or climate
+model.
+
+The examples use the Thermodynamic Global Warming (TGW) climate simulations. Their scenarios are `historical`,
+`rcp45cooler`, `rcp45hotter`, `rcp85cooler` and `rcp85hotter`.
 
 Every run reads these files for each weather year:
 
@@ -226,8 +229,12 @@ NYLoadModel.jl's README gives the commands.
 `preprocessing/make_ratings.py` writes `interface_ratings_<YEAR>.csv` and `line_ratings_<YEAR>.csv` from hourly
 weather. `uv run python -m preprocessing.make_ratings --help` lists its arguments, and its docstring has examples.
 
-It reads the TGW simulations from the directory given as `--source-arg root=<TGW directory>`, which holds one folder
-per experiment, such as `historical_1980_2019`. The conductor data in `preprocessing/data/conductor_types.csv` are
+It has a reader for the TGW simulations, `preprocessing/weather/tgw.py`. The option `--source-arg root=<TGW directory>`
+gives their directory, which holds one folder per experiment, such as `historical_1980_2019`. Weather from another
+product needs a reader of its own: a module with the methods in `preprocessing/weather/base.py`, and a branch for it
+in `get_source` (`preprocessing/weather/__init__.py`).
+
+The conductor data in `preprocessing/data/conductor_types.csv` are
 `Data/Cablemodel.csv` from ny-clcpa2050.
 
 ### Tie limits and schedules
@@ -268,14 +275,14 @@ historical simulation and its four 2020–2059 futures. The transmission ratings
 
 The repository holds the inputs for one run and one weather year: the tables in `runs/test_run/config/`, the 1983
 series in `time_series/historical/`, the weekly fuel prices and the conductor table. Series for other weather years
-and for the future climate scenarios, the TGW weather and the hourly tie limits come from outside the repository.
+and climates, the weather itself and the hourly tie limits come from outside the repository.
 
 | Input | Source |
 |---|---|
 | Network, units and load tables | nygrid2sienna |
 | 1983 wind, solar, hydro and load series | britols/sienna_ny |
 | Load series for other years | NYLoadModel.jl |
-| Weather for ratings and temperatures | the TGW simulations |
+| Weather for ratings and temperatures, in the examples | the TGW simulations |
 
 nygrid2sienna is a translation into Sienna of the [NYgrid](https://github.com/AndersonEnergyLab-Cornell/NYgrid) model
 of the Anderson Energy Lab at Cornell. Its README notes that the network does not represent the actual transmission
@@ -287,8 +294,8 @@ Vulnerability of Zero-Carbon Power Grids under Climate-Technological Changes"
 ([arXiv:2307.15079](https://arxiv.org/abs/2307.15079)), and to the scripts in
 [ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050).
 
-The 1983 series come from britols/sienna_ny, an earlier version of this model, which does not document how they were
-made.
+The 1983 series come from britols/sienna_ny, an earlier version of this model. The weather behind them is from TGW's
+historical simulation. sienna_ny does not document how the series were made from it.
 
 NYLoadModel.jl writes the load series from NYISO's historical zonal load, NREL's ResStock and ComStock load profiles,
 NREL's EVI-Pro Lite charging profiles, and zonal temperatures that
