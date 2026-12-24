@@ -1,0 +1,19 @@
+unit_type,fuel,unit_mw,min_output,hours_on,hours_off,ramp,quick_start,start_cost_per_mw,start_fuel_mmbtu_per_mw
+Combined Cycle,Natural Gas,330,0.49,4,4,0.64,false,78,2.0
+Combined Cycle CCS,Natural Gas,330,0.49,4,4,0.64,false,78,2.0
+Combined Cycle,Hydrogen,500,0.2,6,6,0.64,false,109,2.0
+Combustion Turbine,Natural Gas,60,0.49,1,1,1,true,145,3.5
+Combustion Turbine,Hydrogen,100,0.3,1,1,1,true,202,3.5
+Combustion Turbine,Fuel Oil 2,60,0.48,1,1,1,true,145,3.5
+Combustion Turbine,Kerosene,60,0.48,1,1,1,true,145,3.5
+Jet Engine,Natural Gas,60,0.49,1,1,1,true,145,3.5
+Jet Engine,Fuel Oil 2,60,0.48,1,1,1,true,145,3.5
+Jet Engine,Kerosene,60,0.48,1,1,1,true,145,3.5
+Internal Combustion,Natural Gas,60,0.49,1,1,1,true,145,3.5
+Internal Combustion,Fuel Oil 2,60,0.48,1,1,1,true,145,3.5
+Steam Turbine,Natural Gas,230,0.26,12,12,0.57,false,82,13.7
+Steam Turbine,Fuel Oil 2,230,0.26,12,12,0.57,false,82,13.7
+Steam Turbine,Fuel Oil 6,410,0.22,12,12,0.57,false,82,13.7
+Steam Turbine,Coal,440,0.44,24,24,0.57,false,93,16.5
+Steam Turbine,Biomass,,,,,,,,
+Nuclear,Uranium,,,,,,,,

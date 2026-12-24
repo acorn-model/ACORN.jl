@@ -194,8 +194,8 @@ Each optional key has the default given with it. `src/network_options.jl` descri
     prices each MWh at the unit's heat rate at full output, `HeatRateLM_1 + HeatRateLM_0 / Pmax`, times its fuel
     price, and the outputs count fuel and CO2 at that rate; the run stops if a unit's rate is not positive. Under
     `"dispatch_no_min"`, the objective charges only `HeatRateLM_1`. Units that must keep running (nuclear, for now)
-    can be held at a floor (`output_floor`, `ny_output_floor`) with ramp limits (`floor_ramp`). The formulation has no
-    start costs and no minimum up or down times (`src/model/full_load_dispatch.jl`).
+    can be held at a floor (`output_floor`, `ny_output_floor`) with ramp limits (`floor_ramp`). Without
+    `thermal_commitment`, there are no start costs and no minimum up or down times (`src/model/full_load_dispatch.jl`).
 - `output_floor`, with `"full_load_dispatch"`: `"practice"` (default), `"engineering"` or `"none"`. A unit's floor, the
   smallest fraction of its Pmax that it produces in any hour, is its value in the column `floor_practice` or
   `floor_engineering` of `nuclear_config.csv` (unless `ny_output_floor` is set) or the neighbors' `thermal_config.csv`;
@@ -263,6 +263,46 @@ Each optional key has the default given with it. `src/network_options.jl` descri
     curves to gas turbines and combined cycles in addition to their outage rates (New York State Reliability Council,
     2025–2026 Installed Reserve Margin study, Appendices, A.3, item 10).
   - Needs the series `temperature_<year>.csv`, as `thermal_derating` does (`src/model/thermal_ratings.jl`).
+- `thermal_commitment`: `"none"` (default), `"fractional"` or `"ny_whole"`; the last two need `thermal_formulation:
+  "full_load_dispatch"`. With `"none"`, a unit without a floor can run at any output from 0 to its capacity in any hour.
+  With the others, the model also decides which units are on. A unit runs between its minimum output and its capacity
+  when on, stays on or off for a minimum number of hours, ramps within a limit and pays for each start. Thermal units
+  with commitment then provide reserves only while on, except quick-start units, which can also provide them while off.
+  - Each row of the thermal tables stands for a group of identical units. The number of units is the row's capacity
+    divided by `unit_mw` for its type and fuel in `commitment_parameters`, rounded, and at least one. Rows under 20 MW,
+    nuclear units and biomass units run without commitment.
+  - `"fractional"` lets the numbers of units on, started and stopped be fractions, so commitment adds no integer
+    variables. `"ny_whole"` makes New York's numbers whole and leaves the neighbors' fractional. Each step is then a
+    mixed-integer program, solved to `mip_gap` within `time_limit`, and solved again with the units on fixed, which
+    gives the prices.
+  - Both take longer to solve. For a 2040 portfolio with modeled neighbors and Gurobi, a year takes roughly 40 minutes
+    without commitment, 3 to 6 hours with `"fractional"` and 15 hours with `"ny_whole"`.
+  - With `thermal_derating` or `thermal_ratings: "temperature"`, the minimum and maximum output of the units that are on
+    shrink with the hour's available share of capacity.
+  - What is on, and what started or stopped recently, carries over from each step to the next. For the first step, the
+    model chooses which units were on before it, and none has just started or stopped. `overlap_days` gives a year a
+    realistic start.
+  - Each MWh is priced at the unit's heat rate at full output, even at part load. The objective includes the starts'
+    cost, but the CO2 and fuel outputs leave out the fuel that starts burn.
+  - `commitment.nc` and `commitment_steps.csv` in the results hold the capacity on and started in each hour and each
+    step's solve times (`docs/outputs.md`). `src/model/thermal_commitment.jl` gives the constraints, which follow the
+    unit commitment in C4.jl (https://github.com/NatLabRockies/C4.jl).
+- `commitment_parameters`: the parameters of `thermal_commitment`, one row per unit type and fuel. Default `null`:
+  ACORN's own table, `src/data/commitment_parameters.csv`, whose sources `src/data/README.md` gives. Otherwise the name
+  of a CSV file in the run's `config/gen` with the same columns:
+  - `unit_type` and `fuel`: the `UnitType` and `FuelType` of the thermal tables, and `Combined Cycle` and `Hydrogen` for
+    New York's hydrogen units;
+  - `unit_mw`: the typical size of one unit;
+  - `min_output`: the minimum output as a share of capacity. A unit whose own table has a `Pmin` above 0 keeps that
+    instead;
+  - `hours_on` and `hours_off`: the fewest hours a unit stays on and off;
+  - `ramp`: the most a unit's output changes in an hour, as a share of capacity;
+  - `quick_start`: `true` for units that can provide reserves while off;
+  - `start_cost_per_mw`: the cost of a start in $/MW, without its fuel;
+  - `start_fuel_mmbtu_per_mw`: the fuel a start burns, in MMBtu/MW, priced at the unit's fuel price.
+
+  A row without values is for units that run without commitment. The run stops if a unit of 20 MW or more has a type and
+  fuel that the table lacks.
 - `heat_rate_basis`: `"hhv"` (default) or `"lhv"`, the heating value at which the unit tables give their heat rates, in
   MMBtu per MWh (`HeatRateLM_1` and `HeatRateLM_0` of `thermal_config.csv` and of the neighbors' `thermal_config.csv`,
   and `hydrogen_heat_rate` of `hydrogen_config.csv`). ACORN's CO2 factors are per MMBtu at the higher heating value

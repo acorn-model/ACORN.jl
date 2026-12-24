@@ -1,6 +1,10 @@
+# Data tables
+
+This folder holds NYISO's transfer limits and the default parameters of `thermal_commitment`.
+
 # Limit tables
 
-This folder holds the tables that the options `interface_limits` and `tie_limits` name (`docs/options.md`);
+The options `interface_limits` and `tie_limits` name these tables (`docs/options.md`);
 `src/limits.jl` reads them. Each holds NYISO's transfer limits from one of its Reliability Needs Assessments (RNA), in
 MW, for the interfaces and ties of ACORN's network (the buses and branches of `runs/test_run/config/grid`).
 
@@ -89,3 +93,40 @@ capacity in winter, though energy still flows then. The tables also leave out NY
 assistance New York can receive from all its neighbors together (3,500 MW in the 2020 RNA; in the 2026 RNA, 3,400 MW
 in its first study year, 2027, falling by 100 MW a year, Fig. 13), which NYISO applies in addition to the limits of the
 individual ties.
+
+# Commitment parameters
+
+`commitment_parameters.csv` holds the parameters that `thermal_commitment` uses for each unit type and fuel unless
+`commitment_parameters` names another table; `docs/options.md` describes the columns.
+
+- **Existing units' minimum output and size** come from the generators that EIA lists as operating in 2019 in NYISO,
+  ISO-NE and PJM, with at least 20 MW of winter capacity and a reported minimum load (Form EIA-860, 2019,
+  https://www.eia.gov/electricity/data/eia860/). `min_output` is the sum of their minimum loads divided by the sum of
+  their winter capacities, and `unit_mw` is their median capacity, rounded:
+
+  | | Generators | Minimum output | Median MW |
+  |---|---|---|---|
+  | Combined cycle, natural gas | 406 | 0.49 | 333 (of 150 blocks) |
+  | Combustion turbine, natural gas | 406 | 0.49 | 60 |
+  | Combustion turbine, oil | 139 | 0.48 | 26 |
+  | Steam turbine, natural gas | 66 | 0.26 | 230 |
+  | Steam turbine, oil | 17 | 0.22 | 410 |
+  | Steam turbine, coal | 115 | 0.44 | 443 |
+
+  Oil-burning combustion turbines, jet engines and internal combustion engines take the size of the gas-burning
+  turbines. The engines also take the turbines' other values, steam turbines burning Fuel Oil 2 those of gas steam, and
+  combined cycles with carbon capture those of combined cycles without it.
+- **Hydrogen units' minimum output and size**, and every unit's `hours_on`, `hours_off`, `ramp` and
+  `start_fuel_mmbtu_per_mw`, are the values in the GenX cases that ny-energy-transition builds runs from
+  (`Thermal.csv`). `quick_start` is `true` for the units that these cases let start and stop from one hour to the next.
+- **`start_cost_per_mw`** starts from the same GenX cases, whose values are for a cold start: 112 $/MW for existing
+  combined cycles, 145 for combustion turbines, 106 for gas steam and 150 for coal, and 156 and 202 for new combined
+  cycles and combustion turbines, which the hydrogen units take. What a start costs depends on how long the unit has
+  been off. Kumar et al. (2012), Power Plant Cycling Costs, NREL/SR-5500-55433
+  (https://docs.nlr.gov/docs/fy12osti/55433.pdf), Table 1-1, calls a start warm after 5 to 40 hours off for combined
+  cycles, 4 to 48 for gas steam and 12 to 40 for large subcritical coal units, and cold after more than 3 for large
+  combustion turbines. ACORN takes warm starts for the first three, which are usually off overnight or over a weekend,
+  and multiplies GenX's value by the ratio of the report's median warm start to its median cold start: 55/79, 58/75 and
+  65/105. Combustion turbines keep GenX's value, since they are usually off for more than 3 hours.
+- **Nuclear and biomass units** run without commitment. `ny_output_floor` and `output_floor` set nuclear units' lowest
+  output.

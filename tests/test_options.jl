@@ -113,6 +113,10 @@ end
         config_with("thermal_derating" => 0.5))
     @test_throws "thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
         config_with("thermal_ratings" => "temperature"))
+    @test_throws "thermal_commitment \"fractional\" needs thermal_formulation" ACORN.read_options(
+        config_with("thermal_commitment" => "fractional"))
+    @test_logs (:warn, r"^commitment_parameters applies only with thermal_commitment") ACORN.read_options(
+        config_with("commitment_parameters" => "mine.csv"))
     # overlap_days against horizon and interval: with horizon 48 and interval 24 the last step needs 1 day
     @test ACORN.read_options(config_with("overlap_days" => 1))["overlap_days"] == 1
     @test_throws "overlap_days (1) must be a whole number of steps of interval (36 h)" ACORN.read_options(
@@ -277,6 +281,11 @@ end
     @test sort([basename(f.path) for f in ACORN.missing_inputs(files)]) ==
           ["hydro_periods_1983.csv", "interface_ratings_1983.csv", "rating_temperatures.csv", "temperature_1983.csv",
            "tie_limits_1983.csv", "tie_schedule_1983.csv"]
+    # commitment_parameters names a file in config/gen, read only with thermal_commitment
+    committed = ("thermal_formulation" => "full_load_dispatch", "thermal_commitment" => "ny_whole")
+    @test length(inputs_for(config_with(committed...))) == 27
+    files = inputs_for(config_with(committed..., "commitment_parameters" => "mine.csv"))
+    @test reasons(files)["mine.csv"] == "commitment_parameters \"mine.csv\""
     # neighbor_ev with neighbors "sources" reads nothing more (read_options prints a note, tested above)
     @test length(redirect_stdout(() -> inputs_for(config_with("neighbor_ev" => true)), devnull)) == 27
 end
