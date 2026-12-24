@@ -158,9 +158,12 @@ or unit (capacity factors), as in the series files now. ACORN reads such tables 
 - The line and interface ratings from weather are Python in `preprocessing/` now (`ratings.py`, `make_ratings.py`,
   `weather/tgw.py`), checked by `tests/test_ratings.py`. Forced outages by temperature and the loss of capacity in hot
   air (`thermal_derating`) are in ACORN and share one `max_active_power` series.
-  `preprocessing/thermal_derate.py`, an earlier design that also covers warm cooling water, isn't used.
-- Where the line and interface ratings will be computed is an open decision: in ACORN itself, or in a sibling climate
-  package for interfaces, apart from RenewableCF and from the workflow that builds runs.
+- Capacity lost to warm cooling water is not modeled. One way to add it is to estimate the water's temperature from the
+  air's with the regression of Mohseni et al. (1998, Water Resources Research 34(10), 2685-2692). It was fitted to
+  weekly stream temperatures, so intakes on lakes and the coast would need a check of their own. It would also need each
+  plant's type of cooling, which EIA-860 lists.
+- Where the line and interface ratings will be computed is an open decision: in ACORN itself, in RenewableCF, or in a
+  sibling climate package for interfaces.
 
 ## New York's default setup
 
@@ -186,8 +189,8 @@ Steps 1 and 2 are done, and so is the thermal derating of step 10.
 6. Template, simulation and the Gurobi extension; the workarounds in `patches/`, with tests.
 7. Outputs, with the same file names.
 8. New York's defaults in `data/ny/` and the 1983 artifact.
-9. Ratings from weather, in ACORN or in a sibling package (an open decision), checked against the Python code, which
-   is then removed.
+9. Ratings from weather, in ACORN, in RenewableCF or in a sibling package (an open decision), checked against the
+   Python code, which is then removed.
 10. Thermal derating, with a constraint for the dispatch formulations (off by default): forced outages by temperature
     are written, and so is capacity by temperature (both in `thermal_derating`).
 11. The NYLoadModel extension and the RenewableCF calls. (The load model's submodule is already removed: it is the
@@ -202,6 +205,19 @@ from PowerSimulations 0.33.5.
 ACORN has no CO2 cap: a capacity-expansion model's emission limit is a planning constraint, not an operating one. Two
 generic options are planned, also as changes in behavior: a carbon price ($/t CO2, per region) added to the fuel costs,
 and a list of units to retire in a run variant, for experiments that retire some gas plants.
+
+## Moving the Python to Julia
+
+The model is all in Julia. The Python around it is to move to Julia in version 1.7.0, so that ACORN no longer needs
+Python. Each script's tests move with it. The order is:
+
+1. The results scripts in `scripts/`. Parts of `compare_runs.py` and `shed_compare.py` are already in
+   `compare_results` and `limits_in_shedding`, which gain whatever else is worth keeping. The other scripts are ported.
+2. The line and interface ratings in `preprocessing/`. The Julia version has to reproduce the Python version's ratings
+   before that one is removed.
+3. The batch runner in `batch/`, and `tests/reference/reference.py`, which checks the reference outputs. The runner goes
+   late because long batches in progress use it, and a batch should come from one version of the code.
+4. The scripts in `docs/figures/` that draw the documentation's figures.
 
 ## Reference outputs
 
@@ -249,8 +265,8 @@ release.
 
 - The repository is still a GitHub fork of britols/sienna_ny. Keep it a fork, or detach it once the package diverges?
 - Where all weather years and experiments are deposited: Zenodo, a data repository, or a cluster only.
-- Where line and interface ratings from weather are computed: in ACORN itself, or in a sibling climate package for
-  interfaces.
+- Where line and interface ratings from weather are computed: in ACORN itself, in RenewableCF, which starts from the
+  same gridded weather, or in a sibling climate package for interfaces.
 - Whether NYLoadModel is a weak dependency of ACORN.
 - When to upgrade Sienna: after the refactor (proposed), or before it.
 - Whether the shipped series can be redistributed.

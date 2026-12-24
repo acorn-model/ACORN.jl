@@ -1,6 +1,6 @@
 """The interface every weather product implements.
 
-Variables and units are fixed here so that rating and derating code never sees a product's own names:
+Variables and units are fixed here so that the rating code never sees a product's own names:
   t_air_c   near-surface air temperature, deg C
   wind_ms   near-surface wind speed, m/s
   ghi_wm2   downward shortwave radiation at the surface, W/m2

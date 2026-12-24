@@ -1,4 +1,4 @@
-"""Weather products for line ratings (and, later, thermal derating).
+"""Weather products for line ratings.
 
 Each product is one module with a class implementing `base.WeatherSource`. Add a product by writing a new module
 and a branch in `get_source`; nothing downstream depends on which product supplied the weather.
