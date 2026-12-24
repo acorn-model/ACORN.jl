@@ -39,10 +39,10 @@ const FLEX_SHIFT_COST = 0.01
 Add a ShiftablePowerLoad `flex_<component>_<bus>` for each component whose fraction in `settings` is positive, at each
 load bus where the component's load and the bus's load each exceed 0 in at least one hour. `component_load[(component,
 bus)]` is the component's part of the bus's load (MW, over the model's hours) and `bus_load[bus]` the bus's load after
-distributed PV and small hydro are subtracted, before the clamp at 0. A device has two series: "max_active_power", its
-flexible profile f_t as a fraction of its largest value F (the device's max_active_power), and "bus_load", the bus's
-clamped load as a fraction of its largest value (kept in the device's ext as "bus_load_max_mw"). Returns one row per
-device: device, component, bus, zone, capacity_mw (F), fraction, max_advance_hours, max_delay_hours.
+distributed PV and small hydro are subtracted, before the clamp at 0. A device has two series: `"max_active_power"`, its
+flexible profile `f_t` as a fraction of its largest value F (the device's `max_active_power`), and `"bus_load"`, the bus's
+clamped load as a fraction of its largest value (kept in the device's ext as `"bus_load_max_mw"`). Returns one row per
+device: device, component, bus, zone, `capacity_mw` (F), fraction, `max_advance_hours`, `max_delay_hours`.
 """
 function add_flexible_demand!(sys, settings, component_load, bus_load, bus_zone, base_power)
     rows = DataFrame(device=String[], component=String[], bus=Int[], zone=String[], capacity_mw=Float64[],
@@ -179,8 +179,8 @@ end
 """
     add_flexible_demand_constraints!(container, devices)
 
-Add the constraints of FlexibleLoadShift (see the top of this file): the limits on d_t, the backlog balance, the delay
-and advance windows within the horizon and for the carried backlog, and the cost on d_t. The windows are counted in
+Add the constraints of FlexibleLoadShift (see the top of this file): the limits on `d_t`, the backlog balance, the delay
+and advance windows within the horizon and for the carried backlog, and the cost on `d_t`. The windows are counted in
 time steps, so the model must be hourly.
 """
 function add_flexible_demand_constraints!(container, devices)
@@ -269,9 +269,9 @@ end
 Write `flexible_demand.csv`, one row per device: `device`, `component` (`ev` or `res`), `bus` (number), `zone`,
 `capacity_mw` (F, the device's largest flexible load over the run), `fraction`, `max_advance_hours`,
 `max_delay_hours`, and, over the output hours (the year's, or the window's), `deferred_mwh`, the energy the device took
-out of its hours (the sum of d_t); `added_mwh`, the energy it added (the sum of r_t); and `backlog_end_mwh`, its
+out of its hours (the sum of `d_t`); `added_mwh`, the energy it added (the sum of `r_t`); and `backlog_end_mwh`, its
 backlog after the last output hour, which is usually not 0, since the last step's interval ends before its horizon.
-Without overlap_days, the first step starts with no backlog, so `deferred_mwh` - `added_mwh` = `backlog_end_mwh`. With
+Without `overlap_days`, the first step starts with no backlog, so `deferred_mwh` - `added_mwh` = `backlog_end_mwh`. With
 it, the year (or window) starts with the backlog B0 that the warm-up steps leave, so `deferred_mwh` - `added_mwh` =
 `backlog_end_mwh` - B0. Returns `deferred_mwh` summed by component: the energy that flexible demand moved out of its
 hour, earlier or later.

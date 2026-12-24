@@ -22,7 +22,7 @@ const WIND_NAME_PREFIXES = ("offshorewind_" => "wind_offshore", "landbasedwind_"
     wind_type(name, technology)
 
 `wind_offshore` or `wind_onshore` for a wind unit: from `technology` (`offshore_wind` or `onshore_wind`) if it is not
-empty, otherwise from the start of the unit's name (WIND_NAME_PREFIXES). `nothing` if `technology` is another value,
+empty, otherwise from the start of the unit's name (`WIND_NAME_PREFIXES`). `nothing` if `technology` is another value,
 or if it is empty and no prefix matches.
 """
 function wind_type(name, technology)
@@ -38,7 +38,7 @@ end
 """
     thermal_type(unit_type, fuel)
 
-The generation type of a thermal unit from its `UnitType` and `FuelType` (thermal_config.csv): `nuclear` for
+The generation type of a thermal unit from its `UnitType` and `FuelType` (`thermal_config.csv`): `nuclear` for
 `FuelType` Nuclear or Uranium (as GenXTools writes the neighbors' nuclear) or `UnitType` Nuclear; `hydrogen` and
 `coal` by fuel; `gas_oil_steam` for a steam turbine burning natural gas or oil; `oil` for any other unit
 burning Fuel Oil 2, Fuel Oil 6 or Kerosene; `gas_cc` for a combined cycle burning natural gas or renewable natural gas
@@ -63,8 +63,8 @@ end
 """
     generation_types(catalog)
 
-The generation types of zonal.nc's `type` dimension for a run whose units are `catalog` (from unit_catalog):
-GENERATION_TYPES, then those of MERGED_TYPES that a unit has.
+The generation types of zonal.nc's `type` dimension for a run whose units are `catalog` (from `unit_catalog`):
+`GENERATION_TYPES`, then those of `MERGED_TYPES` that a unit has.
 """
 generation_types(catalog) = vcat(GENERATION_TYPES, filter(t -> t in catalog.type, MERGED_TYPES))
 
@@ -74,20 +74,20 @@ generation_types(catalog) = vcat(GENERATION_TYPES, filter(t -> t in catalog.type
                  hydrogen_fuel="hydrogen")
 
 One row per unit that the model dispatches, from the tables that build them (config/gen and, with neighbors "modeled",
-`neighbor_units` and `neighbor_renewable` from build_neighbors! and config/neighbors/thermal_config.csv): `unit`,
-`type` (GENERATION_TYPES, MERGED_TYPES or STORAGE_TYPES), `zone` (a New York zone or a neighbor region), `bus`,
+`neighbor_units` and `neighbor_renewable` from `build_neighbors!` and `config/neighbors/thermal_config.csv`): `unit`,
+`type` (`GENERATION_TYPES`, `MERGED_TYPES` or `STORAGE_TYPES`), `zone` (a New York zone or a neighbor region), `bus`,
 `capacity_mw` (Pmax, or a storage unit's power) and, for a unit whose fuel is counted, `fuel` (otherwise ""),
-`heat_rate` (MMBtu/MWh) and `no_load` (MMBtu/h). A wind unit's type comes from wind_type; a neighbor's merged wind or
-solar unit, whose `technology` is its kind (merge_by_bus), has the type `wind` or `solar`. Fuel is counted for New
-York's thermal and hydrogen units, as in co2_by_unit.csv, and for the neighbors' thermal units whose fuel has a CO2
-factor and that have a `fuel_price_column` or, with a constant marginal cost (COST_1), a positive heat rate
-(HeatRateLM_1), such as GenXTools' units burning hydrogen (`FuelType` Hydrogen, read as "hydrogen") or renewable
+`heat_rate` (MMBtu/MWh) and `no_load` (MMBtu/h). A wind unit's type comes from `wind_type`; a neighbor's merged wind or
+solar unit, whose `technology` is its kind (`merge_by_bus`), has the type `wind` or `solar`. Fuel is counted for New
+York's thermal and hydrogen units, as in `co2_by_unit.csv`, and for the neighbors' thermal units whose fuel has a CO2
+factor and that have a `fuel_price_column` or, with a constant marginal cost (`COST_1`), a positive heat rate
+(`HeatRateLM_1`), such as GenXTools' units burning hydrogen (`FuelType` Hydrogen, read as "hydrogen") or renewable
 natural gas (`FuelType` rng). The neighbors' nuclear and biomass units, as GenXTools writes them, have a constant cost
 and a heat rate, but their fuels (Uranium, Biomass) have no CO2 factor, so their fuel is not counted. A counted fuel
 "hydrogen", New York's or a neighbor's, becomes `hydrogen_fuel`: "hydrogen", or "rng" for renewable natural gas, whose
-CO2 is biogenic (BIOGENIC_CO2_KG_PER_MMBTU); FULL_SIMULATION.jl checks the option. The Shed_ units, the Sources and
+CO2 is biogenic (`BIOGENIC_CO2_KG_PER_MMBTU`); `FULL_SIMULATION.jl` checks the option. The `Shed_` units, the Sources and
 the flexible demand devices are not units here. Stops with an error, before the simulation starts, if a unit name
-repeats, wind_type gives no type for a wind unit, or a counted fuel has no CO2 factor in CO2_KG_PER_MMBTU.
+repeats, `wind_type` gives no type for a wind unit, or a counted fuel has no CO2 factor in `CO2_KG_PER_MMBTU`.
 """
 function unit_catalog(; thermal, nuclear, hydrogen, hydro_large, hydro_cap, wind, solar_upv, storage, pumped,
                       neighbor_units=nothing, neighbor_thermal=nothing, neighbor_renewable=nothing,
@@ -226,12 +226,15 @@ end
 """
     bus_lmps(res, sys, ptdf, base_power, times)
 
-Each bus's LMP in each of `times`, in \$/MWh, from the duals that `price_duals` records, as scripts/nodal_prices.py
-computes them: lambda + sum over branches l of PTDF_lb (mu_ub + mu_lb)_l + sum over interfaces i of (sum over the
-branches l of i of d_il PTDF_lb) (nu_ub + nu_lb)_i - sum over neighbors g of (sum over g's border branches l of d_gl
-PTDF_lb) eta_g, divided by base_power. lambda is the dual of CopperPlateBalanceConstraint, mu of FlowRateConstraint, nu
-of InterfaceFlowLimit and eta of TieNetFlowConstraint (with tie_hurdle), d_il the direction of branch l in interface i,
-and d_gl that of border branch l into New York. docs/design/outputs.md derives the formula and its signs from
+Each bus's LMP in each of `times`, in \$/MWh, from the duals that `price_duals` records, as `scripts/nodal_prices.py`
+computes them:
+
+    (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l) + sum_i (sum_(l in i) d_il PTDF_lb) (nu_ub_i + nu_lb_i)
+     - sum_g (sum_(l in g) d_gl PTDF_lb) eta_g) / base_power
+
+where l is a branch, i an interface and g a neighbor with its border branches. lambda is the dual of CopperPlateBalanceConstraint, mu of FlowRateConstraint, nu
+of InterfaceFlowLimit and eta of TieNetFlowConstraint (with `tie_hurdle`), `d_il` the direction of branch l in interface i,
+and `d_gl` that of border branch l into New York. docs/design/outputs.md derives the formula and its signs from
 PowerSimulations 0.33.5's constraints and the docstring of `shadow_price` in JuMP 1.30.0, and says how penalties
 enter the prices. The links of an interface have no PTDF and add nothing. Returns `(buses, lmp, lambda)`, or nothing
 without the balance duals or with more than one subnetwork.
@@ -297,10 +300,10 @@ Write `zonal.nc`, the hourly results by zone, and `unit_summary.csv`, each unit'
 `path`; docs/zonal.md and docs/outputs.md describe them. The zones are the areas of the system's buses: `ny_zones`
 (New York's zones with load) first, then the others (the neighbor regions with neighbors "modeled", the external areas
 with `neighbor_buses`), each group sorted. `catalog` is
-from unit_catalog; `load_stages` maps each zone to its hourly series (MW) `gross` (the sum of the load components),
+from `unit_catalog`; `load_stages` maps each zone to its hourly series (MW) `gross` (the sum of the load components),
 `dpv` and `small_hydro` (the distributed solar and small hydro subtracted from it) and `dropped` (the part of them lost
-in hours when the clamp at 0 sets bus loads to 0); `flex_devices` is from add_flexible_demand!, `shed_units` from
-add_shed_units! (or nothing), `hydro_available` as for export_curtailment, `storage_discharge_cost` the option
+in hours when the clamp at 0 sets bus loads to 0); `flex_devices` is from `add_flexible_demand!`, `shed_units` from
+`add_shed_units!` (or nothing), `hydro_available` as for `export_curtailment`, `storage_discharge_cost` the option
 (\$/MWh), and `ptdf` the network's PTDF, for the LMPs (with `price_duals`; `nothing`, the default, leaves them out).
 `attrib` sets zonal.nc's global attributes. Prints the largest hourly residual of any zone's energy balance.
 """

@@ -16,7 +16,7 @@ Use fixed-price trade for a quick run, or when the question is about New York's 
 the question depends on what the neighbors can spare, such as a cold spell that covers the whole region.
 
 The modeled neighbors have not been compared with historical flows or prices. [The design note](design/neighbors.md)
-records the decisions behind them and what is still open.
+records the decisions behind them and their limits.
 
 ## Fixed-price trade
 
@@ -66,7 +66,7 @@ York.
 ## Modeled neighbors
 
 With `"modeled"`, the network includes the neighbors' buses: ISO-NE (21, 29, 35), IESO (100, 102, 103) and PJM as two
-regions, PJM_East (124, 125) and PJM_Rest (132, 134, 138). On these buses the run builds:
+regions, `PJM_East` (124, 125) and `PJM_Rest` (132, 134, 138). On these buses the run builds:
 
 | Part | How it is built |
 |---|---|
@@ -90,7 +90,7 @@ become lines and links:
 - Each border line, each link and each group that NYISO limits together takes its limit from the tie table. These are
   hard limits. [`src/data/README.md`](../src/data/README.md) lists them.
 - A `tie_limits` file caps only Hydro-Québec's ties. The other ties then take the limits of `"rna2026"`.
-- `IF_14` limits the flow between PJM_East and PJM_Rest: ±10,778 MW in `test_run`.
+- `IF_14` limits the flow between `PJM_East` and `PJM_Rest`: ±10,778 MW in `test_run`.
 - [`tie_hurdle`](options.md#tie_hurdle) adds a cost on the net flow between New York and each neighbor.
 
 The run stops if the tie table has no limit for one of the network's border lines or links.
@@ -203,7 +203,7 @@ Keep three things in mind when you read them:
   fixed-price trade.
 - A neighbor's fuel and CO2 are counted for units with a fuel price column, and for units with a constant cost and a
   positive heat rate. Nuclear and biomass units' fuel and CO2 are not counted.
-- Neighbor pumped storage has no table of its own. GenXTools writes it into `storage_config.csv`, so ACORN builds it
+- Neighbor pumped storage has no table of its own. It goes in `storage_config.csv`, so ACORN builds it
   like a battery, and `zonal.nc` gives it the type `battery`.
 
 In `neighbors.csv`, each row balances: thermal + wind + solar + hydro + storage discharge - storage charge + unserved

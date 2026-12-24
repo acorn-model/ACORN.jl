@@ -16,7 +16,7 @@ in the U.S. Department of Energy's technical targets for PEM electrolysis (the 2
 ultimate target 46)."""
 const ELECTROLYSIS_KWH_PER_KG = 55.0
 
-"""The curtailable types whose curtailed energy hydrogen_balance counts by default: wind and utility-scale solar."""
+"""The curtailable types whose curtailed energy `hydrogen_balance` counts by default: wind and utility-scale solar."""
 const HYDROGEN_SOURCE_TYPES = ("wind_onshore", "wind_offshore", "solar_upv")
 
 # New York's curtailable types, whose curtailed_mw in zonal.nc is not NaN (docs/zonal.md); the neighbors' wind and

@@ -8,8 +8,8 @@ set up the optimization in Sienna, with a default setup for New York.
 New York is the only region for now; making the package independent of region comes later. This note maps the current
 code onto that package, records what the pinned Sienna versions already provide, and sets the order of work.
 
-ACORN is the power-system model. It takes the plant mix, operating data and climate inputs. RenewableCF is its climate
-side, and GenXTools, outside it, writes its tables from GenX's cases (see the dependencies below).
+ACORN is the power-system model. It takes the plant mix, operating data and climate inputs. GridWeather makes
+its capacity factors, and GenXTools can write its tables from a GenX solution.
 
 ## What the code does now
 
@@ -80,10 +80,9 @@ The parts of Sienna that ACORN uses now or should adopt:
 - Outputs: `export_realized_results` writes every realized table. Its file names lack the `_UC` suffix that
   `scripts/` and `batch/pack_results.py` read, so adopting it renames the files.
 
-Sienna does not do the following, so ACORN does:
-- Anything with weather or climate: capacity factors (through RenewableCF, which also reads TGW), load from
-  temperature (through NYLoadModel), ratings from weather (where they are computed is an open decision), and thermal
-  units' forced outages and capacity from temperature (`thermal_derating`, in src/model/).
+Sienna does not do the following, so ACORN or its companion packages do:
+- Anything with weather or climate: capacity factors and ratings (GridWeather), load from temperature (NYLoadModel), and
+  thermal units' forced outages and capacity from temperature (`thermal_derating`, in src/model/).
 - Load at a bus as a sum of components, each scaled, net of distributed PV and small hydro by each bus's hourly share
   of its zone's load.
 - Thermal derating under dispatch. PowerSimulations limits a thermal unit's output by a `max_active_power` series only
@@ -103,13 +102,11 @@ flows.
 
 ## Package layout
 
-This layout is proposed. Today `Project.toml` lists Gurobi and HiGHS as regular dependencies, and neither RenewableCF
-nor NYLoadModel.
+This layout is proposed. Today `Project.toml` lists Gurobi and HiGHS as regular dependencies.
 
 ```
 ACORN.jl/
-  Project.toml          Sienna packages pinned exactly, with HiGHS and RenewableCF; NYLoadModel and Gurobi as weak
-                        dependencies
+  Project.toml          Sienna packages pinned exactly, with HiGHS; Gurobi as a weak dependency
   src/ACORN.jl
     config.jl           RunConfig: every simulation.json key, typed, with the defaults at the reference commit
     calendar.jl         the 2019 calendar rule, used by every reader and writer
@@ -120,12 +117,12 @@ ACORN.jl/
     patches/            the PowerSimulations 0.33.5 workarounds
     outputs/            the output files
     ny/                 New York's maps and the default run
-  ext/                  ACORNGurobiExt, ACORNNYLoadModelExt
+  ext/                  ACORNGurobiExt
   data/ny/              runs/test_run's configuration
   scripts/run_year.jl   the command line that batch/ calls
 ```
 
-The public functions, to be settled PR by PR, would be:
+The public functions would be:
 - `read_config(path)` returns a `RunConfig`, and `read_tables(run_dir)` the run's tables;
 - `build_system(tables, config)` returns the System without series (today's `ACORN.build_system(config_path, year)`
   runs the script until the System is built, with its series);
@@ -136,7 +133,7 @@ The public functions, to be settled PR by PR, would be:
 - `run_year(config, paths, year)` does all of the above and writes the outputs;
 - `ny_default()` gives the paths of the New York run shipped with the package.
 
-`simulation.json` keeps its keys, so existing runs and ny-energy-transition's `workflow/build_run.sh` keep working. The
+`simulation.json` keeps its keys, so existing runs and the scripts that write runs keep working. The
 paths now read from environment variables become arguments, and `scripts/run_year.jl` reads the environment variables
 for `batch/`. The CSV files keep their names and columns, written down as a versioned schema.
 
@@ -144,16 +141,13 @@ for `batch/`. The CSV files keep their names and columns, written down as a vers
 
 ACORN and the packages that make its series use one table format: an hourly time column and one column per zone (load)
 or unit (capacity factors), as in the series files now. ACORN reads such tables from files or takes them in memory.
-- NYLoadModel is a weak dependency (not yet confirmed). It brings Lux, Zygote, Optimisers, Parquet2 and XLSX, which a
-  run from existing series should not have to load. Its extension builds the load components from temperature in
-  memory. Until the extension works, ACORN reads the load files that
-  [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) writes.
-- RenewableCF is a regular dependency, as the climate side of every run. ACORN calls it to make capacity factors for
-  the run's wind and solar units from a gridded climate product (TGW in these experiments), which RenewableCF reads
-  itself, with NCDatasets; ACORN has no TGW reader and no NCDatasets extension.
+- ACORN does not depend on the packages that make series, because a user can bring series from any source.
+- [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) writes the load series from temperatures.
+- [GridWeather.jl](https://github.com/acorn-model/GridWeather.jl) writes the capacity factors of the run's wind and
+  solar units from hourly weather at their sites.
 - GenXTools translates GenX's inputs and outputs into the run's tables (the plant mix and its operating data). It is
   not a dependency of ACORN, which reads the tables it writes.
-- HiGHS is a regular dependency too, as the default solver and the one the reference outputs use; Gurobi, which needs a
+- HiGHS is a regular dependency, as the default solver and the one the reference outputs use; Gurobi, which needs a
   license, is a weak dependency.
 - The line and interface ratings from weather are Python in `preprocessing/` now (`ratings.py`, `make_ratings.py`,
   `weather/tgw.py`), checked by `tests/test_ratings.py`. Forced outages by temperature and the loss of capacity in hot
@@ -162,18 +156,14 @@ or unit (capacity factors), as in the series files now. ACORN reads such tables 
   air's with the regression of Mohseni et al. (1998, Water Resources Research 34(10), 2685-2692). It was fitted to
   weekly stream temperatures, so intakes on lakes and the coast would need a check of their own. It would also need each
   plant's type of cooling, which EIA-860 lists.
-- Where the line and interface ratings will be computed is an open decision: in ACORN itself, in RenewableCF, or in a
-  sibling climate package for interfaces.
+- The line and interface ratings will move to GridWeather, which already works from weather data.
+  ACORN will go on reading them from files.
 
 ## New York's default setup
 
 `runs/test_run` (128 KB) ships in `data/ny/`. The 1983 series in `time_series/` (27 MB) become a Julia artifact,
-downloaded when first used, for the tests and examples. All weather years and TGW experiments, about 27 MB per year,
-belong in a separate data deposit with a function that downloads them.
-
-[Inputs](../inputs.md) says the series come from britols/sienna_ny, and the large hydro series from collaborators'
-process-based model, but not how the others were made or under what license. Both need checking before the series are
-redistributed.
+downloaded when first used, for the tests and examples. All weather years and climate scenarios, about 27 MB per year,
+will be on Zenodo once the runs are final, with a function that downloads them.
 
 ## Order of work
 
@@ -189,13 +179,12 @@ Steps 1 and 2 are done, and so is the thermal derating of step 10.
 6. Template, simulation and the Gurobi extension; the workarounds in `patches/`, with tests.
 7. Outputs, with the same file names.
 8. New York's defaults in `data/ny/` and the 1983 artifact.
-9. Ratings from weather, in ACORN, in RenewableCF or in a sibling package (an open decision), checked against the
-   Python code, which is then removed.
+9. Ratings from weather, in GridWeather, checked against the Python code, which is then removed.
 10. Thermal derating, with a constraint for the dispatch formulations (off by default): forced outages by temperature
     are written, and so is capacity by temperature (both in `thermal_derating`).
-11. The NYLoadModel extension and the RenewableCF calls. (The load model's submodule is already removed: it is the
-    separate package NYLoadModel.jl. Releases up to v0.6.0 include it as the submodule `ny-load-model/`; to use one,
-    run `git checkout v0.6.0 && git submodule update --init`.)
+11. An example that makes a run's series with NYLoadModel and GridWeather. (The load model's submodule is already
+    removed: it is the separate package NYLoadModel.jl. Releases up to v0.6.0 include it as the submodule
+    `ny-load-model/`; to use one, run `git checkout v0.6.0 && git submodule update --init`.)
 12. `batch/` calls `run_year`.
 
 Changes in behavior come after, each in its own PR with new reference outputs and a note on what changed: Source
@@ -260,13 +249,3 @@ release.
 - Overhead: in [the batch README](../../batch/README.md)'s test on a laptop without the batch image, a one-day job
   took 6.6 minutes, 1.2 of them in the simulation step. The rest was loading packages, compiling, building the model
   and packing. Precompiling the package may shorten the compiling.
-
-## Open decisions
-
-- The repository is still a GitHub fork of britols/sienna_ny. Keep it a fork, or detach it once the package diverges?
-- Where all weather years and experiments are deposited: Zenodo, a data repository, or a cluster only.
-- Where line and interface ratings from weather are computed: in ACORN itself, in RenewableCF, which starts from the
-  same gridded weather, or in a sibling climate package for interfaces.
-- Whether NYLoadModel is a weak dependency of ACORN.
-- When to upgrade Sienna: after the refactor (proposed), or before it.
-- Whether the shipped series can be redistributed.
