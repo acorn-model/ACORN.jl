@@ -43,7 +43,7 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 | `zonal.nc` | always | | the hourly results by zone, below |
 | `unit_summary.csv` | always | unit | below |
 | `results.nc` | `results_detail: "full"` | | PowerSimulations' tables, below |
-| `timing.json` | always | | `schema_version`, `run_name`, `climate_scenario`, `year`, steps, horizon and interval, solver and MIP gap, build, execute and solve seconds, `objective_total`, `flexible_demand_shifted_mwh` (by component, the energy flexible demand moved out of its hour, earlier or later), `overlap` (below), `floors` (by region, `NY` for New York, the floor of each unit that has one as a fraction of its Pmax, from `output_floor` and `ny_output_floor`; null without `full_load_dispatch`), `peak_memory_gb` (the Julia process's peak resident memory, `Sys.maxrss()`, in GB of 2^30 bytes; results written before it was added lack it), `staging_gb` (the staging folder's size at its largest, just before `timing.json` is written, in GB of 2^30 bytes: PowerSimulations' results file, its serialized problems and the run's other outputs; with the folder in memory, it adds to `peak_memory_gb`), `stage_seconds` and `stage_peak_memory_gb` (for `packages`, `system`, `build`, `execute` and `post_process`: each stage's own seconds, the first starting at the script's first line, and the process's peak memory up to the stage's end), `julia_threads`, `solver_package_version` (HiGHS.jl's or Gurobi.jl's), and the run's options, including `output_floor`, `ny_output_floor`, `ny_load_multiplier`, `results_detail`, `warm_start`, `branch_flow_limits`, `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`), `branch_rating_interfaces` (the number of `BR_` interfaces in `interfaces.csv`), `monitored_branches` and `monitored_branch_count` (the number of monitored branches, counting each circuit of a parallel pair; every branch with `"all"`), `threads`, `results_cache_mib`, `time_limit`, `overlap_days`, `hydrogen_fuel`, `ny_gas_fuel`, `rng_fuel_price` and `save_system`; results written before these fields and options were added lack them |
+| `timing.json` | always | | `schema_version`, `run_name`, `climate_scenario`, `year`, steps, horizon and interval, solver and MIP gap, build, execute and solve seconds, `objective_total`, `flexible_demand_shifted_mwh` (by component, the energy flexible demand moved out of its hour, earlier or later), `overlap` (below), `floors` (by region, `NY` for New York, the floor of each unit that has one as a fraction of its Pmax, from `output_floor` and `ny_output_floor`; null without `full_load_dispatch`), `peak_memory_gb` (the Julia process's peak resident memory, `Sys.maxrss()`, in GB of 2^30 bytes; results written before it was added lack it), `staging_gb` (the staging folder's size at its largest, just before `timing.json` is written, in GB of 2^30 bytes: PowerSimulations' results file, its serialized problems and the run's other outputs; with the folder in memory, it adds to `peak_memory_gb`), `stage_seconds` and `stage_peak_memory_gb` (for `packages`, `system`, `build`, `execute` and `post_process`: each stage's own seconds, the first starting at the script's first line, and the process's peak memory up to the stage's end), `julia_threads`, `solver_package_version` (HiGHS.jl's or Gurobi.jl's), and the run's options, including `output_floor`, `ny_output_floor`, `ny_load_multiplier`, `results_detail`, `warm_start`, `branch_flow_limits`, `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`), `branch_rating_interfaces` (the number of `BR_` interfaces in `interfaces.csv`), `monitored_branches` and `monitored_branch_count` (the number of monitored branches, counting each circuit of a parallel pair; every branch with `"all"`), `threads`, `results_cache_mib`, `time_limit`, `overlap_days`, `hydrogen_fuel`, `ny_gas_fuel`, `rng_fuel_price`, `save_system`, `thermal_commitment` and `commitment_parameters`; results written before these fields and options were added lack them |
 | `status.json` | always | | `run_status`, PowerSimulations' final status |
 | `simulation.log` | always | | PowerSimulations' log |
 | `optimizer_stats.csv` | always | step | PowerSimulations' optimizer statistics: objective, termination status, solve time, MIP gap |
@@ -69,6 +69,8 @@ warm-up steps (below). Power is in MW and energy in MWh unless a column's name s
 | `ptdf.csv` | `price_duals` | branch | `branch`, then one column per bus number: the branch's PTDF |
 | `interface_branches.csv` | `price_duals` | interface and branch | `interface`, `branch`, `direction` |
 | `tie_branches.csv` | `price_duals` with `tie_hurdle` | neighbor and border branch | `neighbor`, `branch`, `direction` (1 when the branch's flow from its from-bus counts as flow into New York) |
+| `commitment.nc` | `thermal_commitment` | | which units are on, below |
+| `commitment_steps.csv` | `thermal_commitment` | step | `step`, `solve_seconds`, `price_solve_seconds` (the second solve, with the units on fixed), `mip_gap` (0 for a step without integer variables), `objective` (with the starts' cost) |
 | `system.json`, `system_metadata.json`, `system_time_series_storage.h5` | `save_system` | | the PowerSystems System the run built, below |
 
 After a run, `scripts/co2_attribution.jl` adds `co2_summary.csv`, `co2_hourly.csv` and `co2_accounting.csv` to the
@@ -348,6 +350,24 @@ array as (component × time), since NCDatasets reverses the file's dimension ord
 
 A batch job also writes `job.json`, `log.txt.gz`, and `DONE` or `FAILED` to its folder (`batch/README.md`), gzips the
 CSV files larger than 5 MB, and with `PACK_FLOAT32=1` stores `results.nc`'s tables as float32.
+
+## commitment.nc
+
+With `thermal_commitment`, the file has one entry on its `unit` dimension for each row of the thermal tables that has
+commitment, a group of identical units, and these variables:
+
+- `on_mw` and `started_mw` (time, unit; MW): the capacity of the group's units that are on in the hour and of those
+  that start in it. Divided by `unit_mw`, they are numbers of units. They count capacity before `thermal_derating` and
+  `thermal_ratings` reduce it.
+- `region` (`NY` or the neighbor region), `unit_type` and `fuel`.
+- `units` and `unit_mw`: the number of units, and the size of each, the group's capacity divided by that number. `whole`
+  is 1 if the model requires whole numbers of units on, started and stopped.
+- `min_output`, `hours_on`, `hours_off`, `ramp`, `quick_start`, `start_cost_per_mw` and `start_fuel_mmbtu_per_mw`: the
+  values the run used, as `commitment_parameters` in `docs/options.md` describes them.
+
+The starts burn `started_mw` times `start_fuel_mmbtu_per_mw` MMBtu, which the fuel and CO2 outputs leave out. With
+`"ny_whole"`, each step's row in `optimizer_stats.csv` describes only its second solve, so `solve_seconds_total` in
+`timing.json` leaves out the first; `commitment_steps.csv` has the times of both.
 
 ## co2_summary.csv, co2_hourly.csv and co2_accounting.csv
 

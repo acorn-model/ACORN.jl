@@ -125,6 +125,7 @@ ny_output_floor      = options["ny_output_floor"]
 floor_ramp           = options["floor_ramp"]
 thermal_derating     = options["thermal_derating"]       # nothing for false
 thermal_ratings      = options["thermal_ratings"]
+thermal_commitment   = options["thermal_commitment"]
 heat_rate_basis      = options["heat_rate_basis"]
 source_reservation   = options["source_reservation"]
 ny_load_multiplier   = options["ny_load_multiplier"]
@@ -178,7 +179,7 @@ fixed_price_caps = !neighbor_nodes && tie_rows !== nothing ? filter(r -> r.appli
 println("Options: ratings=$(transmission_ratings), ties=$(tie_limits_mode), internal interface slack=$(internal_slack), " *
         "zonal shedding=$(zonal_shedding), thermal=$(thermal_formulation), neighbors=$(neighbors_mode), " *
         "thermal derating=$(thermal_derating === nothing ? "off" : "quantile $(thermal_derating)"), " *
-        "thermal ratings=$(thermal_ratings), " *
+        "thermal ratings=$(thermal_ratings), commitment=$(thermal_commitment), " *
         "heat rates=$(uppercase(heat_rate_basis)), " *
         "solver=$(solver_name), results=$(results_detail)")
 println("Flexible demand: " * join([s.fraction > 0 ?
@@ -1026,6 +1027,21 @@ if limit_thermal
                 "$(round(100 * r.min_available; digits=1))% at the lowest ($(r.min_hour))")
     end
 end
+# thermal_commitment: the units that turn on and off, and how (src/model/thermal_commitment.jl)
+committed_units = nothing
+if thermal_commitment != "none"
+    let file = something(options["commitment_parameters"], "")
+        file = isempty(file) ? ACORN.default_commitment_parameters() : joinpath(gen_dir, file)
+        global committed_units = ACORN.commitment_units(ACORN.read_commitment_parameters(file); thermal=df_thermal,
+            hydrogen=df_hydrogen, neighbor_units=neighbors === nothing ? nothing : neighbors.units, neighbor_thermal)
+    end
+    nrow(committed_units) > 0 || error("thermal_commitment $(repr(thermal_commitment)): no unit has commitment")
+    println("Thermal commitment ($(thermal_commitment)):")
+    for g in groupby(committed_units, [:region, :unit_type, :fuel]; sort=true)
+        println("  $(g.region[1]), $(g.unit_type[1]), $(g.fuel[1]): $(sum(g.units)) units, " *
+                "$(round(sum(g.units .* g.unit_mw); digits=0)) MW")
+    end
+end
 # Each zone's load before and after distributed solar and small hydro are subtracted (the neighbors' load has nothing
 # subtracted)
 load_stages = Dict(z => (gross=zone_totals[z], dpv=get(dpv_z, z, zeros(n_hours)),
@@ -1324,13 +1340,20 @@ monitored_branches == "limited" &&
 mark_stage!("build")
 # HiGHS, too, solves each step from scratch (Gurobi: LPWarmStart, above). It would start from the previous step's
 # basis and skip presolve, unless its solver is cleared first.
-if solver_name == "highs"
-    JuMP.set_optimize_hook(
-        PSI.get_jump_model(PSI.get_optimization_container(PSI.get_simulation_model(sim, :UC))),
-        (m; kwargs...) -> begin
-            HiGHS.Highs_clearSolver(JuMP.unsafe_backend(m))
-            JuMP.optimize!(m; ignore_optimize_hook=true, kwargs...)
-        end)
+function solve_from_scratch!(m; kwargs...)
+    solver_name == "highs" && HiGHS.Highs_clearSolver(JuMP.unsafe_backend(m))
+    JuMP.optimize!(m; ignore_optimize_hook=true, kwargs...)
+    return
+end
+commitment = nothing
+let container = PSI.get_optimization_container(PSI.get_simulation_model(sim, :UC)), m = PSI.get_jump_model(container)
+    if thermal_commitment != "none"
+        global commitment = ACORN.add_commitment!(container, committed_units, thermal_commitment; keep=interval)
+        JuMP.set_optimize_hook(m, (m; kwargs...) ->
+            ACORN.solve_with_commitment!(m -> solve_from_scratch!(m; kwargs...), m, commitment))
+    elseif solver_name == "highs"
+        JuMP.set_optimize_hook(m, solve_from_scratch!)
+    end
 end
 println("Executing simulation...")
 # results_cache_mib bounds the results PowerSimulations keeps in memory after writing them, for reading back (default
@@ -1373,6 +1396,9 @@ overlap_info["warmup_solve_seconds"] = sum(all_stats.solve_time[1:warmup_steps];
 CSV.write(joinpath(results_path, "optimizer_stats.csv"), optimizer_stats)
 total_objective = sum(optimizer_stats.objective_value)
 println("Total simulation objective value: $(round(total_objective; digits=2))")
+
+commitment === nothing || ACORN.write_commitment(results_path, commitment,
+    window_start .+ Hour.(0:(output_hours - 1)); skip=warmup_steps, attrib=file_attrib)
 
 export_network_flows(results_uc, sys, results_path;
     interface_ratio=interface_ratio, line_ratio=line_ratio, tie_caps=tie_caps, tie_static=source_static,
@@ -1441,6 +1467,8 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "ny_output_floor" => thermal_formulation == "full_load_dispatch" ? ny_output_floor : nothing,
                           "floor_ramp" => thermal_formulation == "full_load_dispatch" ? floor_ramp : nothing,
                           "thermal_derating" => thermal_derating, "thermal_ratings" => thermal_ratings,
+                          "thermal_commitment" => thermal_commitment,
+                          "commitment_parameters" => options["commitment_parameters"],
                           "heat_rate_basis" => heat_rate_basis,
                           "source_reservation" => source_reservation, "price_duals" => price_duals,
                           "ny_load_multiplier" => ny_load_multiplier,
