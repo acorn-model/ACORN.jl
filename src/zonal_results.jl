@@ -1,8 +1,8 @@
-# Zonal results (docs/outputs.md): zonal.nc, the hourly results by zone, and unit_summary.csv, each unit's totals over
-# the simulated hours. Every run writes both. With `results_detail` "full", a run also writes PowerSimulations' own
-# tables to results.nc (export_results_nc in post_process.jl).
+# Zonal results (docs/zonal.md and docs/outputs.md): zonal.nc, the hourly results by zone, and unit_summary.csv, each
+# unit's totals over the simulated hours. Every run writes both. With `results_detail` "full", a run also writes
+# PowerSimulations' own tables to results.nc (export_results_nc in post_process.jl).
 
-# The generation types, in the order of zonal.nc's `type` dimension. unit_catalog assigns them; docs/outputs.md lists
+# The generation types, in the order of zonal.nc's `type` dimension. unit_catalog assigns them; docs/zonal.md lists
 # the units of each.
 const GENERATION_TYPES = ["nuclear", "gas_cc", "gas_ct", "gas_oil_steam", "oil", "coal", "hydrogen", "other_thermal",
                           "hydro", "wind_onshore", "wind_offshore", "solar_upv"]
@@ -231,10 +231,10 @@ computes them: lambda + sum over branches l of PTDF_lb (mu_ub + mu_lb)_l + sum o
 branches l of i of d_il PTDF_lb) (nu_ub + nu_lb)_i - sum over neighbors g of (sum over g's border branches l of d_gl
 PTDF_lb) eta_g, divided by base_power. lambda is the dual of CopperPlateBalanceConstraint, mu of FlowRateConstraint, nu
 of InterfaceFlowLimit and eta of TieNetFlowConstraint (with tie_hurdle), d_il the direction of branch l in interface i,
-and d_gl that of border branch l into New York. docs/outputs.md derives the formula and its signs from PowerSimulations
-0.33.5's constraints and the docstring of `shadow_price` in JuMP 1.30.0, and says how penalties enter the prices. The
-links of an interface have no PTDF and add nothing. Returns `(buses, lmp, lambda)`, or nothing without the balance
-duals or with more than one subnetwork.
+and d_gl that of border branch l into New York. docs/design/outputs.md derives the formula and its signs from
+PowerSimulations 0.33.5's constraints and the docstring of `shadow_price` in JuMP 1.30.0, and says how penalties
+enter the prices. The links of an interface have no PTDF and add nothing. Returns `(buses, lmp, lambda)`, or nothing
+without the balance duals or with more than one subnetwork.
 """
 function bus_lmps(res, sys, ptdf, base_power, times)
     lam = _read_long(res, "CopperPlateBalanceConstraint__System")
@@ -294,8 +294,8 @@ end
                          hydro_available, storage_discharge_cost, ptdf=nothing, attrib=[])
 
 Write `zonal.nc`, the hourly results by zone, and `unit_summary.csv`, each unit's totals over the simulated hours, to
-`path`; docs/outputs.md describes both. The zones are the areas of the system's buses: `ny_zones` (New York's zones
-with load) first, then the others (the neighbor regions with neighbors "nodes", the external areas with
+`path`; docs/zonal.md and docs/outputs.md describe them. The zones are the areas of the system's buses: `ny_zones`
+(New York's zones with load) first, then the others (the neighbor regions with neighbors "nodes", the external areas with
 `external_buses`), each group sorted. `catalog` is
 from unit_catalog; `load_stages` maps each zone to its hourly series (MW) `gross` (the sum of the load components),
 `dpv` and `small_hydro` (the distributed solar and small hydro subtracted from it) and `dropped` (the part of them lost

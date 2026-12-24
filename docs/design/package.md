@@ -1,51 +1,53 @@
 # ACORN.jl as a package that extends Sienna (design)
 
-Status: proposed, not implemented. ACORN.jl is to become a Julia package that extends Sienna, using Sienna for as
-much as possible: functions that bring climate and weather data into a Sienna system and set up an OPF model in Sienna,
-with a default setup for New York. New York is the only region
-for now; making the package independent of region comes later. This document maps the current code onto that package,
-records what the pinned Sienna versions already provide, and sets the order of work. Line numbers refer to
-`derating-genx-ties` at commit 0d555a9.
+Status: partly implemented. The repository is a Julia package, `ACORN`, that for now runs the model script
+(`run_script`, `build_system`), checks a run's options and inputs, and holds the thermal formulations and the queries
+on results. The rest of this plan is proposed: functions that bring climate and weather data into a Sienna system and
+set up the optimization in Sienna, with a default setup for New York.
 
-ACORN is the power-system model: it takes the plant mix, operating data and climate inputs, with
-RenewableCF as its climate side and GenXTools, outside it, writing its tables from GenX's cases (see the dependencies
-below).
+New York is the only region for now; making the package independent of region comes later. This note maps the current
+code onto that package, records what the pinned Sienna versions already provide, and sets the order of work.
+
+ACORN is the power-system model. It takes the plant mix, operating data and climate inputs. RenewableCF is its climate
+side, and GenXTools, outside it, writes its tables from GenX's cases (see the dependencies below).
 
 ## What the code does now
 
-`src/FULL_SIMULATION.jl` is a script of 781 lines that runs at top level. It reads `simulation.json` and six
-environment variables (`RUN_DIR`, `PROJECT_DIR`, `TIMESERIES_DIR`, `OUTPUT_DIR`, `RUN_NAME`, `CLIMATE_SCENARIO`), builds
-a PowerSystems `System` from the CSV files in the run's `config/`, attaches one weather year's series, and runs a
-PowerSimulations simulation of daily problems. It includes three files of helpers: `parsing_utils.jl` (the component
-builders), `network_options.jl` (hourly ratings and tie limits, shedding units, interface models and the two workarounds
-for PowerSimulations 0.33.5) and `post_process.jl` (the output files).
+`src/FULL_SIMULATION.jl` is a script of about 1,500 lines that runs at top level. It reads `simulation.json` and six
+environment variables (`RUN_DIR`, `PROJECT_DIR`, `TIMESERIES_DIR`, `OUTPUT_DIR`, `RUN_NAME`, `CLIMATE_SCENARIO`). It
+builds a PowerSystems `System` from the CSV files in the run's `config/`, attaches one weather year's series, and runs a
+PowerSimulations simulation of daily problems.
 
-| Part | Lines of `FULL_SIMULATION.jl` | Specific to New York |
-|---|---|---|
-| Options: `simulation.json`, environment variables, solver | 65-114, 626-645 | no |
-| Reading the run's CSV files | 125-142 | no |
-| Weekly fuel prices on the 2019 calendar | 145-151 | the price columns (`NG_A2E` ... `coal_NY`) |
-| Prime mover and fuel maps | 153-167 | NYgrid's names |
-| Network: one area per zone, buses, lines and transformers | 172-207 | in the data only |
-| Internal interfaces `IF_*` | 216-225 | in the data only |
-| Neighbors as Sources, and corridor interfaces | 227-316 | in the data only |
-| Thermal, hydro, nuclear, hydrogen, storage, wind and solar units | 318-478 | `_fuel_price_column` (parsing_utils.jl) |
-| Bus load, net of distributed PV and small hydro | 480-543 | no |
-| Reserves and shedding units | 17-60, 545-555 | no |
-| Hourly interface, line and tie ratings | 557-581 | no |
-| Template, simulation and outputs | 648-781 and post_process.jl | no |
+The script includes eight files of helpers:
 
-Most of the code is general; New York enters through the files in `runs/test_run/config/`, the fuel-price columns and
-a few maps. The Python in `preprocessing/` computes weather-dependent ratings from TGW (`ratings.py`,
-`make_ratings.py`, `weather/tgw.py`), `batch/` runs years on clusters and AWS, and `scripts/` analyzes outputs.
+| File | Holds |
+|---|---|
+| `parsing_utils.jl` | the component builders |
+| `year_overlap.jl` | the series of the neighboring years, for `overlap_days` |
+| `network_options.jl` | hourly ratings and tie limits, shedding units, interface models, and two workarounds for PowerSimulations 0.33.5 |
+| `post_process.jl` | the CSV output files |
+| `neighbors.jl` | the modeled neighbors |
+| `hydro_periods.jl` | hydro energy per period |
+| `flexible_demand.jl` | flexible demand |
+| `zonal_results.jl` | `zonal.nc` and `unit_summary.csv` |
 
-Mapping the code turned up five problems, each to be fixed in its own PR:
-- `Statistics` is loaded but not listed in `Project.toml`. A package must list it.
+The package itself (`src/ACORN.jl`) holds the options and the input check (`options.jl`, `inputs.jl`, `limits.jl`), the
+thermal formulations in `src/model/`, and the queries on results in `src/queries/` and `regional_co2*.jl`.
+
+Most of the script is general. New York enters through the files in `runs/test_run/config/`, the fuel-price columns
+(`NG_A2E` to `coal_NY`, assigned by `_fuel_price_column` in `parsing_utils.jl`), and the maps from NYgrid's names to
+prime movers and fuels. The network, the interfaces and the fixed-price ties are specific to New York in the data only.
+
+The Python in `preprocessing/` computes weather-dependent ratings from TGW (`ratings.py`, `make_ratings.py`,
+`weather/tgw.py`), `batch/` runs years on clusters and AWS, and `scripts/` analyzes outputs.
+
+Mapping the code turned up five problems. Two are fixed: `Statistics` is now listed in `Project.toml`, and the links of
+`hvdc_config.csv` are built with modeled neighbors. Three remain:
+
 - `add_reserves` runs after distributed PV and small hydro are netted from load, so the "gross load" in its comment
   is net load.
 - The hydrogen units' comment gives a ramp of 38.4% of capacity per hour, but the code uses 10%.
 - `test_run`'s `thermal_config.csv` has a header and no rows, so `test_run` never uses fuel prices or fossil emissions.
-- `hvdc_config.csv` is read but its links are not built; three HVDC Sources stand in for them.
 
 ## What Sienna provides
 
@@ -87,9 +89,10 @@ Sienna does not do the following, so ACORN does:
 - Thermal derating under dispatch. PowerSimulations limits a thermal unit's output by a `max_active_power` series only
   under fixed output and the unit commitment formulations. Its dispatch formulations (`ThermalStandardDispatch`,
   `ThermalCompactDispatch` and the generic dispatch constructors, which `basic_dispatch` uses) add no such limit, so a
-  derating series would be ignored without an error. For `thermal_derating` and `thermal_ratings`, which require it,
-  `full_load_dispatch` adds the limit and a floor that follows it. As in the commitment formulations, the limit applies
-  to a unit's output plus its upward reserves, and the floor to its output minus its downward reserves.
+  derating series would be ignored without an error.
+- For `thermal_derating` and `thermal_ratings`, which require it, `full_load_dispatch` adds the limit and a floor that
+  follows it. As in the commitment formulations, the limit applies to a unit's output plus its upward reserves, and
+  the floor to its output minus its downward reserves.
 - New York's rules: the map from zone and fuel to price column, the interconnect prices, CO2 factors, and the output
   files by zone, interface and tie.
 
@@ -99,6 +102,9 @@ without the dependency; and PowerAnalytics, which is not in the Manifest and who
 flows.
 
 ## Package layout
+
+This layout is proposed. Today `Project.toml` lists Gurobi and HiGHS as regular dependencies, and neither RenewableCF
+nor NYLoadModel.
 
 ```
 ACORN.jl/
@@ -121,7 +127,8 @@ ACORN.jl/
 
 The public functions, to be settled PR by PR, would be:
 - `read_config(path)` returns a `RunConfig`, and `read_tables(run_dir)` the run's tables;
-- `build_system(tables, config)` returns the System without series;
+- `build_system(tables, config)` returns the System without series (today's `ACORN.build_system(config_path, year)`
+  runs the script until the System is built, with its series);
 - `attach_capacity_factors!(sys, cf)`, `attach_hydro!(sys, flows)`, `attach_load!(sys, components, configs; scaling)`,
   `attach_ratings!(sys, interfaces, lines)` and `attach_tie_limits!(sys, caps)` each take a table with an hourly time
   column and one column per zone, unit or site; `attach_derating!(sys, units, available, hours)` is written;
@@ -151,21 +158,24 @@ or unit (capacity factors), as in the series files now. ACORN reads such tables 
 - The line and interface ratings from weather are Python in `preprocessing/` now (`ratings.py`, `make_ratings.py`,
   `weather/tgw.py`), checked by `tests/test_ratings.py`. Forced outages by temperature (`thermal_derating`) and the
   loss of capacity in hot air (`thermal_ratings`) are in ACORN and share one `max_active_power` series.
-  `preprocessing/thermal_derate.py`, an earlier design that also covers warm cooling water, isn't used. Where the line
-  and interface ratings will be computed is an open decision: in ACORN itself, or in a sibling climate package for
-  interfaces, apart from RenewableCF and from the workflow that builds runs.
+  `preprocessing/thermal_derate.py`, an earlier design that also covers warm cooling water, isn't used.
+- Where the line and interface ratings will be computed is an open decision: in ACORN itself, or in a sibling climate
+  package for interfaces, apart from RenewableCF and from the workflow that builds runs.
 
 ## New York's default setup
 
 `runs/test_run` (128 KB) ships in `data/ny/`. The 1983 series in `time_series/` (27 MB) become a Julia artifact,
 downloaded when first used, for the tests and examples. All weather years and TGW experiments, about 27 MB per year,
-belong in a separate data deposit with a function that downloads them. `docs/inputs.md` says the series come from
-britols/sienna_ny, and the large hydro series from collaborators' process-based model, but not how the others were
-made or under what license; both need checking before the series are redistributed.
+belong in a separate data deposit with a function that downloads them.
+
+[Inputs](../inputs.md) says the series come from britols/sienna_ny, and the large hydro series from collaborators'
+process-based model, but not how the others were made or under what license. Both need checking before the series are
+redistributed.
 
 ## Order of work
 
 Each step is a draft PR stacked on the one before, and through step 8 each must reproduce the reference outputs.
+Steps 1 and 2 are done, and so is the thermal derating of step 10.
 1. Reference outputs from the script at the reference commit (next section).
 2. Package skeleton: the `ACORN` module runs the current script unchanged, in `Main` (see Risks),
    `scripts/run_year.jl` runs it, and `Statistics` is added to `Project.toml`.
@@ -180,7 +190,9 @@ Each step is a draft PR stacked on the one before, and through step 8 each must 
    is then removed.
 10. Thermal derating, with a constraint for the dispatch formulations (off by default): forced outages by temperature
     are written (`thermal_derating`), and so is capacity by temperature (`thermal_ratings`).
-11. The NYLoadModel extension and the RenewableCF calls; the submodule and the Python load model removed.
+11. The NYLoadModel extension and the RenewableCF calls. (The load model's submodule is already removed: it is the
+    separate package NYLoadModel.jl. Releases up to v0.6.0 include it as the submodule `ny-load-model/`; to use one,
+    run `git checkout v0.6.0 && git submodule update --init`.)
 12. `batch/` calls `run_year`.
 
 Changes in behavior come after, each in its own PR with new reference outputs and a note on what changed: Source
@@ -224,13 +236,14 @@ release.
 - The order of the model's parts depends on the module the script runs in. PowerSimulations keeps the template's
   device models in a Dict keyed by `Symbol(T)`, the type's printed name, which is `ThermalStandard` when `Main` has
   `using PowerSystems` and `PowerSystems.ThermalStandard` when it does not, and the Dict's order follows the keys'
-  hashes. Where a step has several optimal solutions, or stops within a MIP gap, the order can change the solution the
+  hashes.
+- Where a step has several optimal solutions, or stops within a MIP gap, the order can change the solution the
   solver returns: the script run in a module other than `Main` gave a different dispatch in `test_run`. So the
   package's entry points bring the same packages into `Main` with `using` as the script does, or the step that changes
   this makes new reference outputs.
-- Overhead: in `batch/README.md`'s test on a laptop without the batch image, a one-day job took 6.6 minutes, 1.2 of
-  them in the simulation step; the rest was loading packages, compiling, building the model and packing. Precompiling
-  the package may shorten the compiling.
+- Overhead: in [the batch README](../../batch/README.md)'s test on a laptop without the batch image, a one-day job
+  took 6.6 minutes, 1.2 of them in the simulation step. The rest was loading packages, compiling, building the model
+  and packing. Precompiling the package may shorten the compiling.
 
 ## Open decisions
 

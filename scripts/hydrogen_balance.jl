@@ -9,7 +9,7 @@
 # --lhv counts hydrogen at its lower heating value instead of its higher; --types lists the curtailable types whose
 # curtailed energy counts (default wind_onshore,wind_offshore,solar_upv); --electrolyzers is a CSV with columns zone
 # and mw, the electrolyzer capacity of each New York zone (a zone it leaves out has none; without it, every curtailed
-# MWh counts). docs/outputs.md describes hydrogen_balance.csv.
+# MWh counts). docs/analysis.md describes hydrogen_balance.csv.
 import ACORN
 import CSV
 

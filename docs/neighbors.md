@@ -1,317 +1,213 @@
-# Neighboring systems as load and generators
+# The neighboring systems
 
-Status: implemented as the option `"neighbors": "nodes"`, off by default (`"sources"`). The implementation was tested
-on synthetic neighbor fleets and on 2 days of the least-cost portfolio; it has not been validated against historical
-flows or prices (decision 10). ACORN represents ISO-NE, PJM and IESO either as Sources on New York's buses (the
-default) or by their own load and generators on their external buses. The open questions are listed at the end.
+New York trades with New England (ISO-NE), PJM, Ontario (IESO) and Hydro-Québec. The option
+[`neighbors`](options.md#neighbors) sets how ACORN represents the first three. Under
+either value, trade with Hydro-Québec is at a fixed price, or follows an hourly schedule if you give one.
 
-## Neighbors as Sources (the default)
-
-By default (`neighbors: "sources"`), the model does not represent the generation and load of the neighboring systems.
-Each neighbor works like a generator with no ramp or Pmin constraints. Exports are a last resort to absorb excess supply
-(overgeneration), not a way to earn revenue. The simulation needs the flexibility of exports: under the default
-`thermal_formulation`, every ThermalStandard unit (the fossil-fuel, nuclear and hydrogen units) runs at or above its
-Pmin, and when load is below their combined output at Pmin, the problem is infeasible without exports.
-
-Each neighbor is one or more `PSY.Source` units (`config/grid/external_interconnects.csv`), each on a New York bus,
-which import up to `if_max_mw` at the price `interconnect_prices[interface]` and export up to `-if_min_mw` at
-`export_price` (`src/FULL_SIMULATION.jl`, the loop after "External interconnects"):
-
-| Source | NY bus (zone) | Limits (MW) | Border branches listed |
-|---|---|---|---|
-| NEISO | 37 (F) | -1400 to 1400 | 29-37, 35-73 |
-| IESO | 54 (A) | -1600 to 1950 | 48-100, 54-102, 54-103 |
-| PJM | 66, 67 (C); 75 (G) | -315 to 315, -660 to 660, -2000 to 2000 | 66-134, 67-138, 75-124 |
-| HQ_D, HQ_J | 48 (D), 81 (J) | -1250 to 1250 each | none |
-| NEISO_HVDC, PJM_HVDC_Neptune, PJM_HTP_VFT | 80 (K), 79 (K), 81 (J) | -530 to 530, -660 to 660, -1320 to 1320 | none |
-
-These are the caps of `external_interconnects.csv`. With `tie_limits: "rna2026"` (the default) or `"rna2020"`, the
-tie table's `fixed_price` rows (`src/data/README.md`) cap every Source but Hydro-Québec's in their place:
-
-| Source | `"rna2026"` (MW) | `"rna2020"` (MW) |
+| | `"sources"` (default): fixed-price trade | `"nodes"`: modeled neighbors |
 |---|---|---|
-| NEISO | -1400 to 1400 | -1400 to 1400 |
-| IESO | -1800 to 2100 | -1600 to 2000 |
-| PJM at 66, 67 and 75 | -200 to 600, -300 to 300, -1000 to 705 | -200 to 600, -300 to 300, -1000 to 1045 |
-| NEISO_HVDC, PJM_HVDC_Neptune, PJM_HTP_VFT | -744 to 734, 0 to 660, -315 to 975 | the same |
+| A neighbor is | a seller and buyer at set prices | load, generators and storage on its own buses |
+| Its price | `interconnect_prices`, the same in every hour | set by its own units and load |
+| Its load can go unserved | no | yes |
+| Trade is limited by | a cap per tie | NYISO's limit on each tie and group of ties |
+| Extra inputs | none | the neighbors' tables and series |
 
-The external buses (ISO-NE 21, 29, 35; IESO 100, 102, 103; PJM_East 124, 125; PJM_Rest 132, 134, 138) and the branches
-to them are not built by default. With `external_buses: true` they are, as in britols/sienna_ny. They then have no load
-or generators, and the lines between them are unrated (`IF_14` limits the six between PJM_East and PJM_Rest together),
-so they carry only flow that leaves New York at one border branch and returns at another. NYgrid rates the branches to
-the external buses, and the three lowest ratings (29-37 at 200 MW, 66-134 at 315 MW and 48-100 at 450 MW) let that loop
-flow limit transfers inside New York: of 1 MW moved from Niagara (bus 55) to New York City (bus 82), 0.16 MW crosses
-66-134 into PJM and 0.04 MW crosses 29-37 into ISO-NE. In the GenX solution `max23` with 2014 weather, 29-37 was at its
-rating in 96% of the year's hours and 66-134 in 77%. On 22 April, Niagara produced 10.5 GWh with the external buses,
-14.6 GWh without them and 29.2 GWh with the three ratings removed; the last lets about 1 GW of loop flow (the mean on 22
-April) through PJM and ISO-NE, outside New York's interfaces. The border branches of each `interface` form a corridor
-interface (`IF_NEISO_corridor`, `IF_IESO_corridor`, `IF_PJM_corridor`), limited to the sum of the limits of that
-interface's Sources that list border branches; it is built only with the external buses, where its flow, the net flow
-into a region with no injections, is always zero. The links in `hvdc_config.csv` (NPX1385CSC 21-80, Neptune 124-79, HTP
-and VFT 125-81; VFT is an AC variable frequency transformer) are not built; the three HVDC Sources stand in for them.
-With a `tie_limits` file name such as `"tie_limits_{year}.csv"`, each Source's limits follow that series for the run's
-year (`tie_limits_<year>.csv`), within the caps of `external_interconnects.csv`; GenXTools' `ties` writes it from a
-GenX solution's flows.
+Use fixed-price trade for a quick run, or when the question is about New York's own system. Use modeled neighbors when
+the question depends on what the neighbors can spare, such as a cold spell that covers the whole region.
 
-## The option `"neighbors": "nodes"`
+The modeled neighbors have not been compared with historical flows or prices. [The design note](design/neighbors.md)
+records the decisions behind them and what is still open.
 
-With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
-- Sources: only the rows of `external_interconnects.csv` whose `interface` is `HQ`. With a `tie_limits` file, the HQ
-  Sources follow it as in a `"sources"` run. With `source_schedules: "fixed"`, an HQ Source with a
-  column in `tie_schedule_<year>.csv` follows that schedule instead, at no cost (`source_schedules` in
-  `docs/options.md`).
-- Tie limits on the border branches: one interface `IF_<name>_tie` for each `modeled` row of border branches in the tie
-  table. The tie table is `"rna2026"` (the default) or `"rna2020"` as `tie_limits` names it, or `"rna2026"` when
-  `tie_limits` names a file. For `"rna2026"`, in MW into New York: `IF_NEISO_F_tie` (29-37) -800 to 800,
-  `IF_NEISO_G_tie` (35-73) -800 to 600, `IF_NEISO_tie` (both) -1400 to 1400, `IF_IESO_A_tie` (54-102 and 54-103) -1650
-  to 1800, `IF_IESO_D_tie` (48-100) -300 to 300, `IF_IESO_tie` (all three) -1800 to 2100, `IF_PJM_66_tie` (66-134) -200
-  to 600, `IF_PJM_67_tie` (67-138) -300 to 300 and `IF_PJM_75_tie` (75-124) -1000 to 705; `"rna2020"` differs at A
-  (`IF_IESO_A_tie`, -1300 to 1700), in IESO's group (`IF_IESO_tie`, -1650 to 2000) and at 75-124 (-1000 to 1045). These
-  limits are hard, with no slack, as the ratings they replace are: the table's border branches are built unrated, in
-  place of their ratings in `branch_config.csv`. The run stops if the table has no limit for one of the network's border
-  branches or links.
-- The interface between PJM_East and PJM_Rest: `IF_14` (`PJM_East-PJM_Rest` in `interfaceflow_limits.csv`) holds the
-  flow from PJM_East to PJM_Rest on the six branches between their buses (124-132, 124-134, 124-138, 125-132, 125-134
-  and 125-138) within ±10,778 MW in `test_run`: GenX's existing 9,980 MW from PJM_East to PJM_Rest plus the 798 MW
-  its least-cost solution builds. GenXTools sets it from each GenX solution. It is built whenever the external buses
-  are, and its limits stay static with `transmission_ratings: "dynamic"`. The lines inside each of the two regions
-  stay unrated.
-- Links: each row of `hvdc_config.csv` with a nonzero `status` becomes a lossless `TwoTerminalGenericHVDCLine` (device
-  model `HVDCTwoTerminalLossless`) from `from_bus` (external) to `to_bus` (New York), with its flow within the tie
-  table's limits, which replace `Pmin` and `Pmax`. In `test_run`, `Pmin` and `Pmax` are NYISO's transfer capabilities
-  (sources in `docs/inputs.md`): NPX1385CSC 21-80 (the Cross-Sound Cable and the 1385 Northport-Norwalk cable) at ±530
-  MW, Neptune 124-79 and HTP 125-81 at 0 to 660 MW (imports only) and VFT 125-81 at ±315 MW. The tie tables differ from
-  these only for `NPX1385CSC`, at -744 to 734 MW: the RNAs give the 1385 cable 404 MW into New York and 414 MW out, and
-  the Cross-Sound Cable 330 MW each way.
-- Tie limits to ISO-NE, PJM and IESO: the tie table's `IF_<name>_tie` interfaces and its limits on the links. The
-  corridors of a `"sources"` run (`IF_<area>_corridor`) are not built. A `tie_limits` file caps only the HQ Sources.
-- Load: a `StandardLoad` named `load_<bus>` at each bus of `loads.csv`. In each hour, its load is the region's column
-  of `neighbor_load_<year>.csv` times the bus's share times the factor in `monthly_factors.csv` for the hour's month
-  (2019 calendar). The factor is the region's own if the file has a `region` column, and otherwise the same for every
-  region. If the file has an `add_mw` column, the bus's share of the month's `add_mw` is added in each hour. Growth
-  added this way, as a constant MW within the month, leaves the load's hourly variation as large as in the network's
-  series, whereas a factor scales that variation along with the load. With `neighbor_ev: true`, the bus's share of
-  the region's column of `neighbor_ev_<year>.csv` is added in each hour, without the factor: the monthly factors stand
-  for the growth of the buildings' load, and the EV series for the growth in EV charging.
-- Thermal units (`ThermalStandard`, under the run's `thermal_formulation`): a unit whose row names a `fuel_price_column`
-  burns fuel at its heat rate (`HeatRateLM_1`, `HeatRateLM_0`) and that column's weekly price; a unit whose
-  `fuel_price_column` is empty (nuclear and hydrogen-fired units, which the fuel price file does not price) has a
-  constant marginal cost of `COST_1` $/MWh. A missing `Pmin` is 0, and a missing `maxRamp10` sets the ramp limit to
-  `Pmax` per minute, which does not bind in hourly steps.
-- Wind and solar: `RenewableDispatch` units with their capacity factors times `Pmax`, at 0 $/MWh, as New York's.
-- Hydro: every row of `hydro_config.csv`, whatever its `is_small`, is a dispatchable run-of-river `HydroDispatch` unit
-  with its capacity factors times `Pmax`, at 3 $/MWh, as New York's large hydro. (New York's small hydro is subtracted
-  from its zones' load instead.)
-- Units per bus (`neighbor_renewables: "bus"`): each bus's wind units are built as one wind unit, its solar units as
-  one solar unit and its hydro units as one hydro unit, named `<region>_<kind>_<bus>` (`ISONE_wind_21`), for a smaller
-  model (`merge_by_bus`). Its `Pmax` is the sum of the units' and its capacity factor in each hour their mean weighted
-  by `Pmax`, so the bus's available energy is unchanged. Merging happens in ACORN, not in the series, because the
-  weights depend on each run's capacities while a climate's `neighbor_*_<year>.csv` series serve every run. A merged
-  wind unit may mix onshore and offshore wind, and a merged solar unit utility and distributed solar, so `zonal.nc`
-  and `unit_summary.csv` report them as the types `wind` and `solar` (`docs/outputs.md`); a merged hydro unit is
-  `hydro`. With `"units"`, the default, each row is a unit, with the types it had before.
-- Storage, if `storage_config.csv` exists: built by ACORN's storage builder unchanged, as New York's lithium-ion
-  storage (`EnergyReservoirStorage`, `EndCap` MW, `EndEnergyCap` MWh, efficiency 0.92 each way, state of charge
-  between 10% and 100%, starting at 50%, discharging at `storage_discharge_cost`).
-- Reserves: the Reg_Up requirement is 5% of New York's load and the Flex_Up requirement 10% of New York's available
-  wind and solar, and only units at New York's buses can provide them.
-- Shedding: `"nodes"` needs `zonal_shedding: true`. A `Shed_<bus>` unit at each external load bus serves unserved
-  neighbor load, up to the bus's load in each hour, at `load_shed_penalty`, the same penalty as New York's.
+## Fixed-price trade
 
-A run with `"nodes"` needs these files besides those of a `"sources"` run.
+Each tie is a row of `config/grid/external_interconnects.csv`: a point on a New York bus that imports at the neighbor's
+price in `interconnect_prices` and exports at `export_price`. The model does not represent the neighbor's generation
+or load.
 
-| File | Contents |
+Exports earn almost nothing by default (0.01 $/MWh), so the model exports only output that New York cannot use. Under
+the default `thermal_formulation`, every thermal unit runs at or above its minimum output. When load is below their
+combined minimum, exports take the surplus. Any surplus beyond the ties' caps is reported as
+`reference_bus_excess_mw`, at a penalty.
+
+The ties and their caps, in MW (negative is export):
+
+| Tie | New York bus (zone) | `external_interconnects.csv` | `tie_limits: "rna2026"` | `"rna2020"` |
+|---|---|---|---|---|
+| `NEISO` | 37 (F) | -1400 to 1400 | -1400 to 1400 | -1400 to 1400 |
+| `IESO` | 54 (A) | -1600 to 1950 | -1800 to 2100 | -1600 to 2000 |
+| `PJM` | 66 (C) | -315 to 315 | -200 to 600 | -200 to 600 |
+| `PJM` | 67 (C) | -660 to 660 | -300 to 300 | -300 to 300 |
+| `PJM` | 75 (G) | -2000 to 2000 | -1000 to 705 | -1000 to 1045 |
+| `NEISO_HVDC` | 80 (K) | -530 to 530 | -744 to 734 | -744 to 734 |
+| `PJM_HVDC_Neptune` | 79 (K) | -660 to 660 | 0 to 660 | 0 to 660 |
+| `PJM_HTP_VFT` | 81 (J) | -1320 to 1320 | -315 to 975 | -315 to 975 |
+| `HQ_D` | 48 (D) | -1250 to 1250 | no row | no row |
+| `HQ_J` | 81 (J) | -1250 to 1250 | no row | no row |
+
+[`tie_limits`](options.md#tie_limits) picks the caps, which always hold. `"rna2026"` (the default) and `"rna2020"` are
+built-in tables of NYISO's tie limits, from its 2026 and 2020 Reliability Needs Assessments. A tie table replaces the
+file's caps for every tie but Hydro-Québec's, which keep the file's.
+
+`NEISO_HVDC`, `PJM_HVDC_Neptune` and `PJM_HTP_VFT` stand for the HVDC links of `hvdc_config.csv`, which this mode does
+not build.
+
+Three options change the ties' flows:
+
+- a `tie_limits` file name, such as `"tie_limits_{year}.csv"`, gives each tie hourly caps, within the file's caps;
+- [`source_schedules: "fixed"`](options.md#source_schedules) fixes a tie's flow to an hourly schedule;
+- [`cut_scheduled_exports`](options.md#cut_scheduled_exports) lets the model cut a scheduled export to avoid unserved
+  load.
+
+The network ends at New York's border buses. [`external_buses: true`](options.md#external_buses) builds the neighbors'
+buses and the lines to them without load or generators there. Those lines then carry only New York's own power, out over
+one border line and back over another (loop flow), and three low ratings on border lines limit transfers inside New
+York.
+
+## Modeled neighbors
+
+With `"nodes"`, the network includes the neighbors' buses: ISO-NE (21, 29, 35), IESO (100, 102, 103) and PJM as two
+regions, PJM_East (124, 125) and PJM_Rest (132, 134, 138). On these buses the run builds:
+
+| Part | How it is built |
 |---|---|
-| `config/neighbors/loads.csv` | region, bus_id, share; regions `ISONE`, `PJM_East`, `PJM_Rest`, `IESO`; each region's shares sum to 1 |
-| `config/neighbors/monthly_factors.csv` | month, factor; 12 rows, for every region. Or region, month, factor; 12 rows for each region of `loads.csv`. Optionally `add_mw`, MW added to the region's load in every hour of the month |
-| `config/neighbors/thermal_config.csv` | the columns of `config/gen/thermal_config.csv`, plus `region` and `fuel_price_column` (a column of the run's fuel price file, or empty for a constant marginal cost of `COST_1` $/MWh), and optionally `floor_practice` and `floor_engineering` (`full_load_dispatch`'s floors, fractions of Pmax; see `output_floor` in `docs/options.md`) |
-| `config/neighbors/renewable_config.csv` | the columns of `config/gen/wind_config.csv`, plus `region` and `kind` (`wind` or `solar`); a wind row needs `technology` `onshore_wind` or `offshore_wind` (GenXTools writes it), or a name with one of the prefixes in `docs/outputs.md`, or the run stops |
-| `config/neighbors/hydro_config.csv` | the columns of `config/gen/hydro_config.csv`, plus `region` |
-| `config/neighbors/storage_config.csv` | optional; the columns of `config/gen/storage_config.csv`, plus `region` |
-| `neighbor_load_<year>.csv` | in `TIMESERIES_DIR`: `datetime` (2019 calendar, UTC), then `ISONE`, `PJM_East`, `PJM_Rest`, `IESO` in MW at the 2019 level |
-| `neighbor_ev_<year>.csv` | with `neighbor_ev: true`, in `TIMESERIES_DIR`: `datetime` (2019 calendar, UTC), then the regions' EV load in MW, with the columns of `neighbor_load_<year>.csv` |
-| `neighbor_wind_<year>.csv`, `neighbor_solar_<year>.csv`, `neighbor_hydro_<year>.csv` | in `TIMESERIES_DIR`: `datetime`, then capacity factors, one column per `Name`; read only if the table has units of that kind |
+| Load | each region's hourly series, split over its buses by fixed shares and scaled by a factor per month |
+| Thermal units | priced by heat rate and a fuel price column, or at a constant cost per MWh |
+| Wind and solar | capacity factors times capacity, at 0 $/MWh, as New York's |
+| Hydro | capacity factors times capacity, at 3 $/MWh, as New York's large hydro |
+| Storage | as New York's batteries, if the run has the table |
+| Unserved load | a `Shed_<bus>` unit at each load bus, at `load_shed_penalty` |
 
-The columns ACORN reads are `region`, `bus_id` and `share` (loads); `Name`, `bus_id`, `UnitType`, `FuelType`, `Pmax`,
-`Pmin`, `maxRamp10`, `HeatRateLM_1`, `HeatRateLM_0`, `COST_1`, `region` and `fuel_price_column` (thermal); `Name`,
-`bus_id`, `Pmax`, `region` and `kind` (renewables); `Name`, `bus_id`, `Pmax` and `region` (hydro); and `Name`,
-`bus_id`, `EndCap`, `EndEnergyCap` and `region` (storage). ACORN stops with an error if:
+The run needs [`zonal_shedding`](options.md#zonal_shedding) left on, as it is by default. Only New York's load, wind and
+solar set the reserve requirements, and only units at New York's buses provide reserves.
+
+### Ties
+
+Hydro-Québec's two ties stay fixed-price ties, with their caps, hourly caps or schedules as above. The other ties
+become lines and links:
+
+- The four links of `config/grid/hvdc_config.csv` (`NPX1385CSC`, `Neptune`, `HTP` and `VFT`) are built, without
+  losses.
+- Each border line, each link and each group that NYISO limits together takes its limit from the tie table. These are
+  hard limits. [`src/data/README.md`](../src/data/README.md) lists them.
+- A `tie_limits` file caps only Hydro-Québec's ties. The other ties then take the limits of `"rna2026"`.
+- `IF_14` limits the flow between PJM_East and PJM_Rest: ±10,778 MW in `test_run`.
+- [`tie_hurdle`](options.md#tie_hurdle) adds a cost on the net flow between New York and each neighbor.
+
+The run stops if the tie table has no limit for one of the network's border lines or links.
+
+Lines inside a neighbor have no limits. Paths through New York run in parallel with them, so a transfer between two
+buses of one neighbor flows partly over New York's border lines, and counts against the tie limits.
+
+To keep that flow small, place each region's generators near its load. Before it builds the model, the run prints the
+flow that each border line would carry into New York if the region's thermal units met its mean load, and warns when a
+flow exceeds half that line's limit.
+
+### Input files
+
+A run with modeled neighbors reads these files in `runs/<RUN_NAME>/config/neighbors/`, besides those of every run.
+Each table has a `region` column: `ISONE`, `PJM_East`, `PJM_Rest` or `IESO`.
+
+| File | One row per | Columns ACORN reads |
+|---|---|---|
+| `loads.csv` | load bus | `region`, `bus_id`, `share` |
+| `monthly_factors.csv` | month, or region and month | `month`, `factor`; optionally `region` and `add_mw` |
+| `thermal_config.csv` | thermal unit | those of `config/gen/thermal_config.csv`, with `region` and `fuel_price_column` |
+| `renewable_config.csv` | wind or solar unit | `Name`, `bus_id`, `Pmax`, `region`, `kind` |
+| `hydro_config.csv` | hydro unit | `Name`, `bus_id`, `Pmax`, `region` |
+| `storage_config.csv` (optional) | storage unit | `Name`, `bus_id`, `EndCap`, `EndEnergyCap`, `region` |
+
+Notes on the tables:
+
+- `loads.csv`: each region's shares sum to 1.
+- `monthly_factors.csv`: 12 rows for all regions, or 12 for each region of `loads.csv`. `add_mw` adds that many MW to
+  the region's load in every hour of the month, split by the buses' shares.
+- `thermal_config.csv`: the columns read are `Name`, `bus_id`, `UnitType`, `FuelType`, `Pmax`, `Pmin`, `maxRamp10`,
+  `HeatRateLM_1`, `HeatRateLM_0`, `COST_1`, `region` and `fuel_price_column`. The optional `floor_practice` and
+  `floor_engineering` are floors for [`output_floor`](options.md#output_floor). With
+  [`thermal_ratings: "temperature"`](options.md#thermal_ratings), the columns `winter_mw` and `summer_mw` are read too.
+- `fuel_price_column` names a column of the run's fuel price file. Leave it empty for a unit with a constant cost of
+  `COST_1` $/MWh, such as a nuclear or hydrogen unit.
+- A missing `Pmin` is 0. A missing `maxRamp10` gives a ramp limit that does not bind in hourly steps.
+- `renewable_config.csv`: `kind` is `wind` or `solar`. A wind row needs `technology` `onshore_wind` or
+  `offshore_wind`, or a name with one of the prefixes that [`zonal.nc`](zonal.md) lists.
+- `hydro_config.csv`: every row is a dispatchable unit, whatever its `is_small`.
+
+The hourly series are in `time_series/<CLIMATE_SCENARIO>/`, each with a `datetime` column on the 2019 calendar, in
+UTC:
+
+| Series | Columns | Unit |
+|---|---|---|
+| `neighbor_load_<YEAR>.csv` | `ISONE`, `PJM_East`, `PJM_Rest`, `IESO` | MW, at 2019's level of demand; `monthly_factors.csv` scales it |
+| `neighbor_ev_<YEAR>.csv`, with `neighbor_ev: true` | the same | MW |
+| `neighbor_wind_<YEAR>.csv`, `neighbor_solar_<YEAR>.csv`, `neighbor_hydro_<YEAR>.csv` | one per unit `Name` | capacity factor |
+
+A capacity-factor series is read only if the table has units of that kind.
+
+A bus's load in an hour is the region's load times the bus's share times the month's factor, plus its share of
+`add_mw`. Growth added as `add_mw` leaves the load's hourly variation as it is, whereas a factor scales the variation
+with the load. EV load ([`neighbor_ev`](options.md#neighbor_ev)) is added without the factor.
+
+[GenXTools.jl](https://github.com/acorn-model/GenXTools.jl) writes the tables from a GenX solution, and
+[NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) the load series. The neighbors' units pay the prices
+of the run's fuel price file, which are New York's.
+
+### What stops a run
+
+ACORN stops with an error if:
+
 - a file or column is missing;
-- `bus_config.csv` still has the zone `PJM` (a run written before PJM was split), in any run, `"sources"` or `"nodes"`;
-- a row's region is not `ISONE`, `PJM_East`, `PJM_Rest` or `IESO`, or its bus is not in `bus_config.csv` or not in the
-  region's zone;
+- `bus_config.csv` has a zone named `PJM`, in a run with either value of `neighbors`: PJM's buses belong to `PJM_East`
+  or `PJM_Rest`;
+- a row's region is not one of the four, or its bus is not in `bus_config.csv` or not in the region's zone;
 - `loads.csv` lists a bus twice, a share is negative, or a region's shares do not sum to 1;
-- `monthly_factors.csv` lacks a month (of a region of `loads.csv`, if it has a `region` column), lists a region that is
-  not a neighbor, has a factor that is not positive, or has an `add_mw` that is missing or not finite, or that makes a
-  bus's load negative in some hour;
-- `neighbor_load_<year>.csv` has a negative load, or, with `neighbor_ev: true`, `neighbor_ev_<year>.csv` lacks a
-  region's column or has a missing, non-finite or negative value;
-- a thermal row has neither a `fuel_price_column` nor a `COST_1`, or its `fuel_price_column` names no column of the fuel
-  price file;
+- `monthly_factors.csv` lacks a month, lists a region that is not a neighbor, has a factor that is not positive, or
+  has an `add_mw` that is missing, not finite, or makes a bus's load negative in some hour;
+- `neighbor_load_<YEAR>.csv` has a negative load;
+- `neighbor_ev_<YEAR>.csv` lacks a region's column or has a missing, non-finite or negative value;
+- a thermal row has neither a `fuel_price_column` nor a `COST_1`, or its `fuel_price_column` names no column of the
+  fuel price file;
 - a renewable row's `kind` is not `wind` or `solar`;
 - a table has units in a region that has no rows in `loads.csv`;
 - a capacity factor is missing, not finite or negative.
 
-It warns if a capacity factor is above 1, or if a thermal unit's `FuelType` is not one ACORN knows (the unit is then
-recorded as fuel OTHER). In `zonal.nc` and `unit_summary.csv`, a neighbor's thermal unit has a generation type from its
-`UnitType` and `FuelType` (`docs/outputs.md`), and its fuel and CO2 are counted only if it has a fuel that ACORN knows
-and either a `fuel_price_column` or a constant cost and a positive heat rate. ACORN reads `FuelType` Hydrogen as its
-own `hydrogen`, which `hydrogen_fuel: "rng"` counts as renewable natural gas. For results written before schema
-version 3, `scripts/compare_runs.py` takes New York's hydrogen peak from every thermal unit whose name starts with
-`Hydrogen_`, so a neighbor hydrogen unit needs a name that starts otherwise.
+It warns if a capacity factor is above 1, or if a thermal unit's `FuelType` is not in ACORN's list of fuels. The unit's
+fuel is then recorded as OTHER.
 
-Outputs, besides the usual files:
-- `neighbors.csv`: per region and hour, load, generation by technology (thermal, wind, solar, hydro), storage discharge
-  and charge, shedding, net export to New York (the sum of the flows into New York on the region's border branches
-  and links) and net export to the other neighbor regions (`net_export_to_neighbors_mw`: PJM_East's flow to PJM_Rest
-  on the six branches between them, and its negative for PJM_Rest). In each row, thermal + wind + solar + hydro +
-  storage discharge - storage charge + shedding = load + net export to New York + net export to the other neighbor
-  regions; the run prints the largest hourly residual.
-- `neighbor_ties.csv`: the hourly flow into New York on each border branch and link, with its region, kind (`branch` or
-  `link`), buses and rating (empty for the border branches, whose limits are the `IF_<name>_tie` interfaces).
-- `unserved_by_zone.csv` gains the columns `ISONE`, `PJM_East`, `PJM_Rest` and `IESO`. `unserved_summary.csv` keeps New
-  York's zones and the reference-bus slack only, and `unserved_summary_neighbors.csv` gives the same summary per region,
-  so the totals in `batch/job.py`'s `DONE` and in `batch/collect.py` are New York's. `DONE` reports the neighbors'
-  shedding separately, as `unserved_neighbors_mwh`.
-- `zone_flows.csv` includes the links' flows. `ties.csv` lists the HQ Sources only.
-- `interfaces.csv` includes `IF_14` between PJM_East and PJM_Rest, and the tie table's `IF_<name>_tie` interfaces, with
-  their limits (`lb_mw`, `ub_mw`).
-- The CO2 and curtailment CSV files cover New York's units only. `zonal.nc` and `unit_summary.csv` also cover the
-  neighbor regions' units: their generation, available and curtailed power, and the fuel and CO2 of the units with a
-  `fuel_price_column` (gas and coal, as GenXTools writes them) or with a constant `COST_1` and a heat rate (hydrogen
-  and renewable natural gas; `docs/outputs.md`). Nuclear and biomass units' fuel and CO2 are not counted.
-- The objective includes the neighbors' production cost, so it cannot be compared with a `"sources"` run's.
-- `scripts/compare_runs.py` adds each region's hourly net flow into New York, from `neighbors.csv`, to the imports and
-  exports.
+### Merging units by bus
 
-## Placement of load and generators inside a region
+[`neighbor_renewables: "bus"`](options.md#neighbor_renewables) builds each bus's wind units as one unit, and the same
+for its solar and its hydro units, named `<region>_<kind>_<bus>` (`ISONE_wind_21`). The model is smaller, and the
+energy available at each bus is unchanged.
 
-The lines inside each neighbor are unrated (`IF_14` limits the six between PJM_East and PJM_Rest together), but paths
-through New York run in parallel with them, so a transfer between two buses of one neighbor flows partly over New York's
-border branches. From the network's power transfer distribution factors (PTDF): of 1 MW moved from bus 124 (PJM_East) to
-bus 138 (PJM_Rest), 0.70 MW passes through New York, entering on 75-124 (0.34 MW) and 66-134 (0.36 MW) and leaving on
-67-138 (limited to 300 MW). Of 1 MW moved from bus 29 to bus 35 inside ISO-NE, 0.33 MW crosses 29-37 (limited to 800
-MW), and of 1 MW moved from bus 100 to bus 102 inside IESO, 0.40 MW crosses 48-100 (limited to 300 MW). Where a region's
-generators are at different buses from its load, the model has to dispatch them so that these flows stay within the tie
-table's limits, or shed load in the neighbor, in New York or both.
+A merged wind unit may mix onshore and offshore wind, and a merged solar unit utility-scale and distributed solar.
+The outputs report them as the types `wind` and `solar`; a merged hydro unit is `hydro`.
 
-In a 3-day test with PJM as one region (the GenX least-cost run, the first three days of weather year 1983 on the 2019
-calendar) with a synthetic fleet that put 75 of PJM's 77 GW of thermal capacity at buses 132, 134 and 138 while 45% of
-PJM's load was at bus 124, PJM shed 955 GWh and New York's zones C and A shed 129 GWh; how that shedding splits between
-PJM and New York may depend on the solver (see the open questions). With the same fleet split over each region's buses
-by the load shares, no load was shed.
+### Outputs
 
-Before the simulation is built, each `"nodes"` run prints the flow into New York on each border branch if the region's
-thermal units together met its mean load, each in proportion to its capacity (its wind, solar, hydro and storage are
-left out), and warns when a flow exceeds half the tie table's limit for that branch (54-102 and 54-103 have only a joint
-limit, so they get no warning). For the first test fleet it gave -6593 MW on 75-124 (6593 MW from New York into PJM,
-where the limit is 1000 MW); for the split fleet, 0 MW on every branch.
+A run with modeled neighbors writes three more files, and adds to others ([Outputs](outputs.md) and
+[`zonal.nc`](zonal.md) have the columns):
 
-The reverse also holds: a transfer inside New York flows partly through the neighbors, so the ties' limits apply to that
-loop flow together with the interchange. With `"nodes"` the neighbors' generators can be redispatched to offset it, at
-the difference in their costs, but the limits still apply. The following test used the border branches' ratings, ACORN's
-tie limits before 1.3. On 22 April with 2014 weather (the GenX least-cost run), 66-134 was at its rating in all 24
-hours, both with `"nodes"` and with `"sources"` and the external buses; its dual averaged 1.7 $/MWh with `"nodes"` and
-95 $/MWh with `"sources"`. With `"nodes"`, 29-37 was at its rating in 21 hours and 48-100 in 13. NYgrid prices each
-region's generators at that region's LBMP, so the offset costs it nothing.
+- `neighbors.csv`: each region's hourly load, generation by technology, storage, unserved load and net exports.
+- `neighbor_ties.csv`: the hourly flow into New York on each border line and link.
+- `unserved_summary_neighbors.csv`: each region's unserved energy. `unserved_summary.csv` keeps New York's zones only.
+- `unserved_by_zone.csv` gains a column per region, and `zone_flows.csv` includes the links' flows.
+- `interfaces.csv` includes `IF_14` and the tie limits (`IF_<name>_tie`), with their limits.
+- `ties.csv` lists Hydro-Québec's ties only.
+- `zonal.nc` and `unit_summary.csv` cover the neighbors' units too. The CO2 and curtailment CSV files cover New
+  York's units only.
 
-## Decisions
+Keep three things in mind when you read them:
 
-1. Each neighbor's load follows the same TGW weather as New York's.
-2. Load and fleet go on the existing external buses, placed so that flows split across each neighbor's ties as they did
-   historically.
-3. The links in `hvdc_config.csv` are built between their external buses and New York's.
-4. Neighbor load is scaled by New York's monthly load growth.
-5. PJM is split into GenX's two regions, PJM_East (buses 124 and 125) and PJM_Rest (132, 134 and 138). ISO-NE is buses
-   21, 29 and 35; IESO is buses 100, 102 and 103. Hydro-Québec stays a Source. Juniata (132) has no tie to New York, so
-   its share of load and capacity is 0. One interface on the six branches between the two PJM regions' buses limits
-   the flow from PJM_East to PJM_Rest to the capacity of GenX's line between them: 9,980 MW existing plus what the
-   GenX solution builds (798 MW in the least-cost solution and in every MGA solution of inputs_p3). The lines inside
-   each region stay unrated. NYLoadModel.jl's release data-2026-12-14 gives the two regions' load (PJM's total split
-   by PJM_East's share, with no PJM column).
-6. Load can go unserved at the external buses, at the same penalty as New York's, and that shedding is reported
-   separately from New York's.
-7. Neighbor storage is included, because ACORN's storage builder works at the external buses unchanged.
-8. EV load does not enter the monthly factors.
-9. A region's load is split across its buses by the shares in `loads.csv`, which ny-energy-transition sets in
-   proportion to the buses' tie ratings. Whether flows then split as they did historically (decision 2) has not been
-   checked.
-10. The validation below is not run yet.
-11. The links' limits are those of the tie table (`tie_limits: "rna2026"` by default): NPX1385CSC -744 to 734 MW,
-    Neptune and HTP 0 to 660 MW and VFT ±315 MW. A tie table limits each link on its own.
-12. The HQ Sources keep a `tie_limits` file's caps, because their imports follow Hydro-Québec's contracts.
-13. The ties to ISO-NE, PJM and IESO keep the tie table's limits in every hour, and the model chooses the direction of
-    each flow. Until ACORN 1.4, `neighbor_tie_caps: "hourly"` could hold them within GenX's hourly flows instead. GenX's
-    least-cost solution sends power from New York to IESO in nearly every hour: in that solution's
-    `tie_limits_2012.csv`, the IESO Source's import cap is 0 in 8570 of 8760 hours, so with those caps New York could
-    import from IESO, without slack, in only 190 hours.
-14. Until ACORN 1.3, the limits of the ties to ISO-NE, PJM and IESO were the ratings of the border branches in
-    `branch_config.csv`, the links' limits in `hvdc_config.csv` and the corridors of `external_interconnects.csv`. ACORN
-    1.4 removed the options that kept them (`tie_limits: "static"` and `neighbor_tie_caps: "static"`).
-15. With `source_schedules: "fixed"`, Hydro-Québec's ties follow fixed hourly schedules rather than priced imports
-    under hourly caps. The schedule holds even while New York sheds load, unless `cut_scheduled_exports` is
-    `true`, which lets the model cut exports where that saves enough shedding. `tie_hurdle` has no effect on a schedule.
-16. With `tie_hurdle` above 0, a cost in $/MWh on the net flow between New York and each neighbor, in either direction.
-    New York's and the neighbors' shedding have the same penalty, so in an hour when both shed, moving 1 MW of shedding
-    from one to the other leaves the objective unchanged. In the demonstration's 28 reference cases with modeled
-    neighbors, New York sent IESO a net 3,747 GWh in hours when both shed, while operators cut exports before shedding
-    their own load. A higher penalty on New York's side alone would make the neighbors send New York power while they
-    shed. The cost on the net flow makes a region that is shedding keep its own power, and it favors no region. Power
-    that crosses New York from one neighbor to another pays the cost at both borders. With `price_duals`, the prices
-    include the cost (`docs/outputs.md`).
-17. From ACORN 1.3, the ties to ISO-NE, PJM and IESO take NYISO's limits from its 2026 Reliability Needs Assessment by
-    default (`tie_limits: "rna2026"`, `src/data/README.md`): its limit for each tie and each group of ties, as hard
-    limits in place of the border branches' ratings in NYgrid's network. NYgrid rates 29-37 at 200 MW, where NYISO's
-    limit from ISO-NE into F is 800 MW, and 75-124 at 2000 MW, where NYISO's limit from PJM into G is 705 MW. NYISO
-    sets these limits for emergency conditions in its resource adequacy model; ACORN uses them as the limits on each
-    hour's flows. The tables have no rows for Hydro-Québec, whose ties follow their schedules or their caps in
-    `external_interconnects.csv`, and they leave out NYISO's statewide limit on the emergency assistance New York can
-    receive from its neighbors together, which NYISO applies in addition to the limits of the individual ties.
+- The objective includes the neighbors' production cost, so it cannot be compared with the objective of a run with
+  fixed-price trade.
+- A neighbor's fuel and CO2 are counted for units with a fuel price column, and for units with a constant cost and a
+  positive heat rate. Nuclear and biomass units' fuel and CO2 are not counted.
+- Neighbor pumped storage has no table of its own. GenXTools writes it into `storage_config.csv`, so ACORN builds it
+  like a battery, and `zonal.nc` gives it the type `battery`.
 
-## Where the inputs come from
+In `neighbors.csv`, each row balances: thermal + wind + solar + hydro + storage discharge - storage charge + unserved
+load = load + net export to New York + net export to the other neighbors. The run prints the largest hourly residual.
 
-ACORN reads no GenX output. For the paper's runs, ny-energy-transition writes the files above:
-- Load: NYLoadModel.jl's neural networks for the neighbors (one each for NENG_Rest, IESO and PJM), run on TGW's
-  population-weighted temperatures, at the level of the last training year (2019). PJM's total is split between PJM_East
-  and PJM_Rest by PJM_East's share of PJM's load, fitted on EIA-930's load by PJM transmission zone.
-- EV load (`neighbor_ev: true`): NYLoadModel.jl's `neighbor_ev` gives each region's increase in EFS's light-duty-vehicle
-  load from 2018 to the model year, summed over its states, the same in every weather year; IESO takes New York's
-  increase per unit of load.
-- Monthly factors: f_m = L̄_run,m / L̄_base,m, where L̄_run,m is New York's mean load in month *m*
-  as the run scales it (the baseline times `load_scaling.base`, plus the ResStock and ComStock components times
-  `load_scaling.res` and `load_scaling.com`; not EV, decision 8) and L̄_base,m is New York's mean baseline load in
-  month *m*, both over the years of the run's TGW experiment. ny-energy-transition computes the factors and writes
-  `monthly_factors.csv`; ACORN applies the factor of each hour's month, without interpolating between months. With a
-  `region` column, the file can give each region its own factors: GenXTools' `--growth efs` scales New York's growth
-  by each region's growth in an EFS scenario relative to New York's, and IESO keeps New York's.
-- Generators: GenX's neighbor zones, aggregated by region, technology and external bus (one row each, `Pmin` 0);
-  GenX's PJM_East and PJM_Rest zones are the regions of the same names.
-- Fuel prices: each thermal row names a column of the run's fuel price file (`fuel_price_column`). The columns of
-  `time_series/fuelPriceWeekly_2023.csv` are New York's prices (`NG_A2E` to `coal_NY`), so neighbor units pay New
-  York's fuel prices.
-- Wind and solar: a new Julia package for capacity factors (not yet published), at EIA-860 plant sites in ISO-NE and
-  PJM and at Ontario's plant sites, scaled to GenX's capacity by technology and zone.
-
-## Validation (not done)
-
-In the historical climate (TGW's historical run, 2002-2019, the years NYLoadModel.jl trains on):
-- each neighbor's price against NYISO's proxy-bus LBMPs for that neighbor;
-- flows on each interface against NYISO's published interface flows, by hour and as monthly means;
-- flows and prices against GenX's for the same portfolio.
-
-The first two compare with the system as it was, so they need fleets and fuel prices for those years, while a run
-uses one `fuel_price_file` for every weather year.
-
-## Open questions
-
-- Prices: `neighbors.csv` has no price column. A region's price would be the load-weighted mean of its buses' nodal
-  prices, from the duals that `price_duals` records; `scripts/nodal_prices.py` has not been checked with load at the
-  external buses.
-- Link Sources with a `tie_limits` file: whether these Sources should take the tie table's limits is not decided.
-  `external_interconnects.csv` gives `PJM_HVDC_Neptune` -660 to 660 MW and
-  `PJM_HTP_VFT` -1320 to 1320 MW, while Neptune imports only and HTP and VFT together import up to 975 MW and export
-  up to 315 MW, as the tie tables have them. The least-cost run's caps for 2012 let the Neptune Source export in 591
-  hours (up to 660 MW) and the HTP and VFT Source import 1230 MW in every hour.
-- Neighbor pumped storage has no table of its own: GenXTools writes it into `storage_config.csv` with the batteries,
-  so ACORN builds it like a battery and `zonal.nc` types it `battery`. The neighbors' CO2 and curtailment are in
-  `zonal.nc` and `unit_summary.csv` only, and their CO2 leaves out biomass.
+A batch job's `DONE` file and `batch/collect.py` report New York's unserved energy. `DONE` reports the neighbors'
+separately, as `unserved_neighbors_mwh`. `scripts/compare_runs.py` adds each region's hourly net flow into New York to
+the imports and exports.

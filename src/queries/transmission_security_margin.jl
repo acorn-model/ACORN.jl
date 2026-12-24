@@ -3,7 +3,7 @@
 # Reliability (transmission_security_margin), from a results folder's zonal.nc, unit_summary.csv, ties.csv and, with
 # neighbors "nodes", neighbor_ties.csv and branches.csv; summarizes its negative hours by season
 # (security_margin_summary); and lists the days with the lowest margin (security_margin_days).
-# scripts/transmission_security_margin.jl writes the summary as security_margin.csv (docs/outputs.md).
+# scripts/transmission_security_margin.jl writes the summary as security_margin.csv (docs/analysis.md).
 
 """The months of NYISO's summer capability period, May to October; the other months are its winter period."""
 const SUMMER_MONTHS = 5:10

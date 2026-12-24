@@ -8,7 +8,7 @@
 # a batch has a DONE file, the script leaves out that batch's folders without one, which are unfinished. It prints each
 # quantity averaged over the pairs of year folders in which either run has it. With --out, it writes a row for each year
 # folder, quantity and item.
-# docs/outputs.md describes the table.
+# docs/analysis.md describes the table.
 import ACORN
 import CSV
 using DataFrames
