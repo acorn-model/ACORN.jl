@@ -1,7 +1,8 @@
 #!/bin/bash
 # Timing with Gurobi for one full year (1983, historical) of two cases:
 #   base: upstream sienna_ny's model (none of this fork's options set);
-#   new:  dynamic ratings, hourly tie limits, hard internal interfaces, zonal shedding, interface_penalty 5000 $/MWh.
+#   new:  dynamic ratings, hourly tie limits, hard internal interfaces, shedding at every bus,
+#         interface_overload_cost 5000 $/MWh.
 #
 # Inputs for the new case, in time_series/historical/:
 #   interface_ratings_1983.csv, line_ratings_1983.csv   from scripts/slurm/ratings_tgw.sbatch
@@ -57,7 +58,7 @@ ln -sfn "$PROJECT_DIR/runs/$SOURCE_RUN/config" "$RUN_DIR/config"
 case "$CASE" in
     base) OPTIONS='{}' ;;
     new)  OPTIONS='{"transmission_ratings": "dynamic", "tie_limits": "tie_limits_{year}.csv",
-                    "internal_interface_slack": false, "zonal_shedding": true, "interface_penalty": 5000}' ;;
+                    "soft_interface_limits": false, "shedding": "every_bus", "interface_overload_cost": 5000}' ;;
 esac
 # The source run's simulation.json with the case's options, 1983, Gurobi and the thread count (later keys win).
 # Julia writes it, since the compute nodes have no jq.

@@ -63,7 +63,7 @@ read them and the files those scripts write.
   December.
 - With `start_step` and `max_steps`, the files cover the part of the year that they select.
 - Each load bus has a `Shed_<bus>` unit, whose output is the bus's unserved load, unless the run sets
-  `zonal_shedding: false`. A run without them reports all its unserved load at the reference bus.
+  `shedding: "reference_bus"`. A run without them reports all its unserved load at the reference bus.
 - A fixed-price tie imports and exports at set prices. Modeled neighbors have their own load and generators
   ([Neighbors](neighbors.md)). A link is an HVDC line between New York and a modeled neighbor.
 - The reference bus is the one bus where the model lets the whole system's supply and load differ, at a cost. The
@@ -83,7 +83,7 @@ read them and the files those scripts write.
 | `unserved_by_zone.csv` | always | hour |
 | `unserved_by_bus.csv` | always | hour and shed unit, hours with shedding only |
 | `unserved_summary.csv` | always | New York zone, plus two rows for the reference bus |
-| `shed_units.csv` | always, unless `zonal_shedding: false` | shed unit |
+| `shed_units.csv` | always, unless `shedding: "reference_bus"` | shed unit |
 | `co2_by_unit.csv` | always | New York thermal or hydrogen unit |
 | `co2_hourly_by_zone.csv` | always | hour |
 | `curtailment_by_unit.csv` | always | unit |
@@ -91,9 +91,9 @@ read them and the files those scripts write.
 | `curtailment_summary.csv` | always | zone and type |
 | `flexible_demand.csv` | flexible demand with a fraction above 0 (the default) | load bus and component |
 | `hydro_energy_periods.csv` | `hydro_energy_periods` | large hydro unit and period |
-| `neighbors.csv` | `neighbors: "nodes"` | hour and region |
-| `neighbor_ties.csv` | `neighbors: "nodes"` | hour and border line or link |
-| `unserved_summary_neighbors.csv` | `neighbors: "nodes"` | neighbor region |
+| `neighbors.csv` | `neighbors: "modeled"` | hour and region |
+| `neighbor_ties.csv` | `neighbors: "modeled"` | hour and border line or link |
+| `unserved_summary_neighbors.csv` | `neighbors: "modeled"` | neighbor region |
 | `ptdf.csv`, `interface_branches.csv` | `price_duals` | line; interface and line |
 | `tie_branches.csv` | `price_duals` with `tie_hurdle` | neighbor and border line |
 | `commitment.nc`, `commitment_steps.csv` | `thermal_commitment` | (arrays); step |
@@ -492,8 +492,8 @@ Penalties enter the prices:
 
 - While a flow exceeds an interface limit, the interface's term in a bus's price is the penalty for exceeding it
   times the bus's sum_(l in i) d_il PTDF_lb, with the sign of the limit that binds. Only
-  [`internal_interface_slack: true`](options.md#internal_interface_slack) lets a flow exceed a limit. The penalty is
-  `interface_penalty`, or `load_shed_penalty` / `base_power` $/MWh without that key.
+  [`soft_interface_limits: true`](options.md#soft_interface_limits) lets a flow exceed a limit. The penalty is
+  `interface_overload_cost`, or `load_shed_penalty` / `base_power` $/MWh without that key.
 - While a `Shed_` unit sheds part of its bus's load, the price at that bus is `load_shed_penalty`.
 - While there is a shortfall or an excess at the reference bus, lambda is PowerSimulations' cost of it.
 

@@ -54,9 +54,9 @@ from New York to Hydro-Québec at Châteauguay is 1,000 MW, the number at Châte
 
 `tie_limits_rna2026.csv` and `tie_limits_rna2020.csv` have two kinds of rows:
 
-- `modeled` rows, for modeled neighbors (`neighbors: "nodes"`), hold NYISO's limits, one for each tie or group of ties
+- `modeled` rows, for modeled neighbors (`neighbors: "modeled"`), hold NYISO's limits, one for each tie or group of ties
   to ISO-NE, PJM and IESO;
-- `fixed_price` rows, for fixed-price trade (`"sources"`), hold the cap derived from them for each fixed-price tie.
+- `fixed_price` rows, for fixed-price trade, hold the cap derived from them for each fixed-price tie.
 
 The columns:
 
@@ -104,7 +104,7 @@ How NYISO's pipes map to ACORN's ties:
   `Source_PJM_HTP_VFT_81` for HTP and VFT. `tests/test_options.jl` checks the sums.
 
 Hydro-Québec's ties have no rows, so they keep the caps of `external_interconnects.csv` or follow their schedules
-(`source_schedules`). In the 2026 RNA, NYISO sets the limit from Châteauguay into New York to 0 in winter (Fig. 13)
+(`scheduled_ties`). In the 2026 RNA, NYISO sets the limit from Châteauguay into New York to 0 in winter (Fig. 13)
 and counts CHPE in summer only ("1250 MW (summer only)", Appendices, page 48). It counts no Hydro-Québec capacity in
 winter, though energy still flows then.
 
@@ -150,5 +150,5 @@ columns.
 - ACORN takes warm starts for the first three, which are usually off overnight or over a weekend. It multiplies GenX's
   value by the ratio of the report's median warm start to its median cold start: 55/79, 58/75 and 65/105. Combustion
   turbines keep GenX's value, since they are usually off for more than 3 hours.
-- Nuclear and biomass units run without commitment. `ny_output_floor` and `output_floor` set nuclear units' lowest
+- Nuclear and biomass units run without commitment. `ny_nuclear_floor` and `output_floor` set nuclear units' lowest
   output.

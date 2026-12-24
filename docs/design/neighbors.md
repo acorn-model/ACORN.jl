@@ -1,7 +1,7 @@
 # Neighbors as load and generators (design)
 
-Status: implemented as the option `"neighbors": "nodes"`, off by default (`"sources"`). The implementation was tested
-on synthetic neighbor fleets and on 2 days of a GenX least-cost portfolio. It has not been validated against
+Status: implemented as the option `"neighbors": "modeled"`, off by default (`"fixed_price"`). The implementation was
+tested on synthetic neighbor fleets and on 2 days of a GenX least-cost portfolio. It has not been validated against
 historical flows or prices (decision 10).
 
 [The neighboring systems](../neighbors.md) is the user page: the two ways to represent the neighbors, the input files
@@ -10,12 +10,12 @@ the open questions.
 
 ## How the two modes are built
 
-With `"sources"`, each neighbor is one or more `PSY.Source` units, each on a New York bus
-(`config/grid/external_interconnects.csv`). A Source imports up to `if_max_mw` at `interconnect_prices[interface]` and
+With `"fixed_price"`, each neighbor is one or more `PSY.Source` units, each on a New York bus
+(`config/grid/external_interconnects.csv`). A Source imports up to `if_max_mw` at `import_prices[interface]` and
 exports up to `-if_min_mw` at `export_price` (`src/FULL_SIMULATION.jl`, the loop after "External interconnects"). It
 works like a generator with no ramp limit and no minimum output.
 
-With `"nodes"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
+With `"modeled"`, `src/FULL_SIMULATION.jl` and `src/neighbors.jl` build:
 
 | Part | Built as |
 |---|---|
@@ -34,7 +34,7 @@ Details that the table leaves out:
 
 - The tie table is the one `tie_limits` names, or `"rna2026"` when `tie_limits` names a file. Its limits are hard, with
   no slack, as the ratings they replace are: the border branches are built unrated.
-- The corridors of a `"sources"` run with external buses (`IF_<area>_corridor`) are not built.
+- The corridors of a run with fixed-price trade and `neighbor_buses: true` (`IF_<area>_corridor`) are not built.
 - A link runs from `from_bus` (external) to `to_bus` (New York). The tie table's limits replace its `Pmin` and `Pmax`.
 - `IF_14` is built whenever the external buses are, and its limits stay static with `transmission_ratings:
   "dynamic"`. GenXTools sets it from each GenX solution.
@@ -90,9 +90,9 @@ For results written before schema version 3, `scripts/compare_runs.py` takes New
 thermal unit whose name starts with `Hydrogen_`, so a neighbor hydrogen unit needs a name that starts otherwise. ACORN
 reads `FuelType` Hydrogen as its own `hydrogen`, which `hydrogen_fuel: "rng"` counts as renewable natural gas.
 
-## The external buses in a `"sources"` run
+## The external buses in a run with fixed-price trade
 
-With `external_buses: true`, the external buses have no load or generators, and the lines between them are unrated
+With `neighbor_buses: true`, the external buses have no load or generators, and the lines between them are unrated
 (`IF_14` limits the six between PJM_East and PJM_Rest together). They carry only flow that leaves New York at one
 border branch and returns at another.
 
@@ -127,20 +127,20 @@ synthetic fleet put 75 of PJM's 77 GW of thermal capacity at buses 132, 134 and 
 124. PJM shed 955 GWh and New York's zones C and A shed 129 GWh; how that shedding splits between PJM and New York may
 depend on the solver. With the same fleet split over each region's buses by the load shares, no load was shed.
 
-The check that each `"nodes"` run prints before it builds the model leaves out the region's wind, solar, hydro and
-storage. The branches 54-102 and 54-103 have only a joint limit, so they get no warning. For the first test fleet the
-check gave -6593 MW on 75-124 (6593 MW from New York into PJM, where the limit is 1000 MW); for the split fleet, 0 MW
-on every branch.
+The check that each run with modeled neighbors prints before it builds the model leaves out the region's wind, solar,
+hydro and storage. The branches 54-102 and 54-103 have only a joint limit, so they get no warning. For the first test
+fleet the check gave -6593 MW on 75-124 (6593 MW from New York into PJM, where the limit is 1000 MW); for the split
+fleet, 0 MW on every branch.
 
 The reverse also holds: a transfer inside New York flows partly through the neighbors, so the ties' limits apply to
-that loop flow together with the interchange. With `"nodes"` the neighbors' generators can be redispatched to offset
+that loop flow together with the interchange. With `"modeled"` the neighbors' generators can be redispatched to offset
 it, at the difference in their costs, but the limits still apply.
 
 A test with the border branches' ratings, ACORN's tie limits before 1.3, showed this. On 22 April with 2014 weather,
-66-134 was at its rating in all 24 hours, both with `"nodes"` and with `"sources"` and the external buses. Its shadow
-price averaged 1.7 $/MWh with `"nodes"` and 95 $/MWh with `"sources"`.
+66-134 was at its rating in all 24 hours, both with `"modeled"` and with `"fixed_price"` and the external buses. Its
+shadow price averaged 1.7 $/MWh with `"modeled"` and 95 $/MWh with `"fixed_price"`.
 
-With `"nodes"`, 29-37 was at its rating in 21 hours and 48-100 in 13. NYgrid prices each region's generators at that
+With `"modeled"`, 29-37 was at its rating in 21 hours and 48-100 in 13. NYgrid prices each region's generators at that
 region's LBMP, so the offset costs it nothing.
 
 ## Decisions
@@ -169,7 +169,7 @@ region's LBMP, so the offset costs it nothing.
 14. Until ACORN 1.3, the limits of the ties to ISO-NE, PJM and IESO were the ratings of the border branches in
     `branch_config.csv`, the links' limits in `hvdc_config.csv` and the corridors of `external_interconnects.csv`. ACORN
     1.4 removed the options that kept them (`tie_limits: "static"` and `neighbor_tie_caps: "static"`).
-15. With `source_schedules: "fixed"`, Hydro-Québec's ties follow fixed hourly schedules instead of priced imports
+15. With `scheduled_ties: true`, Hydro-Québec's ties follow fixed hourly schedules instead of priced imports
     under hourly caps. The schedule holds even while New York sheds load, unless `cut_scheduled_exports` is `true`.
     `tie_hurdle` has no effect on a schedule.
 16. `tie_hurdle` is a cost on the net flow between New York and each neighbor, in either direction.

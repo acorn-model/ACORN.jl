@@ -55,7 +55,7 @@ neighbor_thermal = DataFrame(Name=["PJMR_st", "PJME_cc", "ISONE_ct", "IESO_nu"],
     @test row("PJMR_st").fleet == "PJM" && row("PJME_cc").fleet == "PJM"
     @test row("PJMR_st").column == "PJM_Rest" && row("PJME_cc").column == "PJM_East"
     @test row("IESO_nu").fleet == "IESO" && row("ISONE_ct").fleet == "ISONE"
-    # New York only (neighbors "sources")
+    # New York only (neighbors "fixed_price")
     @test nrow(ACORN.derating_units(; thermal, nuclear, hydrogen)) == 6
     # combined cycles with carbon capture take the CC rates
     ccs = DataFrame(Name=["CCS_J"], UnitType=["Combined Cycle CCS"], zone=["J"], Pmax=[500.0])

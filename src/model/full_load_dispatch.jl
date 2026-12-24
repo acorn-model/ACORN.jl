@@ -167,15 +167,15 @@ end
 const OUTPUT_FLOORS = ("practice", "engineering", "none")
 
 """
-    check_ny_output_floor(value)
+    check_ny_nuclear_floor(value)
 
-simulation.json's `ny_output_floor` as a Float64, or `nothing` for a run without the key (`value === nothing`). Stops
+simulation.json's `ny_nuclear_floor` as a Float64, or `nothing` for a run without the key (`value === nothing`). Stops
 unless `value` is a number in [0, 1].
 """
-function check_ny_output_floor(value)
+function check_ny_nuclear_floor(value)
     value === nothing && return nothing
     (value isa Real && !(value isa Bool) && 0 <= value <= 1) ||
-        error("ny_output_floor must be a number in [0, 1], a fraction of Pmax, not $(repr(value))")
+        error("ny_nuclear_floor must be a number in [0, 1], a fraction of Pmax, not $(repr(value))")
     return Float64(value)
 end
 
@@ -188,7 +188,7 @@ const NY_NUCLEAR_FLOOR = Dict("practice" => 1.0, "engineering" => 0.5)
     read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
 
 Each unit's floor, the smallest fraction of its Pmax that it produces in any hour, from simulation.json's
-`output_floor` (`set`: "practice", "engineering" or "none") and `ny_output_floor` (`ny_floor`: a number in [0, 1], or
+`output_floor` (`set`: "practice", "engineering" or "none") and `ny_nuclear_floor` (`ny_floor`: a number in [0, 1], or
 `nothing`). New York's units, the rows of `nuclear` (nuclear_config.csv), are at `ny_floor` when it is a number,
 otherwise at their value in the column `floor_<set>`, and without one at `NY_NUCLEAR_FLOOR[set]`. The neighbors'
 units, the rows of `neighbor_thermal` (their thermal_config.csv, or `nothing`), are at their value in that column
@@ -198,7 +198,7 @@ floor.
 """
 function read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
     set in OUTPUT_FLOORS || error("output_floor must be one of $(join(repr.(OUTPUT_FLOORS), ", ")), not $(repr(set))")
-    ny_floor = check_ny_output_floor(ny_floor)
+    ny_floor = check_ny_nuclear_floor(ny_floor)
     col = "floor_$(set)"
     floors = DataFrame(unit=String[], region=String[], floor=Float64[])
     seen = Set{String}()
@@ -213,7 +213,7 @@ function read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
     for r in eachrow(nuclear)
         f = ny_floor === nothing ? from_column(nuclear, r) : ny_floor
         f === nothing && (f = get(NY_NUCLEAR_FLOOR, set, nothing))
-        f === nothing || add!(name_of(nuclear, r), "NY", f, ny_floor === nothing ? col : "ny_output_floor")
+        f === nothing || add!(name_of(nuclear, r), "NY", f, ny_floor === nothing ? col : "ny_nuclear_floor")
     end
     if neighbor_thermal !== nothing
         for r in eachrow(neighbor_thermal)

@@ -1,4 +1,4 @@
-# The "neighbors": "nodes" option (docs/neighbors.md): ISO-NE, PJM (as PJM_East and PJM_Rest) and IESO as load and
+# The "neighbors": "modeled" option (docs/neighbors.md): ISO-NE, PJM (as PJM_East and PJM_Rest) and IESO as load and
 # generators on their external buses instead of Sources on New York's buses. Hydro-Québec stays a Source.
 #
 # Inputs, in <RUN_DIR>/config/neighbors/:
@@ -38,7 +38,7 @@ end
 function _neighbor_table(dir, file, cols; required=true)
     path = joinpath(dir, file)
     if !isfile(path)
-        required && error("neighbors \"nodes\": missing input $path")
+        required && error("neighbors \"modeled\": missing input $path")
         return nothing
     end
     df = CSV.read(path, DataFrame)

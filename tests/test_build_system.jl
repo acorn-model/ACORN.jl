@@ -80,7 +80,7 @@ end
     @test PSY.get_active_power_flow_limits(iface(bs_built, "IF_16")) == (min=-99.99, max=55.0)
     config = joinpath(bs_tmp, "simulation_external.json")
     open(io -> JSON.print(io, merge(JSON.parsefile(bs_config),
-                                    Dict{String, Any}("external_buses" => true, "save_system" => false))), config, "w")
+                                    Dict{String, Any}("neighbor_buses" => true, "save_system" => false))), config, "w")
     external = ACORN.build_system(config, bs_year)
     @test members(external, "IF_16") == ["35-73", "37-39", "38-77"]
     @test length(collect(PSY.get_contributing_devices(external, iface(external, "IF_16")))) == 3

@@ -31,7 +31,7 @@ Steps:
   3. Run src/FULL_SIMULATION.jl.
   4. Pack the results (batch/pack_results.py).
   5. Copy them to RESULTS_ROOT/<out>/ with job.json and log.txt.gz.
-  6. Write DONE last, with the objective, unserved energy (with neighbors "nodes", the neighbors' apart from New
+  6. Write DONE last, with the objective, unserved energy (with neighbors "modeled", the neighbors' apart from New
      York's), Julia's peak memory and the simulation's staging folder at its largest.
 
 A job whose DONE exists is skipped unless --force, so a batch can be resubmitted whole after failures; --force deletes
@@ -180,7 +180,7 @@ def summary(results):
         with open(results / "unserved_summary.csv") as f:
             rows = list(csv.DictReader(f))
         s["unserved_mwh"] = {r["zone"]: round(float(r["unserved_mwh"]), 1) for r in rows if float(r["unserved_mwh"]) > 0}
-    if (results / "unserved_summary_neighbors.csv").exists():      # neighbors "nodes", kept apart from New York's
+    if (results / "unserved_summary_neighbors.csv").exists():      # neighbors "modeled", kept apart from New York's
         with open(results / "unserved_summary_neighbors.csv") as f:
             rows = list(csv.DictReader(f))
         s["unserved_neighbors_mwh"] = {r["zone"]: round(float(r["unserved_mwh"]), 1) for r in rows

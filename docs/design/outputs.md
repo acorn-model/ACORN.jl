@@ -49,16 +49,16 @@ A MW of load at bus b lowers its injection, so it raises the cost by the express
 the system base for the hour. Dividing by `base_power` gives $/MWh.
 
 The duals come from the linear problem with the binary variables fixed at their solution values. Those are the
-variables that `storage_reservation`, `source_reservation` and `thermal_formulation: "basic_uc"` add. An interface's
+variables that `one_way_storage`, `one_way_trade` and `thermal_formulation: "basic_uc"` add. An interface's
 links have no PTDF and add nothing to a bus's price.
 
 The hurdle's constraint sets each neighbor's net flow into New York equal to m - x, so the flows enter it with the
 opposite sign of an interface limit's. While that net flow is not 0, |eta_g| / `base_power` is the hurdle, and the
 prices on either side of the border differ by it.
 
-While an interface's slack is in use, its dual divided by `base_power` is the slack's penalty: `interface_penalty`, or
-`load_shed_penalty` / `base_power` $/MWh when `interface_penalty` is unset. While the reference bus's slack is in use,
-lambda is PowerSimulations' cost of that slack.
+While an interface's slack is in use, its dual divided by `base_power` is the slack's penalty:
+`interface_overload_cost`, or `load_shed_penalty` / `base_power` $/MWh when that key is unset. While the reference
+bus's slack is in use, lambda is PowerSimulations' cost of that slack.
 
 ## The rule that flags penalty hours
 
@@ -67,7 +67,7 @@ test is there because a penalty also sets prices in hours when none is in use.
 
 We ran ACORN 1.0.0 on weather year 1994 with the least-cost portfolios of four GenX cases. The runs had modeled
 neighbors, flexible demand, hard limits on the interfaces inside New York, and 5,000 $/MWh for `load_shed_penalty` and
-`interface_penalty` (the import corridors' slack).
+`interface_overload_cost` (the import corridors' slack).
 
 Flagging only the hours with a penalty in use left between 4 and 94 hours of the year, depending on the portfolio, in
 which a New York zone's price was above 1,000 $/MWh and no reserve was short. All but 3 of those hours were within 24

@@ -34,7 +34,7 @@ const COMMON_SETUPS = [
      no license. Use it to check that a run folder builds and solves before you run whole years. To leave
      `simulation.json` as it is, give the same settings to `scripts/run.jl` ([Running ACORN](running.md))."""),
     (title="Modeled neighbors",
-     settings=["neighbors" => "nodes"],
+     settings=["neighbors" => "modeled"],
      text=raw"""
      ISO-NE, PJM and Ontario get their own load and generators, and load can go unserved at each bus, in New York
      and in the neighbors. The run needs the neighbors' tables and series ([Neighbors](neighbors.md)). Consider

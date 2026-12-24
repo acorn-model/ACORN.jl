@@ -9,7 +9,7 @@ zone (co2_by_unit.csv, the units whose type in unit_summary.csv is hydrogen) and
 written before schema version 3, the ThermalStandard units in results.nc whose names start with Hydrogen_), gas
 generation (New York's gas units, whichever fuel they burn), fossil CO2 and, for results with biogenic CO2 (schema
 version 5), biogenic CO2, imports and exports in total, imports per Source that imports, and the share curtailed by
-type. For a run with neighbors "nodes", the imports and exports include each region's hourly net flow into New York
+type. For a run with neighbors "modeled", the imports and exports include each region's hourly net flow into New York
 from neighbors.csv, and a row per region that imports; for PJM_East and PJM_Rest, a "PJM" row also gives the imports
 in their summed hourly net flow, which can be compared with the PJM row of a run from before PJM was split.
 """
@@ -77,7 +77,7 @@ def summary(R):
     for s, x in ties.groupby("source"):
         if x.import_mw.sum() > 0:
             r[f"{s.removeprefix('Source_')} import, GWh"] = x.import_mw.sum() / 1e3
-    if (R / "neighbors.csv").exists():        # neighbors "nodes": ties.csv lists the HQ Sources only
+    if (R / "neighbors.csv").exists():        # neighbors "modeled": ties.csv lists the HQ Sources only
         nb = pd.read_csv(R / "neighbors.csv")
         net = nb.net_export_to_ny_mw
         r["imports, GWh"] += net.clip(lower=0).sum() / 1e3

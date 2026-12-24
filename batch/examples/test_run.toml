@@ -17,7 +17,7 @@ name = "base"
 [[variants]]
 name = "soft_interfaces"
 # flows can exceed the limits of New York's interfaces, at 1,000 $/MWh
-options = { internal_interface_slack = true, interface_penalty = 1000 }
+options = { soft_interface_limits = true, interface_overload_cost = 1000 }
 
 [[variants]]
 name = "dynamic_ratings"

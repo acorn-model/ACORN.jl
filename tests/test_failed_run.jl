@@ -21,7 +21,7 @@ end
 const fr_config = joinpath(fr_tmp, "simulation.json")
 open(io -> JSON.print(io, merge(JSON.parsefile(joinpath(fr_run, "simulation.json")),
                                 Dict{String, Any}("solver" => "highs", "max_steps" => 1, "ny_load_multiplier" => 5.0,
-                                                  "internal_interface_slack" => false, "zonal_shedding" => false))),
+                                                  "soft_interface_limits" => false, "shedding" => "reference_bus"))),
      fr_config, "w")
 
 @testset "a failed simulation stops the run and keeps the earlier results" begin
