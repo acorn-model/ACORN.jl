@@ -4,9 +4,10 @@
 #     julia --project=docs -e 'using Pkg; Pkg.instantiate()'
 #     julia --project=docs docs/make.jl
 #
-# and open docs/build/index.html. The pages stay where they are (README.md, docs/*.md and batch/README.md), so that
-# they read the same on GitHub; this script copies them into docs/src, which git ignores, and writes the site to
-# docs/build. On GitHub Actions (.github/workflows/docs.yml) it also publishes the site to the gh-pages branch.
+# and open docs/build/index.html. The pages stay where they are (README.md, docs/*.md, docs/design/*.md and
+# batch/README.md), so that they read the same on GitHub; this script copies them into docs/src, which git ignores, and
+# writes the site to docs/build. On GitHub Actions (.github/workflows/docs.yml) it also publishes the site to the
+# gh-pages branch.
 
 # ACORN and its dependencies load from the repository's environment, whose Manifest sets the versions of the Sienna
 # packages (Project.toml has no upper bounds on them); Documenter loads from this folder's environment.
@@ -24,11 +25,12 @@ const COPIED = ["index.md" => "README.md",
                 "running.md" => joinpath("docs", "running.md"),
                 "inputs.md" => joinpath("docs", "inputs.md"),
                 "options.md" => joinpath("docs", "options.md"),
-                "outputs.md" => joinpath("docs", "outputs.md"),
-                "batch.md" => joinpath("batch", "README.md"),
                 "nuclear.md" => joinpath("docs", "nuclear.md"),
                 "neighbors.md" => joinpath("docs", "neighbors.md"),
-                "package.md" => joinpath("docs", "package.md")]
+                "outputs.md" => joinpath("docs", "outputs.md"),
+                "batch.md" => joinpath("batch", "README.md"),
+                "package.md" => joinpath("docs", "package.md"),
+                "design/options.md" => joinpath("docs", "design", "options.md")]
 
 """
     escape_dollars(text)
@@ -58,17 +60,36 @@ function escape_dollars(text)
 end
 
 """
+    site_link(link, page, source)
+
+The address on the site of `link`, a link in the repository's file `source`, which becomes the site's `page`. A link to
+a file that is a page of the site goes to that page, one to docs/assets to the site's copy, and one to any other file
+to the file on GitHub. Web addresses and links within the page stay as they are.
+"""
+function site_link(link, page, source)
+    (startswith(link, "#") || occursin(r"^[a-z]+:", link)) && return link
+    path, anchor = match(r"^([^#]*)(#.*)?$", link)
+    file = replace(normpath(joinpath(dirname(source), path)), '\\' => '/')
+    at = findfirst(p -> replace(last(p), '\\' => '/') == file, COPIED)
+    target = at !== nothing ? first(COPIED[at]) : startswith(file, "docs/assets/") ? file[6:end] : nothing
+    target === nothing && return "https://github.com/acorn-model/ACORN.jl/blob/main/$(file)$(something(anchor, ""))"
+    return replace(relpath(target, isempty(dirname(page)) ? "." : dirname(page)), '\\' => '/') * something(anchor, "")
+end
+
+"""
     copy_page(page, source)
 
 Write `source` (a path relative to the repository root) to docs/src/`page`, with its dollar signs escaped
-(`escape_dollars`), the README's links to docs/*.md and batch/README.md pointed at their pages, and the site's "Edit
-on GitHub" link pointed at `source`.
+(`escape_dollars`), its relative links pointed at the site's pages (`site_link`), and the site's "Edit on GitHub" link
+pointed at `source`.
 """
 function copy_page(page, source)
     text = escape_dollars(read(joinpath(ROOT, source), String))
-    text = replace(text, r"\]\(docs/([a-z_]+\.md)\)" => s"](\1)", "](batch/README.md)" => "](batch.md)")
-    edit = replace(relpath(joinpath(ROOT, source), SRC), '\\' => '/')
-    write(joinpath(SRC, page), "```@meta\nEditURL = \"$(edit)\"\n```\n\n", text)
+    text = replace(text, r"(?<=\]\()[^()\s]+(?=\))" => link -> site_link(link, page, source))
+    target = joinpath(SRC, page)
+    mkpath(dirname(target))
+    edit = replace(relpath(joinpath(ROOT, source), dirname(target)), '\\' => '/')
+    write(target, "```@meta\nEditURL = \"$(edit)\"\n```\n\n", text)
     return
 end
 
@@ -114,7 +135,8 @@ makedocs(;
                             "Nuclear output" => "nuclear.md",
                             "Outputs" => "outputs.md",
                             "Batch runs" => "batch.md"],
-           "Design notes" => ["Neighbors as load and generators" => "neighbors.md",
+           "Design notes" => ["Options" => "design/options.md",
+                              "Neighbors as load and generators" => "neighbors.md",
                               "Package design" => "package.md"],
            "API reference" => "api.md"],
 )

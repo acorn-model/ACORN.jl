@@ -1,7 +1,8 @@
 # The run options: the keys of a run's simulation.json. OPTIONS lists each key once, in the order and under the
 # headings of docs/options.md, with its default (REQUIRED for a key every run sets), the check that its value must pass,
 # its description and the input files it makes a run read. read_options checks a simulation.json against the table and
-# fills in the defaults; required_inputs (src/inputs.jl) lists the files that a run with those options reads.
+# fills in the defaults; required_inputs (src/inputs.jl) lists the files that a run with those options reads;
+# options_page (src/options_page.jl) writes docs/options.md from the descriptions.
 
 """The default of an option that every simulation.json must set."""
 struct Required end
@@ -21,14 +22,24 @@ _no_inputs(value, options, run_dir) = Input[]
 _as_is(value, settings) = value
 
 """
-    option(name, default, section, doc; check, inputs)
+    option(name, default, section; summary, shown, values, needs, details, notes, check, inputs)
 
 One row of OPTIONS. `check(value, settings)` returns the value the run uses, or stops with an error if `value` is
 invalid; `settings` holds every option's value as simulation.json gives it, or its default. `inputs(value, options,
 run_dir)` returns the Inputs that the option's value (as `check` returned it) makes the run read; `options` holds every
-option's checked value. `doc` is the option's description in docs/options.md, in Markdown.
+option's checked value.
+
+The other keywords are the option's description in docs/options.md, in Markdown (`options_page`):
+- `summary`: one sentence on what the option does, also the option's line in its section's table;
+- `shown`: how the page shows the default, where its JSON form would not say enough (as for `nothing`);
+- `values`: the values the option takes, one item each, as "value: what it does";
+- `needs`: the other options and the input files that the option needs;
+- `details`: Markdown placed as it is after these, such as a JSON example or a table of columns;
+- `notes`: short notes, one bullet each. Longer background belongs in the code or in docs/design/options.md.
 """
-option(name, default, section, doc; check=_as_is, inputs=_no_inputs) = (; name, default, section, doc, check, inputs)
+option(name, default, section; summary, shown=nothing, values=String[], needs="", details="", notes=String[],
+       check=_as_is, inputs=_no_inputs) =
+    (; name, default, section, summary, shown, values, needs, details, notes, check, inputs)
 
 const THERMAL_FORMULATION_NAMES = ("basic_dispatch", "dispatch_no_min", "basic_uc", "full_load_dispatch")
 # The fuel of the hydrogen units with each value of the option hydrogen_fuel
@@ -76,558 +87,1073 @@ end
 const OPTIONS = [
     # --- Required keys ---
     # sim_years is read by the run scripts and batch/job.py; src/FULL_SIMULATION.jl takes the year as an argument
-    option("sim_years", nothing, "Required keys", raw"""
-        the years to simulate, as one year (`1983`), a list (`[1994, 2012, 2013]`) or a range
-        (`{"start": 1982, "end": 2018}`)."""),
-    option("horizon", REQUIRED, "Required keys", raw"""
-        how many hours ahead each optimization looks (48 in `test_run`)."""),
-    option("interval", REQUIRED, "Required keys", raw"""
-        the hours from the start of one optimization to the start of the next (24 in `test_run`)."""),
-    option("base_power", REQUIRED, "Required keys", raw"""
-        Sienna's base power in MVA for the system and its generators (usually `100`).""";
+    option("sim_years", nothing, "Required keys";
+        summary="The years to simulate.",
+        shown="none; the run scripts need it",
+        values=[
+            "one year: `1983`",
+            "a list of years: `[1994, 2012, 2013]`",
+            "a range of years: `{\"start\": 1982, \"end\": 2018}`",
+        ],
+        notes=[
+            "The run scripts and `batch/job.py` read this key. `src/FULL_SIMULATION.jl` takes the year as an argument.",
+        ]),
+    option("horizon", REQUIRED, "Required keys";
+        summary="How many hours ahead each optimization looks.",
+        values=[
+            "a number of hours: 48 in `test_run`",
+        ]),
+    option("interval", REQUIRED, "Required keys";
+        summary="The hours from the start of one optimization to the start of the next.",
+        values=[
+            "a number of hours: 24 in `test_run`",
+        ],
+        notes=[
+            """
+                The model keeps the first `interval` hours of each optimization and discards the rest. The later hours
+                are there so that decisions in the kept hours account for what comes next (a rolling horizon).""",
+        ]),
+    option("base_power", REQUIRED, "Required keys";
+        summary="The base power of the system and its generators, in MVA.",
+        values=[
+            "a number, usually `100`",
+        ],
+        notes=[
+            "Sienna works in per-unit values of this base. The inputs and outputs are in MW.",
+        ],
         check=(v, s) -> Float64(v)),
-    option("load_scaling", REQUIRED, "Required keys", raw"""
-        multipliers for the four load series in `time_series/<CLIMATE_SCENARIO>`: `base` for
-        `load_baseline_<YEAR>.csv`, `res` for `load_resstock_<YEAR>.csv`, `com` for `load_comstock_<YEAR>.csv` and `ev`
-        for `load_ev_<YEAR>.csv`."""),
-    option("interconnect_prices", REQUIRED, "Required keys", raw"""
-        the cost of importing energy from the neighboring systems, in $/MWh, one price per system (the `interface`
-        column of `config/grid/external_interconnects.csv`: PJM, NEISO, IESO, HQ), the same in every hour; a negative
-        price is set to 0. Raise or lower them to test how much the results depend on imports. In `test_run` they are
-        50 $/MWh, below the hydrogen units' marginal cost (about 178 $/MWh), so the model uses imports, up to the tie
-        limits and transmission limits, before the hydrogen units. The run prints the import prices and the hydrogen
-        units' marginal costs at startup."""),
-    option("load_shed_penalty", REQUIRED, "Required keys", raw"""
-        in $/MWh. With `zonal_shedding`, it is the cost of unserved load at the `Shed_<bus>` units; without
-        `interface_penalty`, it also sets the cost of interface slack. Without `zonal_shedding`, unserved load falls to
-        the PTDF reference bus (the network slack that PowerSimulations adds) at PowerSimulations' own fixed cost."""),
-    option("fuel_price_file", REQUIRED, "Required keys", raw"""
-        the fuel price file, relative to the repository root: `time_series/fuelPriceWeekly_2023.csv` in
-        `test_run`.""";
+    option("load_scaling", REQUIRED, "Required keys";
+        summary="Multipliers for the four load series.",
+        values=[
+            "`base`: multiplies `load_baseline_<YEAR>.csv`",
+            "`res`: multiplies `load_resstock_<YEAR>.csv`",
+            "`com`: multiplies `load_comstock_<YEAR>.csv`",
+            "`ev`: multiplies `load_ev_<YEAR>.csv`",
+        ],
+        details="""
+            ```json
+            "load_scaling": {"base": 1.0, "res": 0.0760, "com": 0.1000, "ev": 0.2166}
+            ```""",
+        notes=[
+            """
+                The series are in `time_series/<CLIMATE_SCENARIO>`. [Inputs](inputs.md) says what a
+                multiplier of 1 means for each.""",
+        ]),
+    option("interconnect_prices", REQUIRED, "Required keys";
+        summary="The price of imports over the fixed-price ties, in \$/MWh.",
+        values=[
+            """
+                one price each for `PJM`, `NEISO`, `IESO` and `HQ`, the values of the `interface` column
+                of `config/grid/external_interconnects.csv`""",
+        ],
+        details="""
+            ```json
+            "interconnect_prices": {"PJM": 50.0, "NEISO": 50.0, "IESO": 50.0, "HQ": 50.0}
+            ```""",
+        notes=[
+            "A price is the same in every hour. A negative price is set to 0.",
+            "Raise or lower the prices to test how much the results depend on imports.",
+            """
+                In `test_run` they are 50 \$/MWh, below the hydrogen units' marginal cost (about 178
+                \$/MWh). The model therefore uses imports, up to the tie limits and transmission limits,
+                before the hydrogen units.""",
+            "The run prints the import prices and the hydrogen units' marginal costs when it starts.",
+        ]),
+    option("load_shed_penalty", REQUIRED, "Required keys";
+        summary="The cost of unserved load, in \$/MWh.",
+        values=[
+            "a number: 5000 in `test_run`",
+        ],
+        notes=[
+            "By default it is the cost of unserved load at each bus ([`zonal_shedding`](#zonal_shedding)).",
+            """
+                With `zonal_shedding: false`, unserved load has no location. The model lets supply fall
+                short of load for the system as a whole, at one bus (the reference bus), and
+                PowerSimulations sets the cost of that shortfall, not this key.""",
+            """
+                With [`internal_interface_slack: true`](#internal_interface_slack) and without
+                [`interface_penalty`](#interface_penalty), the cost of exceeding an interface limit is this
+                value divided by `base_power`.""",
+        ]),
+    option("fuel_price_file", REQUIRED, "Required keys";
+        summary="The file of weekly fuel prices.",
+        values=[
+            "a path relative to the repository root: `time_series/fuelPriceWeekly_2023.csv` in `test_run`",
+        ],
         inputs=(v, o, run_dir) -> [Input((:project, v, true))]),
 
     # --- Network and transmission ---
-    option("transmission_ratings", "static", "Network and transmission", raw"""
-        `"static"` (default) or `"dynamic"`. `"dynamic"` scales the limits of the internal interfaces and the ratings
-        of the lines that have their own rating (three border lines, unless a tie table's limits replace their
-        ratings with `neighbors: "nodes"`) by hourly ratios in
-        `interface_ratings_<YEAR>.csv` and `line_ratings_<YEAR>.csv` (in `time_series/<CLIMATE_SCENARIO>`, from
-        `preprocessing/make_ratings.py`).""";
+    option("transmission_ratings", "static", "Network and transmission";
+        summary="Whether interface and line limits change from hour to hour with the weather.",
+        values=[
+            "`\"static\"`: each limit is the same in every hour",
+            """
+                `"dynamic"`: hourly ratios scale the limits of the interfaces inside New York and the
+                ratings of the lines that have a rating of their own""",
+        ],
+        needs="""
+            With `"dynamic"`: `interface_ratings_<YEAR>.csv` in `time_series/<CLIMATE_SCENARIO>`, and
+            `line_ratings_<YEAR>.csv` if the lines' ratings should change too.
+            `preprocessing/make_ratings.py` writes both.""",
+        notes=[
+            """
+                In `test_run`'s network, only the border lines 29-37, 35-73 and 67-138 can have hourly ratings.
+                They matter only with [`external_buses: true`](#external_buses): a default run does not build
+                them, and with modeled neighbors the tie limits replace their ratings.""",
+            "Without `line_ratings_<YEAR>.csv`, the lines' ratings stay static, and the run warns.",
+            "The limit between PJM's two regions (`IF_14`) stays static.",
+        ],
         check=(v, s) -> (v in ("static", "dynamic") ||
                          error("transmission_ratings must be \"static\" or \"dynamic\""); v),
         # without line_ratings_<year>.csv, the lines' ratings stay static, with a warning
         inputs=(v, o, run_dir) -> v == "dynamic" ?
             [series("interface_ratings"), series("line_ratings"; optional=true)] : Input[]),
-    option("branch_flow_limits", "auto", "Network and transmission", raw"""
-        `"auto"` (default) or `"always"`. A branch with no rating in the network data gets 99999 MW, which never
-        binds. With `"auto"`, `transmission_ratings: "static"` and `price_duals: false`, the branches are built unrated
-        and have no flow limits; each branch with a rating in the network data gets an interface of its own,
-        `BR_<branch>`, that limits its flow to that rating without slack, like the branch's own limits
-        (`branch_rating_interfaces` in `src/network_options.jl`). The branches' flows are still computed and stored,
-        and the interface limits, which sum them, still apply. The branches' limit constraints hold most of the
-        model's nonzeros, and dropping them made each linear step 3 to 5 times faster with HiGHS, with the same
-        objective from the same starting state. `"always"`, `transmission_ratings: "dynamic"` and `price_duals: true`
-        keep the branches' own limits: `"dynamic"` scales the rated lines' ratings by hour, and `price_duals` records
-        the duals of the limit constraints.""";
+    option("branch_flow_limits", "auto", "Network and transmission";
+        summary="Whether the model writes flow limits for lines that have no rating.",
+        values=[
+            """
+                `"auto"`: leaves those limits out, since they never bind, in a run with static ratings and no
+                prices; otherwise the same as `"always"`""",
+            "`\"always\"`: writes a flow limit for every line",
+        ],
+        notes=[
+            """
+                `"auto"` gives the same limits and solves faster: in tests with HiGHS, each step was 3
+                to 5 times faster, with the same objective.""",
+            """
+                With `"auto"`, each rated line's limit appears in `interfaces.csv` as `BR_<branch>`, with `kind`
+                `branch`. It cannot be exceeded.""",
+            """
+                [`transmission_ratings: "dynamic"`](#transmission_ratings) and [`price_duals:
+                true`](#price_duals) keep the lines' own limits, because they need them: the first
+                scales them by hour, and the second records their shadow prices.""",
+            """
+                A line with no rating in the network data has no limit under either value. Every line's
+                flow is still computed and stored.""",
+        ],
         check=(v, s) -> (v in ("auto", "always") || error("branch_flow_limits must be \"auto\" or \"always\""); v)),
-    option("monitored_branches", "limited", "Network and transmission", raw"""
-        `"limited"` (default) or `"all"`. With `"limited"`, PowerSimulations builds flows only for the monitored
-        branches (`monitored_branch_set` in `src/network_options.jl`). These are the branches whose flows a constraint
-        other than a 99999 MW limit uses, the branches that join two zones or regions, and the circuits in parallel
-        with another. The first group is every branch with a rating in the network data, every branch of an interface
-        (the `BR_` interfaces, `IF_1` to `IF_16`, the tie table's `IF_<name>_tie` interfaces and the corridors) and
-        every branch with an hourly rating. The other branches, unrated and within one zone or region, stay in the PTDF
-        network and still carry flow; the option relies on the PTDF network model, the only one ACORN builds.
-        `branch_flows.csv` still has every branch: the unmonitored branches' flows are computed from the PTDF and the
-        buses' net injections, and the run applies the same computation to the monitored branches, compares it with
-        their built flows and warns if the two differ by more than 0.000001 MW. `results.nc` (`results_detail:
-        "full"`) has the monitored branches' flows only. If the built model lacks the flow of a branch that a
-        constraint uses, the run stops after the build, before the first step. With no branch limits (the default, in
-        which the `BR_` interfaces hold the ratings), the solver gets the same model either way, and `"limited"`
-        saves only time outside the solver. In a 21-day test of the GenX least-cost run with `neighbors: "nodes"`
-        (Gurobi on one thread, every step solved from scratch), a step took 17.4 s instead of 21.9 s: 9.6 s instead
-        of 13.9 s outside the solver, and 7.8 s instead of 8.0 s in it. With branch limits, `"limited"` also leaves
-        out the 99999 MW limits of the unmonitored branches, which never bind, and with `price_duals` their duals,
-        which would be 0. The model is then smaller, so the solver can stop at a different solution than with
-        `"all"`, both within `mip_gap` of the optimum. `"all"` builds every branch's flow.""";
+    option("monitored_branches", "limited", "Network and transmission";
+        summary="Which lines' flows are computed inside the optimization, the others being computed after it.",
+        values=[
+            """
+                `"limited"`: only the lines that a limit uses, the lines that join two zones or regions,
+                and parallel circuits""",
+            "`\"all\"`: every line",
+        ],
+        notes=[
+            """
+                With [`branch_flow_limits`](#branch_flow_limits) at its default, both values give the same
+                results, and `"limited"` is faster.""",
+            """
+                The other lines still carry power. `branch_flows.csv` has every line: the run computes
+                the other lines' flows afterwards from the net injection at each bus.""",
+            "`results.nc` (`results_detail: \"full\"`) has the monitored lines' flows only.",
+            """
+                If lines keep their own limits ([`branch_flow_limits`](#branch_flow_limits)),
+                `"limited"` leaves out the limits of the unrated lines, which never bind. The model is
+                then smaller, so the solver can stop at a different solution than with `"all"`, both
+                within `mip_gap` of the optimum.""",
+            "The [design note](design/options.md) lists which lines are monitored and gives a timing.",
+        ],
         check=(v, s) -> (v in ("limited", "all") || error("monitored_branches must be \"limited\" or \"all\""); v)),
-    option("interface_limits", DEFAULT_LIMITS, "Network and transmission", raw"""
-        `"rna2026"` (default), `"rna2020"` or the name of a CSV file in the run's `config/grid`. `"rna2026"` sets New
-        York's interfaces to NYISO's limits for 2030 to 2034 from its 2026 Reliability Needs Assessment, with the
-        winter limit where it gives two, and `"rna2020"` to its limits for 2024 to 2030 from its 2020 assessment
-        (`src/data/README.md` gives the sources). The interface between PJM_East and PJM_Rest (`IF_14`), which isn't
-        NYISO's, keeps its limits from `interfaceflow_limits.csv`. Where a table's limit differs from the one in
-        `interfaceflow_limits.csv`, the run uses the table's and warns. A file, with the columns and interfaces of
-        `interfaceflow_limits.csv` and each `rating_lb` at most 0 and `rating_ub` at least 0, replaces that file's
-        limits; `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. GenXTools writes such a file from a GenX
-        solution.""";
+    option("interface_limits", DEFAULT_LIMITS, "Network and transmission";
+        summary="Where the limits of New York's interfaces come from.",
+        values=[
+            """
+                `"rna2026"`: NYISO's limits for 2030 to 2034, from its 2026 Reliability Needs
+                Assessment, with the winter limit where it gives both a summer and a winter one""",
+            "`\"rna2020\"`: NYISO's limits for 2024 to 2030, from its 2020 assessment",
+            """
+                a file name: a CSV file in the run's `config/grid`, whose limits replace those of
+                `interfaceflow_limits.csv`""",
+        ],
+        needs="""
+            A file needs the columns and interfaces of `interfaceflow_limits.csv`, with each `rating_lb` at
+            most 0 and each `rating_ub` at least 0.""",
+        notes=[
+            """
+                Where a table's limit differs from the one in the run's `interfaceflow_limits.csv`, the
+                run uses the table's and warns.""",
+            "`\"interfaceflow_limits.csv\"` keeps the run's own limits.",
+            """
+                The interface between PJM_East and PJM_Rest (`IF_14`) is not NYISO's, so it keeps its
+                limits from `interfaceflow_limits.csv`.""",
+            "GenXTools writes a limits file from a GenX solution.",
+            "[Inputs](inputs.md) lists the limits, and `src/data/README.md` gives their sources.",
+        ],
         check=(v, s) -> check_interface_limits(v),
         inputs=(v, o, run_dir) -> v in LIMIT_TABLES || v == "interfaceflow_limits.csv" ? Input[] :
                                   [run_table("config", "grid", v)]),
-    option("internal_interface_slack", false, "Network and transmission", raw"""
-        `false` (default): the limits of `IF_1` to `IF_16` hold in every hour, and load that they keep from being met
-        goes unserved in its zone (`zonal_shedding`). `true`: a flow can exceed its limit, at the cost that
-        `interface_penalty` sets. The import corridors can be exceeded at that cost under either value."""),
-    option("interface_penalty", nothing, "Network and transmission", raw"""
-        the cost of exceeding an interface's limit, in $/MWh, where `internal_interface_slack` or an import corridor
-        allows it. Without it, `load_shed_penalty` is applied to a per-unit overload, which then costs
-        `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`), far less than unserved load."""),
-    option("external_buses", false, "Network and transmission", raw"""
-        `false` (default) or `true`, for `neighbors: "sources"`; `"nodes"` always builds the external buses. `true`
-        builds the ISO-NE, PJM and IESO buses, the branches to them and the corridors, as britols/sienna_ny does.
-        Nothing is injected at those buses when the Sources sit on New York's, so their branches carry only loop flow
-        from New York's own dispatch, and the lowest of NYgrid's ratings on the border branches (29-37 at 200 MW,
-        66-134 at 315 MW and 48-100 at 450 MW) then limit transfers inside New York, such as from Niagara to New York
-        City.""";
+    option("internal_interface_slack", false, "Network and transmission";
+        summary="Whether flows can exceed the limits of New York's interfaces at a penalty.",
+        values=[
+            "`false`: `IF_1` to `IF_16` are hard limits, which always hold",
+            "`true`: a flow can exceed its limit, at the cost that [`interface_penalty`](#interface_penalty) sets",
+        ],
+        notes=[
+            """
+                With `false`, load that the limits keep power from reaching goes unserved where it is
+                ([`zonal_shedding`](#zonal_shedding)).""",
+            """
+                With `false` and `zonal_shedding: false`, load behind a binding interface cannot go
+                unserved where it is, so steps may have no solution. The run warns.""",
+            """
+                The limits on the ties to the neighbors are hard under both values, except the import corridors of
+                a run with [`external_buses: true`](#external_buses), which can be exceeded at the penalty.""",
+        ]),
+    option("interface_penalty", nothing, "Network and transmission";
+        summary="The cost of exceeding an interface limit, in \$/MWh, in a run that allows it.",
+        shown="none: `load_shed_penalty / base_power`",
+        values=[
+            "a number, in \$/MWh",
+        ],
+        needs="[`internal_interface_slack: true`](#internal_interface_slack); by default no limit can be exceeded.",
+        notes=[
+            """
+                Without this key, exceeding a limit costs `load_shed_penalty / base_power` \$/MWh. In `test_run`
+                that would be 50 \$/MWh, far less than unserved load (5,000 \$/MWh), so the model would exceed
+                a limit before it left load unserved.""",
+        ]),
+    option("external_buses", false, "Network and transmission";
+        summary="Whether a run with fixed-price trade builds the neighbors' buses.",
+        values=[
+            "`false`: the network ends at New York's border buses",
+            "`true`: the run builds the buses of ISO-NE, PJM and IESO and the lines to them",
+        ],
+        notes=[
+            "A run with [`neighbors: \"nodes\"`](#neighbors) always builds them, and stops if this key is `false`.",
+            """
+                With `true` and fixed-price trade, the neighbors' buses have no load or generators. Part of New
+                York's own power then flows out over one border line and back over another (loop flow).""",
+            """
+                The lowest ratings on the border lines (200 MW on 29-37, 315 MW on 66-134 and 450 MW on
+                48-100) then limit transfers inside New York, such as from Niagara to New York City.""",
+        ],
         check=(v, s) -> (v isa Bool || error("external_buses must be true or false"); v)),
 
     # --- Neighbors and ties ---
-    option("neighbors", "sources", "Neighbors and ties", raw"""
-        `"sources"` (default) or `"nodes"`. `"nodes"` builds ISO-NE, PJM (as PJM_East and PJM_Rest) and IESO as load
-        and generators on their external buses, from the tables in `config/neighbors/` and the `neighbor_*_<YEAR>.csv`
-        series, builds the links in `config/grid/hvdc_config.csv`, and keeps only the HQ rows of
-        `external_interconnects.csv` as Sources. Only New York's load, wind and solar set the reserve requirements, and
-        only New York's units provide reserves. It needs `zonal_shedding: true`, and shedding at the external buses is
-        reported separately from New York's. `docs/neighbors.md` describes the inputs and outputs.""";
+    option("neighbors", "sources", "Neighbors and ties";
+        summary="How ISO-NE, PJM and Ontario are represented.",
+        values=[
+            """
+                `"sources"`: fixed-price trade. Each neighbor sells imports and takes exports at set
+                prices, at New York's border buses""",
+            "`\"nodes\"`: modeled neighbors. Each has its own load, generators and storage on its own buses",
+        ],
+        needs="""
+            With `"nodes"`: [`zonal_shedding`](#zonal_shedding) left on, the tables in `config/neighbors/` and
+            the `neighbor_*_<YEAR>.csv` series. [Neighbors](neighbors.md) lists them.""",
+        notes=[
+            """
+                With `"nodes"`, PJM is two regions, PJM_East and PJM_Rest, and the links in
+                `config/grid/hvdc_config.csv` are built.""",
+            "Hydro-Québec stays fixed-price trade under both values.",
+            """
+                Only New York's load, wind and solar set the reserve requirements, and only New York's
+                units provide reserves.""",
+            "Unserved load in the neighbors is reported separately from New York's.",
+        ],
         check=(v, s) -> (v in ("sources", "nodes") || error("neighbors must be \"sources\" or \"nodes\""); v),
         inputs=(v, o, run_dir) -> v == "nodes" ? _neighbor_inputs(run_dir) : Input[]),
-    option("neighbor_ev", false, "Neighbors and ties", raw"""
-        `false` (default) or `true`, for `neighbors: "nodes"` (with `"sources"` it has no effect). `true` adds each
-        region's EV load from `neighbor_ev_<YEAR>.csv` (in MW, with the columns of `neighbor_load_<YEAR>.csv`) to its
-        buses, in the same shares, without the monthly load factors (`docs/neighbors.md`).""";
+    option("neighbor_ev", false, "Neighbors and ties";
+        summary="Adds electric-vehicle charging to the modeled neighbors' load.",
+        values=[
+            "`false`: the neighbors' load is `neighbor_load_<YEAR>.csv` alone",
+            "`true`: each region's column of `neighbor_ev_<YEAR>.csv` is added to its load",
+        ],
+        needs="""
+            With `true`: the series `neighbor_ev_<YEAR>.csv`, in MW, with the columns of
+            `neighbor_load_<YEAR>.csv`.""",
+        notes=[
+            "The EV load is split over a region's buses in the same shares as its other load.",
+            "The monthly load factors do not multiply it.",
+            "With fixed-price trade the key has no effect.",
+        ],
         check=(v, s) -> (v isa Bool || error("neighbor_ev must be true or false, not $(repr(v))"); v),
         inputs=(v, o, run_dir) -> v && o["neighbors"] == "nodes" ? [series("neighbor_ev")] : Input[]),
-    option("neighbor_renewables", "units", "Neighbors and ties", raw"""
-        `"units"` (default) or `"bus"`, for `neighbors: "nodes"`. `"bus"` builds each external bus's wind units as one
-        wind unit, its solar units as one solar unit and its hydro units as one hydro unit, with the units' summed
-        `Pmax` and their capacity factors averaged weighted by `Pmax` (`docs/neighbors.md`). `zonal.nc` and
-        `unit_summary.csv` report the merged wind and solar units as the types `wind` and `solar`.""";
+    option("neighbor_renewables", "units", "Neighbors and ties";
+        summary="Whether the modeled neighbors' wind, solar and hydro units are merged by bus.",
+        values=[
+            "`\"units\"`: each row of the neighbors' tables is a unit",
+            "`\"bus\"`: each bus has one wind unit, one solar unit and one hydro unit",
+        ],
+        needs="[`neighbors: \"nodes\"`](#neighbors).",
+        notes=[
+            """
+                A merged unit has the summed capacity of its units and their capacity factors, averaged
+                with capacity as the weight. The energy available at the bus is unchanged, and the model
+                is smaller.""",
+            "`zonal.nc` and `unit_summary.csv` report the merged wind and solar units as the types `wind` and `solar`.",
+        ],
         check=(v, s) -> (v in ("units", "bus") ||
                          error("neighbor_renewables must be \"units\" or \"bus\", not $(repr(v))"); v)),
-    option("tie_limits", DEFAULT_LIMITS, "Neighbors and ties", raw"""
-        `"rna2026"` (default), `"rna2020"` or the name of a file of hourly caps that ends in `_{year}.csv`.
-        `"rna2026"` and `"rna2020"` take the limits of the ties to ISO-NE, PJM and IESO from NYISO's 2026 or 2020
-        Reliability Needs Assessment (`src/data/tie_limits_<table>.csv`, with the winter limits where the 2026
-        assessment gives two). With `neighbors: "sources"`, they cap those Sources. With `"nodes"`, they are hard
-        limits on the flow into and out of New York on each border branch and link, and on the groups of branches that
-        NYISO limits together, in place of the border branches' ratings, the links' limits in `hvdc_config.csv` and
-        the corridors of `external_interconnects.csv` (`docs/neighbors.md`). Either way the Hydro-Québec Sources keep
-        their caps in `external_interconnects.csv`: the 2026 assessment sets their imports to 0 in winter because it
-        counts no Hydro-Québec capacity then, though energy still flows. A file name such as `"tie_limits_{year}.csv"`
-        sets hourly import and export caps per Source from that series for the run's year (`tie_limits_<YEAR>.csv` in
-        `time_series/<CLIMATE_SCENARIO>`, MW columns `<Source>_import` and `<Source>_export`), within the caps of
-        `external_interconnects.csv`; GenXTools' `ties` writes such a file from a GenX solution's flows. With
-        `"nodes"`, the file caps only the Hydro-Québec Sources, and the ties to ISO-NE, PJM and IESO take the limits
-        of `"rna2026"`.""";
+    option("tie_limits", DEFAULT_LIMITS, "Neighbors and ties";
+        summary="The limits on trade with ISO-NE, PJM and Ontario.",
+        values=[
+            """
+                `"rna2026"`: NYISO's limits from its 2026 Reliability Needs Assessment, with the winter limit
+                where it gives both a summer and a winter one""",
+            "`\"rna2020\"`: NYISO's limits from its 2020 assessment",
+            """
+                a file name that ends in `_{year}.csv`, such as `"tie_limits_{year}.csv"`: hourly import
+                and export caps for each fixed-price tie""",
+        ],
+        needs="""
+            A file name needs that series for the run's year in `time_series/<CLIMATE_SCENARIO>`
+            (`tie_limits_<YEAR>.csv`), with the MW columns `<tie>_import` and `<tie>_export`, where `<tie>`
+            is the tie's name in the model, such as `Source_HQ_D_48`.""",
+        notes=[
+            "With fixed-price trade, the table caps the imports and exports of each tie to ISO-NE, PJM and IESO.",
+            """
+                With modeled neighbors, the table's limits are hard limits on the flow into and out of
+                New York on each border line and link, and on the groups of lines that NYISO limits
+                together. They replace the border lines' ratings and the links' limits in
+                `hvdc_config.csv`.""",
+            "Hydro-Québec's ties keep their caps in `external_interconnects.csv` under both tables.",
+            """
+                A file's caps apply within the caps of `external_interconnects.csv`. With modeled
+                neighbors, a file caps only Hydro-Québec's ties, and the ties to ISO-NE, PJM and IESO
+                take the limits of `"rna2026"`.""",
+            "GenXTools' `ties` writes a file from a GenX solution's flows.",
+            "`src/data/README.md` describes the tables and their sources.",
+        ],
         check=(v, s) -> check_tie_limits(v),
         inputs=(v, o, run_dir) -> is_tie_file(v) ? [series(tie_series(v))] : Input[]),
-    option("tie_hurdle", 0.0, "Neighbors and ties", raw"""
-        a cost in $/MWh (default 0) on the net flow between New York and each neighbor (ISO-NE, PJM and IESO),
-        in either direction, for `neighbors: "nodes"`. The shedding penalty is the same in every region, so
-        without the cost the optimizer is indifferent between shedding in New York and in a neighbor, and it
-        can send power to a neighbor that is shedding while New York sheds too. With it, a region that is
-        shedding keeps its own power, as an operator cuts exports before shedding its own load, and power
-        still flows wherever the price difference exceeds the cost. The objective includes the cost
-        (`docs/neighbors.md`).""";
+    option("tie_hurdle", 0.0, "Neighbors and ties";
+        summary="A cost on the net flow between New York and each modeled neighbor, in \$/MWh.",
+        values=[
+            "a number of at least 0",
+        ],
+        needs="A value above 0 needs [`neighbors: \"nodes\"`](#neighbors).",
+        notes=[
+            """
+                The cost applies to the net flow between New York and each of ISO-NE, PJM and IESO, in
+                either direction. The objective includes it.""",
+            """
+                Unserved load costs the same in every region. At 0, the model is therefore indifferent
+                between shedding load in New York and in a neighbor, and it can send power to a neighbor
+                that is shedding while New York sheds too.""",
+            """
+                With a cost, a region that is shedding keeps its own power, as an operator cuts exports
+                before it sheds its own load. Power still flows wherever the price difference exceeds
+                the cost.""",
+            "It has no effect on a scheduled flow ([`source_schedules`](#source_schedules)).",
+        ],
         check=(v, s) -> (v isa Real && !(v isa Bool) && v >= 0 ||
                          error("tie_hurdle must be a non-negative number (\$/MWh)"); Float64(v))),
-    option("source_schedules", "none", "Neighbors and ties", raw"""
-        `"none"` (default) or `"fixed"`. `"fixed"` fixes the flow of each Source with a column in
-        `tie_schedule_<YEAR>.csv` (`datetime` as in `tie_limits_<YEAR>.csv`, then MW per Source, such as
-        `Source_HQ_D_48`; positive into New York, negative out of it) to that column in every hour. Its flow costs
-        nothing, and its `tie_limits` caps no longer apply; a schedule above its static caps in
-        `external_interconnects.csv` is followed, with a warning. Sources without a column are unchanged. With
-        `neighbors: "nodes"`, only the HQ Sources remain.""";
+    option("source_schedules", "none", "Neighbors and ties";
+        summary="Fixes the flow of fixed-price ties to an hourly schedule.",
+        values=[
+            "`\"none\"`: the model chooses each tie's imports and exports",
+            "`\"fixed\"`: each tie with a column in `tie_schedule_<YEAR>.csv` follows that column in every hour",
+        ],
+        needs="""
+            With `"fixed"`: `tie_schedule_<YEAR>.csv`, with a `datetime` column as in
+            `tie_limits_<YEAR>.csv`, then one MW column per tie, such as `Source_HQ_D_48`. Positive is into
+            New York.""",
+        notes=[
+            "A scheduled flow costs nothing, and the caps of [`tie_limits`](#tie_limits) no longer apply to it.",
+            "A schedule above the tie's caps in `external_interconnects.csv` is followed, with a warning.",
+            "A tie without a column is unchanged.",
+            "With modeled neighbors, only Hydro-Québec's ties are fixed-price ties.",
+        ],
         check=(v, s) -> (v in ("none", "fixed") || error("source_schedules must be \"none\" or \"fixed\""); v),
         inputs=(v, o, run_dir) -> v == "fixed" ? [series("tie_schedule")] : Input[]),
-    option("cut_scheduled_exports", false, "Neighbors and ties", raw"""
-        with `source_schedules: "fixed"`, `true` lets the model cut a scheduled export, by any amount in any hour, at
-        half of `load_shed_penalty`. An export is then cut where a MWh of it saves more than half a MWh of shedding, in
-        New York or in a modeled neighbor, in that hour or, through storage, in another. With `load_shed_penalty` at
-        5,000 $/MWh and `base_power` 100, a cut costs 2,500 $/MWh, more than a reserve shortage (1,000). NYISO's
-        Emergency Operations Manual allows cuts in an alert or major emergency state: exports "may be curtailed [...]
-        to avoid involuntary load curtailment" in New York. It exempts exports served by suppliers that sell New York
-        no capacity, which this option does not, and it does not cover cuts that serve a neighbor's load. Scheduled
-        imports are never cut. The cut is `export_cap_mw` less `export_mw` in `ties.csv`. A cut can set prices near its
-        cost; `price_summary` leaves out hours priced above its threshold (1,000 $/MWh by default). `false` (default)
-        holds the schedule even while load goes unserved. Needs `zonal_shedding: true`.""";
+    option("cut_scheduled_exports", false, "Neighbors and ties";
+        summary="Lets the model cut a scheduled export to avoid unserved load.",
+        values=[
+            "`false`: the schedule holds even while load goes unserved",
+            "`true`: the model can cut a scheduled export, by any amount in any hour, at half of `load_shed_penalty`",
+        ],
+        needs="""
+            `true` needs [`source_schedules: "fixed"`](#source_schedules), and
+            [`zonal_shedding`](#zonal_shedding) left on.""",
+        notes=[
+            """
+                The model cuts an export where a MWh of it saves more than half a MWh of unserved load.
+                The load can be in New York or in a modeled neighbor, in that hour or, through storage,
+                in another.""",
+            """
+                In `test_run`, a cut would cost 2,500 \$/MWh and a reserve shortfall costs 1,000 \$/MWh, so the
+                model runs short of reserves before it cuts an export.""",
+            "Scheduled imports are never cut.",
+            "The cut is `export_cap_mw` less `export_mw` in `ties.csv`.",
+            """
+                A cut can set prices near its cost. `price_summary` leaves out hours priced above its
+                threshold, 1,000 \$/MWh by default.""",
+            "The [design note](design/options.md) compares the rule with NYISO's.",
+        ],
         check=(v, s) -> (v isa Bool || error("cut_scheduled_exports must be true or false"); v)),
-    option("export_price", 0.01, "Neighbors and ties", raw"""
-        what an export earns, in $/MWh (default 0.01, so the model exports only output it cannot use in NY). The run
-        warns if it is above the cheapest import price, because the model could then import power and export it again
-        for a profit, to the same neighbor or another, up to the tie limits and transmission limits.""";
+    option("export_price", 0.01, "Neighbors and ties";
+        summary="What an export over a fixed-price tie earns, in \$/MWh.",
+        values=[
+            "a number of at least 0",
+        ],
+        notes=[
+            "At the default, 0.01, the model exports only output it cannot use in New York.",
+            """
+                The run warns if the price is above the cheapest import price. The model could then
+                import power and export it again for a profit, up to the tie limits and transmission
+                limits.""",
+        ],
         check=(v, s) -> (v isa Real && v >= 0 || error("export_price must be a non-negative number (\$/MWh)"); v)),
-    option("source_reservation", true, "Neighbors and ties", raw"""
-        `false` drops the binary variable that prevents a Source from importing and exporting in the same hour.
-        Default `true`."""),
+    option("source_reservation", true, "Neighbors and ties";
+        summary="Whether a fixed-price tie is kept from importing and exporting in the same hour.",
+        values=[
+            """
+                `true`: an on/off variable per tie and hour allows only one direction, which makes each
+                step a mixed-integer problem""",
+            """
+                `false`: no such variable; each step is then a linear problem, unless `storage_reservation`,
+                `thermal_formulation: "basic_uc"` or `thermal_commitment: "ny_whole"` adds on/off or whole-number
+                variables""",
+        ]),
 
     # --- Load and shedding ---
-    option("ny_load_multiplier", 1.0, "Load and shedding", raw"""
-        a number that multiplies New York's load after `load_scaling`, so that a sensitivity run can change the load
-        by a share without restating a run's levels: 1.05 raises every hour's load at every New York bus by 5%.
-        Distributed solar, small hydro and the neighbors' load are unchanged. Default 1.0.""";
+    option("ny_load_multiplier", 1.0, "Load and shedding";
+        summary="Multiplies New York's load after `load_scaling`.",
+        values=[
+            "a number of at least 0: `1.05` raises the load of every New York bus by 5% in every hour",
+        ],
+        notes=[
+            "Use it in a sensitivity run to change the load by a share without restating the run's `load_scaling`.",
+            "Distributed solar, small hydro and the neighbors' load are unchanged.",
+        ],
         check=(v, s) -> begin
             v isa Real && !(v isa Bool) && isfinite(v) && v >= 0 ||
                 error("ny_load_multiplier must be a number of at least 0, not $(repr(v))")
             Float64(v)
         end),
-    option("flexible_demand", nothing, "Load and shedding", raw"""
-        the part of the EV (`ev`) and residential (`res`) load that the model can serve earlier or later than its
-        series gives, as in GenX's flexible demand. The `res` component is the load that residential heat pumps add
-        (ResStock), so it takes NYSERDA's figures for residential heating. With the default values:
+    option("flexible_demand", nothing, "Load and shedding";
+        summary="The share of EV and residential heat-pump load that the model can serve earlier or later.",
+        shown="on, with the values below",
+        values=[
+            "`ev` and `res`: the EV load and the residential load, which is the load that heat pumps add",
+            "`fraction`: the flexible share of the component's load, from 0 to 1; 0 turns the component off",
+            """
+                `max_advance_hours`, `max_delay_hours`: how many hours early or late the load can be
+                served, as whole numbers below `horizon`""",
+        ],
+        details="""
+            The defaults:
 
-        ```json
-        "flexible_demand": {
-          "ev":  {"fraction": 0.20, "max_advance_hours": 6, "max_delay_hours": 6},
-          "res": {"fraction": 0.10, "max_advance_hours": 4, "max_delay_hours": 4}
-        }
-        ```
-
-        At each load bus, the flexible load of a component in each hour is `fraction` times the component's part of
-        the bus's load (before distributed PV and small hydro are subtracted). The model can defer it by up to
-        `max_delay_hours` hours or serve it up to `max_advance_hours` hours early, with no loss of energy. The load a
-        component adds at a bus in any hour is at most its largest flexible load there over the run, and the
-        components at a bus together take out at most the bus's load net of distributed PV and small hydro, so that no
-        bus's load goes below 0. A `fraction` of 0 turns a component off; the windows are whole numbers of hours
-        shorter than `horizon`. Without the `flexible_demand` key, and for any component or field it leaves out, the
-        model uses the values above: NYSERDA's for 2040 in its Current Policy case, as the GenX team passed them on.
-        NYSERDA gives the same values for 2050. Flexible demand is therefore on unless `simulation.json` sets both
-        fractions to 0. For 2030 and 2035 NYSERDA gives EV charging 0.125 with 6-hour windows and residential heating
-        "0.033%" with 4-hour windows. As written that is a fraction of 0.00033; if the percent sign is a slip, it is
-        0.033. Within a step, the windows are cut at the end of the horizon, so no load is still owed, or served
-        early, at the horizon's end. Load still owed at the end of a step's interval must be added within
-        `max_delay_hours` hours of the next step's start, and load served early must be taken out within
-        `max_advance_hours` hours. Load deferred late in an interval, whose window reaches past the interval's end, can
-        therefore be added up to `max_delay_hours` - 1 hours later than its window allows; load served early can be
-        taken out up to `max_advance_hours` - 1 hours later. Each MWh taken out of its hour, whether it is served later
-        or was served earlier, costs 0.01 $/MWh (`FLEX_SHIFT_COST`), so that the model does not move load between
-        hours of equal cost. `src/flexible_demand.jl` gives the formulation; `flexible_demand.csv` in the results lists
-        the flexible devices, one per load bus and component, with the energy each shifted.""";
+            ```json
+            "flexible_demand": {
+              "ev":  {"fraction": 0.20, "max_advance_hours": 6, "max_delay_hours": 6},
+              "res": {"fraction": 0.10, "max_advance_hours": 4, "max_delay_hours": 4}
+            }
+            ```""",
+        notes=[
+            """
+                Flexible demand is on unless `simulation.json` sets both fractions to 0. A component or
+                field that the key leaves out takes its default.""",
+            "The defaults are NYSERDA's values for 2040 in its Current Policy case.",
+            """
+                At each load bus, a component's flexible load in an hour is `fraction` times its part of
+                the bus's load. Moving it loses no energy.""",
+            "Each MWh moved costs 0.01 \$/MWh, so that the model does not move load between hours of equal cost.",
+            """
+                No bus's load goes below 0, and a component adds at most its largest flexible load at
+                the bus in any hour.""",
+            """
+                Load still owed at the end of a step is served within `max_delay_hours` of the next
+                step's start, which can be up to `max_delay_hours` - 1 hours later than its own window
+                allows.""",
+            """
+                `flexible_demand.csv` in the results lists the energy moved at each bus.
+                `src/flexible_demand.jl` gives the formulation, and the [design note](design/options.md)
+                the values for other years.""",
+        ],
         check=(v, s) -> flexible_demand_settings(v, s["horizon"])),
-    option("zonal_shedding", true, "Load and shedding", raw"""
-        `true` (default) adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go
-        unserved inside a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds
-        at most its bus's load, after flexible demand has moved any. The `Shed_` units appear among the
-        ThermalStandard results. With `false`, unserved load falls to the PTDF reference bus, whatever zone it is in.
-        Hard interface limits (`internal_interface_slack: false`) can then leave a step without a solution."""),
+    option("zonal_shedding", true, "Load and shedding";
+        summary="Lets load go unserved at each bus, so that unserved load has a location.",
+        values=[
+            """
+                `true`: every load bus gets a `Shed_<bus>` unit that stands for unserved load, at
+                `load_shed_penalty` \$/MWh""",
+            "`false`: unserved load is counted for the system as a whole, at the reference bus",
+        ],
+        notes=[
+            """
+                With `true`, load that cannot be met goes unserved where it is, such as inside a zone whose
+                imports are at their limit.""",
+            "In each hour a `Shed_` unit sheds at most its bus's load, after flexible demand has moved any.",
+            "In `results.nc`, the `Shed_` units appear among the thermal units.",
+            """
+                Don't turn it off with [`neighbors: "nodes"`](#neighbors) or
+                [`cut_scheduled_exports`](#cut_scheduled_exports), which need it, or with hard interface
+                limits ([`internal_interface_slack`](#internal_interface_slack)).""",
+        ]),
 
     # --- Thermal units ---
-    option("thermal_formulation", "full_load_dispatch", "Thermal units", raw"""
-        `"full_load_dispatch"` (default; below), `"basic_dispatch"` (every ThermalStandard unit, which includes the
-        nuclear and hydrogen units, runs at or above Pmin in every hour), `"dispatch_no_min"` (continuous, 0 to Pmax)
-        or `"basic_uc"` (on/off binaries).
-        - `"full_load_dispatch"` runs each thermal unit without a floor from 0 to Pmax, as `"dispatch_no_min"` does,
-          but prices each MWh at the unit's heat rate at full output, `HeatRateLM_1 + HeatRateLM_0 / Pmax`, times its
-          fuel price, and the outputs count fuel and CO2 at that rate; the run stops if a unit's rate is not positive.
-          Under `"dispatch_no_min"`, the objective charges only `HeatRateLM_1`. Units that must keep running (nuclear,
-          for now) are held at a floor (`output_floor`, `ny_output_floor`) with ramp limits (`floor_ramp`). It is the
-          only formulation with floors, `thermal_derating`, `thermal_ratings` and `thermal_commitment`. Without
-          `thermal_commitment`, there are no start costs and no minimum up or down times
-          (`src/model/full_load_dispatch.jl`).""";
+    option("thermal_formulation", "full_load_dispatch", "Thermal units";
+        summary="How thermal units' output is limited and priced.",
+        values=[
+            """
+                `"full_load_dispatch"`: a unit runs anywhere from 0 to its capacity (`Pmax`), and each MWh is
+                priced at the unit's heat rate at full output. Nuclear units have a minimum output
+                ([Nuclear output](nuclear.md))""",
+            """
+                `"basic_dispatch"`: every thermal unit, nuclear and hydrogen units included, runs at or
+                above its minimum output (`Pmin`) in every hour""",
+            "`\"dispatch_no_min\"`: a unit runs anywhere from 0 to its capacity",
+            "`\"basic_uc\"`: PowerSimulations' basic unit commitment, with an on/off variable per unit and hour",
+        ],
+        notes=[
+            """
+                Only `"full_load_dispatch"` has minimum outputs for nuclear units, `thermal_derating`,
+                `thermal_ratings` and `thermal_commitment`.""",
+            """
+                With `"basic_dispatch"`, no unit can turn off, which overstates the output of units kept for
+                reliability, such as a large gas fleet.""",
+            """
+                Under `"full_load_dispatch"`, a MWh costs the fuel price times (`HeatRateLM_1` + `HeatRateLM_0` /
+                `Pmax`), and the outputs count fuel and CO2 at that rate. The run stops if a unit's rate is not
+                positive.""",
+            "Under `\"dispatch_no_min\"`, the objective charges only `HeatRateLM_1`.",
+            """
+                Without [`thermal_commitment`](#thermal_commitment), `"full_load_dispatch"` has no start costs and
+                no minimum up or down times.""",
+            """
+                For unit commitment, `"basic_uc"` gives each row of the thermal tables one on/off variable per
+                hour: the whole row is on, at or above its `Pmin`, or off. The units have no start costs, and
+                their minimum times on and off are one hour. It applies to the neighbors' thermal units too.""",
+            """
+                `"full_load_dispatch"` with [`thermal_commitment`](#thermal_commitment) instead counts the
+                units on within each row, with start costs, minimum hours on and off and ramp limits.""",
+            "`src/model/full_load_dispatch.jl` gives the formulation.",
+        ],
         check=(v, s) -> (v in THERMAL_FORMULATION_NAMES ||
                          error("thermal_formulation must be one of $(sort(collect(THERMAL_FORMULATION_NAMES)))"); v)),
-    option("output_floor", "practice", "Thermal units", raw"""
-        with `"full_load_dispatch"`: `"practice"` (default), `"engineering"` or `"none"`. A unit's floor, the smallest
-        fraction of its Pmax that it produces in any hour, is its value in the column `floor_practice` or
-        `floor_engineering` of `nuclear_config.csv` (unless `ny_output_floor` is set) or the neighbors'
-        `thermal_config.csv`. Without a value there, a New York nuclear unit runs at full output with `"practice"` and
-        at 50% of its Pmax or more with `"engineering"`, and a neighbor's unit has no floor. docs/nuclear.md gives the
-        reasons and the sources, and says when to choose a lower floor. The practice floor is the output a plant runs
-        at in operation: its available capacity (an availability factor below 1, for refueling outages) less any output
-        it can shed while still running. The engineering floor, the lowest output a unit can hold, is for sensitivity
-        runs. Which to use is a modeling choice: the PTDF and the interfaces model the network, so a floor binds only
-        in hours when a surplus of other supply reaches the unit with no binding constraint between them. Each nonzero
-        floor in a run's tables needs its source cited beside it, in a source column or the run's README.""";
+    option("output_floor", "practice", "Thermal units";
+        summary="Which minimum output applies to units that must keep running, such as nuclear units.",
+        values=[
+            """
+                `"practice"`: the column `floor_practice` of the unit tables. A New York nuclear unit without a
+                value runs at full output""",
+            """
+                `"engineering"`: the column `floor_engineering`. A New York nuclear unit without a value runs at
+                50% of its capacity or more""",
+            "`\"none\"`: no minimum",
+        ],
+        needs="""
+            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); otherwise the run ignores
+            the key, with a warning.""",
+        notes=[
+            "A floor is the smallest share of its capacity that a unit produces in any hour.",
+            "[Nuclear output](nuclear.md) explains the default and says when to choose a lower floor.",
+            """
+                The columns are in `nuclear_config.csv` and the neighbors' `thermal_config.csv`. A neighbor's
+                unit without a value has no floor.""",
+            """
+                The practice floor is the output a plant runs at in operation: its available capacity
+                less any output it can reduce while still running. The engineering floor, the lowest
+                output a unit can hold, is for sensitivity runs.""",
+            "Cite the source of each nonzero floor beside it, in a source column or the run's README.",
+            "[`ny_output_floor`](#ny_output_floor) replaces the column for New York's nuclear units.",
+        ],
         check=(v, s) -> (v in OUTPUT_FLOORS ||
                          error("output_floor must be one of $(join(repr.(OUTPUT_FLOORS), ", ")), not $(repr(v)); " *
                                "a fraction of Pmax for New York's nuclear units goes in ny_output_floor"); v)),
-    option("ny_output_floor", nothing, "Thermal units", raw"""
-        with `"full_load_dispatch"`: a number from 0 to 1, the floor of every New York nuclear unit (each row of
-        `nuclear_config.csv`) as a fraction of its Pmax, in place of `output_floor`'s column; 0 gives them no floor.
-        With `neighbors: "nodes"`, the units of ISO-NE, PJM and IESO keep their floors from `output_floor`'s column. A
-        floor of 1.0 reproduces the fixed New York nuclear output of ny-clcpa2050's MATLAB model: a unit with a floor
-        starts the simulation at its Pmax, so each New York nuclear unit then produces its Pmax in every hour and never
-        ramps. `timing.json` records each unit's floor. Without the key, `output_floor` sets New York's floors too.""";
+    option("ny_output_floor", nothing, "Thermal units";
+        summary="One floor for every New York nuclear unit, as a share of its capacity.",
+        shown="none: `output_floor` sets the floors",
+        values=[
+            "a number from 0 to 1: `0` gives the units no floor, and `1.0` holds each at its capacity in every hour",
+        ],
+        needs="""
+            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); otherwise the run ignores
+            the key, with a warning.""",
+        notes=[
+            "It applies to each row of `nuclear_config.csv`, in place of the column that `output_floor` names.",
+            "With modeled neighbors, the neighbors' units keep their floors from that column.",
+            "`timing.json` records each unit's floor.",
+        ],
         check=(v, s) -> check_ny_output_floor(v)),
-    option("floor_ramp", Dict{String, Any}(), "Thermal units", raw"""
-        with `"full_load_dispatch"`: the most the output of a unit with a floor changes in an hour, by unit type, in
-        fractions of Pmax. `{"nuclear": {"up": 0.25, "down": 0.25}}` gives the `Ramp_Up_Percentage` and
-        `Ramp_Dn_Percentage` of nuclear in the GenX cases that ny-energy-transition builds runs from (`Thermal.csv`). A
-        unit with a floor whose type has no entry keeps its table's ramp limit (`maxRamp10`). Default: no entries.""";
+    option("floor_ramp", Dict{String, Any}(), "Thermal units";
+        summary="The most that the output of a unit with a floor changes in an hour, by unit type.",
+        shown="no entries",
+        values=[
+            "an object from unit type to `{\"up\": u, \"down\": d}`, in shares of capacity per hour",
+        ],
+        needs="""
+            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); otherwise the run ignores
+            the key, with a warning.""",
+        details="""
+            ```json
+            "floor_ramp": {"nuclear": {"up": 0.25, "down": 0.25}}
+            ```""",
+        notes=[
+            """
+                In the example, a nuclear unit's output changes by at most 25% of its capacity in an hour.""",
+            "A unit with a floor whose type has no entry keeps the ramp limit of its table (`maxRamp10`).",
+        ],
         check=(v, s) -> (v isa AbstractDict || error("floor_ramp must map unit types to {\"up\": u, \"down\": d}"); v)),
-    option("thermal_derating", false, "Thermal units", raw"""
-        with `"full_load_dispatch"`: `false` (default) or a quantile q between 0 and 1. In each hour a unit of
-        `thermal_config.csv`, `nuclear_config.csv` and `hydrogen_config.csv` (and, with `neighbors: "nodes"`, each
-        neighbor thermal unit) produces at most its available share of Pmax less its upward reserves, and a unit with a
-        floor at least its floor times that share.
-        - A unit's share out follows its type's forced outage rate at the hour's temperature in its zone or region. The
-          rates are Table 5 of Murphy, Lavin and Apt (2020, Applied Energy 262, 114424,
-          doi:10.1016/j.apenergy.2019.114424): capacity-weighted rates for PJM's generators in 1995–2018, from −15 to
-          35 °C in 5 °C steps, with each forced derating counted by the capacity it takes. Rates are interpolated
-          between steps and held at the end values outside them. They are shares of nameplate capacity, and ACORN
-          applies them to a unit's Pmax, or with `thermal_ratings` to its capacity at the hour's temperature. They
-          leave out the routine loss of capacity in hot air and warm cooling water, which the generators' outage
-          reports do not count as deratings. `thermal_ratings` models the loss in hot air.
-        - The rates include outages for lack of fuel, so a run that also limits the fuel supply counts some shortages
-          twice. The models behind the table (Murphy, Sowell and Apt 2019, Applied Energy 253, 113513,
-          doi:10.1016/j.apenergy.2019.113513) are fitted to all unscheduled outages and deratings in the generators'
-          reports, with no exclusion by cause described, and NERC's reporting instructions give fuel shortages their
-          own cause codes (9130 and 9131). The 2020 paper attributes gas generators' lower availability in the cold
-          partly to fuel shortages. Neither paper gives fuel's share of the rates, so it can't be taken out of them.
-          The rates can understate outages in extreme cold: the 2019 paper's models underpredict those of the January
-          2014 polar vortex, which it attributes to fuel shortages that their inputs, temperature and load, don't
-          capture. Hydrogen units take the CC rates, so theirs include gas generators' fuel shortages too.
-        - Types: combined cycles (with or without carbon capture) and hydrogen units take the CC rates; combustion
-          turbines and jet engines CT; internal combustion DS; steam turbines ST (PJM's are mostly coal); nuclear NU.
-        - Each fleet (New York, ISO-NE, IESO, PJM) loses the q quantile of its capacity out, from a normal
-          approximation in which generators fail independently given the temperatures, shared among its units in
-          proportion to their rates. ACORN treats each row of a table as generators of the mean size of PJM's
-          generators of its type (238 MW for CC, 68 for CT, 3.4 for DS, 270 for ST, 1,063 for NU), or as one generator
-          if the row's capacity is smaller. At 0.5 each unit's share out is its rate. At 0.9, every hour has the
-          capacity out that is exceeded one time in ten at its temperatures, so q above 0.5 is a stress case, not an
-          expected year.
-        - Needs the series `temperature_<year>.csv` (`docs/inputs.md`), and with `overlap_days` the previous and next
-          years' files too. A file whose `datetime` column does not hold ACORN's 2019 timestamps, or with a value
-          outside −60 to 60 °C, stops the run. The log prints each fleet's mean and lowest available share
-          (`src/model/thermal_derating.jl`).""";
+    option("thermal_derating", false, "Thermal units";
+        summary="Takes thermal capacity out of service for forced outages, by the hour's temperature.",
+        values=[
+            "`false`: every unit's full capacity is available in every hour",
+            """
+                a number q between 0 and 1: how severe the outages are. At `0.5`, each unit loses its type's
+                average outage rate at the hour's temperature. At `0.9`, each fleet loses, in every hour, an
+                amount of capacity that would be exceeded one time in ten, which is a stress case and not an
+                expected year""",
+        ],
+        needs="""
+            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation), and the series
+            `temperature_<YEAR>.csv` ([Inputs](inputs.md)). With `overlap_days`, the previous and next
+            years' files too.""",
+        notes=[
+            """
+                In each hour a unit produces at most its available share of its capacity, less its
+                upward reserves. A unit with a floor produces at least its floor times that share.""",
+            """
+                It applies to the units of `thermal_config.csv`, `nuclear_config.csv` and
+                `hydrogen_config.csv` and, with modeled neighbors, to the neighbors' thermal units. The
+                fleets are New York, ISO-NE, IESO and PJM.""",
+            """
+                The outage rates are those of PJM's generators in 1995 to 2018, by generator type and
+                temperature from -15 to 35 °C (Murphy, Lavin and Apt 2020,
+                doi:10.1016/j.apenergy.2019.114424, Table 5).""",
+            """
+                Combined cycles and hydrogen units take the combined-cycle rates; combustion turbines
+                and jet engines the combustion-turbine rates; internal combustion units the diesel
+                rates; steam turbines the steam rates; and nuclear units the nuclear rates.""",
+            """
+                The rates include outages for lack of fuel, so a run that also limits the fuel supply
+                counts some shortages twice. They can understate outages in extreme cold.""",
+            """
+                The rates leave out the routine loss of capacity in hot air, which
+                [`thermal_ratings`](#thermal_ratings) models.""",
+            """
+                A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or
+                with a value outside -60 to 60 °C, stops the run. The log prints each fleet's mean and
+                lowest available share.""",
+            "The [design note](design/options.md) explains how the rates and the quantile are computed.",
+        ],
         check=(v, s) -> check_thermal_derating(v),
         inputs=(v, o, run_dir) -> v === nothing ? Input[] : [series("temperature")]),
-    option("thermal_ratings", "static", "Thermal units", raw"""
-        with `"full_load_dispatch"`: `"static"` (default) or `"temperature"`. With `"static"`, a thermal unit's capacity
-        is its Pmax in every hour. With `"temperature"`, it follows the hour's temperature in the unit's zone or region:
-        - Each unit has a winter and a summer rating, in the columns `winter_mw` and `summer_mw` of
-          `thermal_config.csv`, `nuclear_config.csv`, `hydrogen_config.csv` and, with `neighbors: "nodes"`, the
-          neighbors' `thermal_config.csv`. Neither may be above Pmax. `config/gen/rating_temperatures.csv` gives the
-          temperatures at which they hold (`docs/inputs.md`).
-        - Capacity is the winter rating at and below the winter temperature. Above it, capacity follows the straight
-          line through the two ratings, which continues past the summer temperature. If a unit's summer rating is above
-          its winter rating, its capacity instead stays at the summer rating in hours hotter than the summer
-          temperature.
-        - With `thermal_derating` too, the forced outage rates apply to the capacity at the hour's temperature.
-        - This loss of capacity is separate from forced outages. New York's reserve margin study also applies
-          temperature curves to gas turbines and combined cycles in addition to their outage rates (New York State
-          Reliability Council, 2025–2026 Installed Reserve Margin study, Appendices, A.3, item 10).
-        - Needs the series `temperature_<year>.csv`, as `thermal_derating` does (`src/model/thermal_ratings.jl`).""";
+    option("thermal_ratings", "static", "Thermal units";
+        summary="Whether thermal units' capacity changes with the air temperature.",
+        values=[
+            "`\"static\"`: a unit's capacity is its `Pmax` in every hour",
+            """
+                `"temperature"`: a unit's capacity follows the hour's temperature in its zone or region,
+                between its winter and summer ratings""",
+        ],
+        needs="""
+            With `"temperature"`: [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); the
+            series `temperature_<YEAR>.csv`; `config/gen/rating_temperatures.csv`; and the columns
+            `winter_mw` and `summer_mw` in the thermal unit tables ([Inputs](inputs.md)).""",
+        notes=[
+            "Neither rating may be above `Pmax`.",
+            """
+                At and below the winter temperature, capacity is the winter rating. Above it, capacity
+                follows the straight line through the two ratings, which continues past the summer
+                temperature.""",
+            """
+                If a unit's summer rating is above its winter rating, its capacity stays at the summer
+                rating in hours hotter than the summer temperature.""",
+            """
+                This loss of capacity is separate from forced outages. With
+                [`thermal_derating`](#thermal_derating) too, the outage rates apply to the capacity at
+                the hour's temperature.""",
+            "`src/model/thermal_ratings.jl` gives the details.",
+        ],
         check=(v, s) -> (v in ("static", "temperature") ||
                          error("thermal_ratings must be \"static\" or \"temperature\", not $(repr(v))"); v),
         inputs=(v, o, run_dir) -> v == "static" ? Input[] :
             [series("temperature"), run_table("config", "gen", "rating_temperatures.csv")]),
-    option("thermal_commitment", "none", "Thermal units", raw"""
-        `"none"` (default), `"fractional"` or `"ny_whole"`; the last two need `thermal_formulation:
-        "full_load_dispatch"`. With `"none"`, a unit without a floor can run at any output from 0 to its capacity in
-        any hour. With the others, the model also decides which units are on. A unit runs between its minimum output
-        and its capacity when on, stays on or off for a minimum number of hours, ramps within a limit and pays for
-        each start. Thermal units with commitment then provide reserves only while on, except quick-start units, which
-        can also provide them while off.
-        - Each row of the thermal tables stands for a group of identical units. The number of units is the row's
-          capacity divided by `unit_mw` for its type and fuel in `commitment_parameters`, rounded, and at least one.
-          Rows under 20 MW, nuclear units and biomass units run without commitment.
-        - `"fractional"` lets the numbers of units on, started and stopped be fractions, so commitment adds no integer
-          variables. `"ny_whole"` makes New York's numbers whole and leaves the neighbors' fractional. Each step is
-          then a mixed-integer program, solved to `mip_gap` within `time_limit`, and solved again with the units on
-          fixed, which gives the prices.
-        - Both take longer to solve. For a 2040 portfolio with modeled neighbors and Gurobi, a year takes roughly 40
-          minutes without commitment, 3 to 6 hours with `"fractional"` and 15 hours with `"ny_whole"`.
-        - With `thermal_derating` or `thermal_ratings: "temperature"`, the minimum and maximum output of the units
-          that are on shrink with the hour's available share of capacity.
-        - What is on, and what started or stopped recently, carries over from each step to the next. For the first
-          step, the model chooses which units were on before it, and none has just started or stopped. `overlap_days`
-          gives a year a realistic start.
-        - Each MWh is priced at the unit's heat rate at full output, even at part load. The objective includes the
-          starts' cost, but the CO2 and fuel outputs leave out the fuel that starts burn.
-        - `commitment.nc` and `commitment_steps.csv` in the results hold the capacity on and started in each hour and
-          each step's solve times (`docs/outputs.md`). `src/model/thermal_commitment.jl` gives the constraints, which
-          follow the unit commitment in C4.jl (https://github.com/NatLabRockies/C4.jl).""";
+    option("thermal_commitment", "none", "Thermal units";
+        summary="Whether the model decides which thermal units are on (unit commitment).",
+        values=[
+            "`\"none\"`: a unit without a floor can run at any output from 0 to its capacity in any hour",
+            """
+                `"fractional"`: the numbers of units on, started and stopped can be fractions, so
+                commitment adds no integer variables""",
+            "`\"ny_whole\"`: New York's numbers of units are whole, and the neighbors' are fractional",
+        ],
+        needs="""
+            `"fractional"` and `"ny_whole"` need [`thermal_formulation:
+            "full_load_dispatch"`](#thermal_formulation).""",
+        notes=[
+            """
+                With commitment, a unit that is on runs between its minimum output and its capacity. It
+                stays on or off for a minimum number of hours, ramps within a limit and pays for each
+                start.""",
+            """
+                A unit with commitment provides reserves only while on. Quick-start units can also
+                provide them while off.""",
+            """
+                Each row of the thermal tables stands for a group of identical units. Their number is
+                the row's capacity divided by `unit_mw` for its type and fuel in
+                [`commitment_parameters`](#commitment_parameters), rounded, and at least one.""",
+            "Rows under 20 MW, nuclear units and biomass units run without commitment.",
+            """
+                With `"ny_whole"`, each step is a mixed-integer problem, solved to `mip_gap` within `time_limit`. It
+                is then solved again with the on/off decisions fixed, to give the prices.""",
+            """
+                Both values take longer to solve. For a portfolio with modeled neighbors, with Gurobi on one
+                core, a year takes roughly 40 minutes without commitment, roughly 6 hours with `"fractional"`
+                and roughly 15 hours with `"ny_whole"`.""",
+            """
+                With `thermal_derating` or `thermal_ratings: "temperature"`, the minimum and maximum
+                output of the units that are on shrink with the hour's available share of capacity.""",
+            """
+                Each step starts from the units that the last step left on, started or stopped. For the first
+                step, the model chooses which units were on before it, and none has just started or stopped.
+                [`overlap_days`](#overlap_days) gives a year a realistic start.""",
+            """
+                Each MWh is priced at the unit's heat rate at full output, even at part load. The
+                objective includes the cost of starts, but the CO2 and fuel outputs leave out the fuel
+                that starts burn.""",
+            """
+                `commitment.nc` holds the capacity that is on and the capacity that starts in each hour.
+                `commitment_steps.csv` holds the solve times of each step ([Outputs](outputs.md)).""",
+            """
+                `src/model/thermal_commitment.jl` gives the constraints, which follow the unit
+                commitment in [C4.jl](https://github.com/NatLabRockies/C4.jl).""",
+        ],
         check=(v, s) -> v in COMMITMENT_MODES ? v :
                         error("thermal_commitment must be one of $(join(repr.(COMMITMENT_MODES), ", "))")),
-    option("commitment_parameters", nothing, "Thermal units", raw"""
-        the parameters of `thermal_commitment`, one row per unit type and fuel. Default `null`: ACORN's own table,
-        `src/data/commitment_parameters.csv`, whose sources `src/data/README.md` gives. Otherwise the name of a CSV
-        file in the run's `config/gen` with the same columns:
-        - `unit_type` and `fuel`: the `UnitType` and `FuelType` of the thermal tables, and `Combined Cycle` and
-          `Hydrogen` for New York's hydrogen units;
-        - `unit_mw`: the typical size of one unit;
-        - `min_output`: the minimum output as a share of capacity. A unit whose own table has a `Pmin` above 0 keeps
-          that instead;
-        - `hours_on` and `hours_off`: the fewest hours a unit stays on and off;
-        - `ramp`: the most a unit's output changes in an hour, as a share of capacity;
-        - `quick_start`: `true` for units that can provide reserves while off;
-        - `start_cost_per_mw`: the cost of a start in $/MW, without its fuel;
-        - `start_fuel_mmbtu_per_mw`: the fuel a start burns, in MMBtu/MW, priced at the unit's fuel price.
+    option("commitment_parameters", nothing, "Thermal units";
+        summary="The table of unit commitment parameters, by unit type and fuel.",
+        shown="none: ACORN's table",
+        values=[
+            "`null`: ACORN's own table, `src/data/commitment_parameters.csv`",
+            "a file name: a CSV file in the run's `config/gen` with the same columns",
+        ],
+        needs="""
+            A file is read only with [`thermal_commitment`](#thermal_commitment); otherwise the run ignores
+            the key, with a warning.""",
+        details="""
+            The table has one row per unit type and fuel:
 
-        A row without values is for units that run without commitment. The run stops if a unit of 20 MW or more has a
-        type and fuel that the table lacks.""";
+            | Column | Meaning |
+            |---|---|
+            | `unit_type`, `fuel` | the `UnitType` and `FuelType` of the thermal tables; `Combined Cycle` and `Hydrogen` for New York's hydrogen units |
+            | `unit_mw` | the typical size of one unit, in MW |
+            | `min_output` | the minimum output, as a share of capacity |
+            | `hours_on`, `hours_off` | the fewest hours a unit stays on and off |
+            | `ramp` | the most a unit's output changes in an hour, as a share of capacity |
+            | `quick_start` | `true` for units that can provide reserves while off |
+            | `start_cost_per_mw` | the cost of a start, in \$/MW, without its fuel |
+            | `start_fuel_mmbtu_per_mw` | the fuel a start burns, in MMBtu/MW, priced at the unit's fuel price |""",
+        notes=[
+            "A unit whose own table has a `Pmin` above 0 keeps that in place of `min_output`.",
+            "A row without values is for units that run without commitment.",
+            "The run stops if a unit of 20 MW or more has a type and fuel that the table lacks.",
+            "`src/data/README.md` gives the sources of ACORN's table.",
+        ],
         check=(v, s) -> v === nothing || (v isa AbstractString && endswith(v, ".csv") && basename(v) == v) ? v :
                         error("commitment_parameters must be null or the name of a CSV file in config/gen, not " *
                               repr(v)),
         inputs=(v, o, run_dir) -> v === nothing || o["thermal_commitment"] == "none" ? Input[] :
                                   [run_table("config", "gen", v)]),
-    option("heat_rate_basis", "hhv", "Thermal units", raw"""
-        `"hhv"` (default) or `"lhv"`, the heating value at which the unit tables give their heat rates, in MMBtu per MWh
-        (`HeatRateLM_1` and `HeatRateLM_0` of `thermal_config.csv` and of the neighbors' `thermal_config.csv`, and
-        `hydrogen_heat_rate` of `hydrogen_config.csv`). ACORN's CO2 factors are per MMBtu at the higher heating value
-        (HHV), as the EPA GHG Emission Factors Hub gives them (`src/post_process.jl`). Its fuel prices, the hydrogen
-        units' `hydrogen_fuel_price`, `rng_fuel_price` and the `COST_1` of the neighbors' hydrogen and renewable natural
-        gas units are taken to be per HHV MMBtu too, as U.S. fuel prices are quoted. Their sources do not state a basis,
-        and neither does GenX's fuel table, the source of the hydrogen prices in runs built from GenX's portfolios.
-        GenX's gas and renewable natural gas prices are those of the 2025 New York State Energy Plan's pathways
-        analysis, and NYSERDA's New York State Hydrogen Assessment (April 2025, appendix A.3.1) converts the hydrogen
-        burned for power to mass at hydrogen's HHV, 134.4 kBtu/kg, which suggests, but does not state, an HHV basis for
-        the plan's prices. `"lhv"` reads the heat rates as lower heating value (LHV) rates, for a sensitivity run on
-        inputs whose basis is not stated. Each fuel-burning unit's heat rates are then multiplied by its fuel's ratio of
-        higher to lower heating value before the model is built. Its fuel use, fuel cost and CO2 per MWh rise by that
-        ratio, in the dispatch and in every output.
-        - The ratios are 1.108 for natural gas and renewable natural gas, 1.070 for distillate fuel oil (Fuel Oil 2),
-          kerosene and residual oil (Fuel Oil 6), 1.054 for coal and 1.183 for hydrogen. They come from GREET's heating
-          values (Argonne National Laboratory), as the Hydrogen Analysis Resource Center publishes them
-          (https://h2tools.org/hyarc/calculator-tools/lower-and-higher-heating-values-fuels, accessed 18 December 2026),
-          with coal's for electric power production. The table does not list kerosene, which takes conventional diesel's
-          ratio, and GREET derives residual oil's lower heating value with diesel's ratio. Hydrogen's ratio comes from
-          the heating values that `hydrogen_balance` uses, from the Alternative Fuels Data Center, which GREET's table
-          matches.
-        - A neighbor unit without a `fuel_price_column` costs a constant `COST_1` $/MWh. If its fuel has a ratio and its
-          `HeatRateLM_1` is positive, as for the hydrogen and renewable natural gas units that GenXTools writes (whose
-          `COST_1` is the heat rate times the fuel price), its `COST_1` is multiplied by the ratio too. Uranium and
-          biomass have no ratio, so nuclear and biomass units are unchanged.
-        - With `"lhv"`, the run stops if one of New York's thermal units, or a neighbor unit with a `fuel_price_column`,
-          burns a fuel with no ratio (`src/model/heat_rate_basis.jl`).""";
+    option("heat_rate_basis", "hhv", "Thermal units";
+        summary="Whether the unit tables give heat rates at the higher or the lower heating value.",
+        values=[
+            "`\"hhv\"`: the heat rates are at the higher heating value (HHV), and the run uses them as given",
+            """
+                `"lhv"`: the heat rates are at the lower heating value (LHV), and the run multiplies
+                each by its fuel's ratio of higher to lower heating value""",
+        ],
+        notes=[
+            """
+                The heat rates, in MMBtu per MWh, are `HeatRateLM_1` and `HeatRateLM_0` of
+                `thermal_config.csv` and of the neighbors' `thermal_config.csv`, and
+                `hydrogen_heat_rate` of `hydrogen_config.csv`.""",
+            """
+                ACORN's CO2 factors are per MMBtu at the higher heating value, and it takes every fuel
+                price to be per HHV MMBtu too, as U.S. fuel prices are quoted.""",
+            """
+                Use `"lhv"` for a sensitivity run on inputs whose basis is not stated. Each fuel-burning
+                unit's fuel use, fuel cost and CO2 per MWh then rise by its fuel's ratio, in the
+                dispatch and in every output.""",
+            """
+                The ratios are 1.108 for natural gas and renewable natural gas, 1.070 for fuel oil and
+                kerosene, 1.054 for coal and 1.183 for hydrogen.""",
+            """
+                A neighbor's unit with a constant cost (`COST_1`), a positive `HeatRateLM_1` and a fuel
+                that has a ratio has its `COST_1` multiplied too. Nuclear and biomass units are
+                unchanged.""",
+            """
+                With `"lhv"`, the run stops if one of New York's thermal units, or a neighbor's unit
+                with a `fuel_price_column`, burns a fuel with no ratio.""",
+            """
+                The [design note](design/options.md) gives the sources of the ratios and what is known
+                of the inputs' basis.""",
+        ],
         check=(v, s) -> (v in HEAT_RATE_BASES || error("heat_rate_basis must be \"hhv\" or \"lhv\""); v)),
-    option("ny_gas_fuel", "gas", "Thermal units", raw"""
-        `"gas"` (default) or `"rng"`, the fuel of New York's gas units (`FuelType` Natural Gas or NG in
-        `thermal_config.csv`). With `"rng"` they burn renewable natural gas at `rng_fuel_price` in every hour, in place
-        of their zone's gas price in `fuel_price_file`, with the same heat rates. `zonal.nc`, `unit_summary.csv` and
-        `co2_by_unit.csv` label their fuel `rng` and count their CO2 as biogenic, at EPA's 52.07 kg/MMBtu for biogas: in
-        `co2_biogenic_t`, not in `co2_t`. New York's hydrogen units keep the fuel that `hydrogen_fuel` sets, and the
-        neighbors' units keep theirs.""";
+    option("ny_gas_fuel", "gas", "Thermal units";
+        summary="The fuel that New York's gas units burn.",
+        values=[
+            "`\"gas\"`: natural gas, at the zone's gas price in `fuel_price_file`",
+            "`\"rng\"`: renewable natural gas (biogas upgraded to pipeline quality), at `rng_fuel_price` in every hour",
+        ],
+        needs="`\"rng\"` needs [`rng_fuel_price`](#rng_fuel_price).",
+        notes=[
+            """
+                The gas units are those with `FuelType` Natural Gas or NG in `thermal_config.csv`. Their
+                heat rates are the same with both fuels.""",
+            """
+                With `"rng"`, `zonal.nc`, `unit_summary.csv` and `co2_by_unit.csv` label their fuel
+                `rng` and count their CO2 as biogenic: in `co2_biogenic_t`, not in `co2_t`. The factor
+                is EPA's 52.07 kg/MMBtu for biogas.""",
+            """
+                New York's hydrogen units keep the fuel that [`hydrogen_fuel`](#hydrogen_fuel) sets, and
+                the neighbors' units keep theirs.""",
+        ],
         check=(v, s) -> (v in NY_GAS_FUELS || error("ny_gas_fuel must be \"gas\" or \"rng\", not $(repr(v))"); v)),
-    option("rng_fuel_price", nothing, "Thermal units", raw"""
-        the price of renewable natural gas, in $/MMBtu, the same in every hour, for New York's gas units. `ny_gas_fuel:
-        "rng"` needs it; a run with `ny_gas_fuel: "gas"` ignores it, with a warning.""";
+    option("rng_fuel_price", nothing, "Thermal units";
+        summary="The price of renewable natural gas for New York's gas units, in \$/MMBtu.",
+        shown="none",
+        values=[
+            "a positive number; the price is the same in every hour",
+        ],
+        notes=[
+            """
+                [`ny_gas_fuel: "rng"`](#ny_gas_fuel) needs it. A run with `ny_gas_fuel: "gas"` ignores
+                it, with a warning.""",
+        ],
         check=(v, s) -> (v === nothing || (v isa Real && !(v isa Bool) && v > 0) ||
                          error("rng_fuel_price must be a positive number (\$/MMBtu), not $(repr(v))"); v)),
 
     # --- Storage and hydro ---
-    option("storage_discharge_cost", 1.0, "Storage and hydro", raw"""
-        the cost of discharging storage, in $/MWh, standing for wear (default 1). Storage then cycles only when the
-        price difference between hours covers it, and charging and discharging in the same hour, which wastes energy,
-        always costs something.""";
+    option("storage_discharge_cost", 1.0, "Storage and hydro";
+        summary="The cost of discharging storage, in \$/MWh, standing for wear.",
+        values=[
+            "a number of at least 0",
+        ],
+        notes=[
+            "With a positive cost, storage cycles only when the price difference between hours covers it.",
+            "Charging and discharging in the same hour, which wastes energy, then always costs something.",
+            """
+                The run warns at 0 without [`storage_reservation`](#storage_reservation): a unit could
+                then charge and discharge in the same hour at no cost.""",
+        ],
         check=(v, s) -> (v isa Real && v >= 0 ||
                          error("storage_discharge_cost must be a non-negative number (\$/MWh)"); v)),
-    option("storage_reservation", false, "Storage and hydro", raw"""
-        `true` adds the binary variable that prevents a storage unit from charging and discharging in the same hour,
-        which makes every step a mixed-integer problem. Default `false`: with a positive `storage_discharge_cost` the
-        binaries are not needed, and every step is a linear problem unless `source_reservation` or
-        `thermal_formulation` adds binaries of its own.""";
+    option("storage_reservation", false, "Storage and hydro";
+        summary="Whether a storage unit is kept from charging and discharging in the same hour.",
+        values=[
+            "`false`: no such rule; a positive `storage_discharge_cost` makes it unnecessary",
+            """
+                `true`: an on/off variable per unit and hour allows only one of the two, which makes
+                every step a mixed-integer problem""",
+        ],
+        notes=[
+            """
+                A default run's steps are mixed-integer problems even with `false`, because
+                [`source_reservation`](#source_reservation) adds on/off variables.""",
+        ],
         check=(v, s) -> (v isa Bool || error("storage_reservation must be true or false"); v)),
-    option("hydro_energy_periods", false, "Storage and hydro", raw"""
-        `true` holds the large hydro units named in `hydro_periods_<YEAR>.csv` to an energy per period instead of an
-        hourly limit. The file has a `datetime` column and, per unit, the period of each hour (for the Niagara and St.
-        Lawrence plants, the 48 quarter-months of the year). A unit's energy in a period is its `hydro_<YEAR>.csv`
-        series times Pmax, summed over the period's hours; Pmax is raised to the unit's largest period mean when that
-        is higher. Before the simulation, each period's energy is split across its hours by peak shaving against New
-        York's net load (load less available wind and utility-scale solar). Each such unit is a `HydroTurbine` fed by
-        a `HydroReservoir` whose level is energy (HydroPowerSimulations' `HydroEnergyModelReservoir`). Each step's
-        share of a period flows into the reservoir in the step's first hour of that period, so a step can use the
-        energy that earlier steps of the period left unused but not the energy of later steps. In the last hour of each
-        period the reservoir empties, and whatever is left is spilled; it spills at no other time.
-        `hydro_energy_periods.csv` in the results lists each period's hours and energy; with
-        `results_detail: "full"`, `results.nc` holds the reservoirs' levels (MWh) in
-        `EnergyVariable__HydroReservoir_UC` and their spills (per unit of the 100 MW base) in
-        `WaterSpillageVariable__HydroReservoir_UC`. Default `false`: every large hydro unit is limited hour by hour by
-        its series.""";
+    option("hydro_energy_periods", false, "Storage and hydro";
+        summary="Limits large hydro plants by their energy per period instead of hour by hour.",
+        values=[
+            "`false`: each large hydro unit is limited in each hour by its series",
+            """
+                `true`: each unit named in `hydro_periods_<YEAR>.csv` can use a set amount of energy in each
+                period of the year, in whichever hours are best""",
+        ],
+        needs="""
+            With `true`: the series `hydro_periods_<YEAR>.csv`, with a `datetime` column and, per unit, the
+            period of each hour. For the Niagara and St. Lawrence plants, the year has 48 periods, four to each
+            month.""",
+        notes=[
+            """
+                A unit's energy in a period is its `hydro_<YEAR>.csv` series times its capacity, summed
+                over the period's hours. If a period's average output is above the unit's capacity,
+                the capacity is raised to that average.""",
+            """
+                A step can use the energy that earlier steps of the period left unused, but not the
+                energy of later steps.""",
+            "Whatever is left at the end of a period is spilled.",
+            "`hydro_energy_periods.csv` in the results lists each period's hours and energy.",
+            """
+                With `results_detail: "full"`, `results.nc` holds the reservoirs' levels
+                (`EnergyVariable__HydroReservoir_UC`, in MWh) and their spills
+                (`WaterSpillageVariable__HydroReservoir_UC`, per unit of the 100 MW base).""",
+            "The [design note](design/options.md) says how each period's energy is spread over the steps.",
+        ],
         check=(v, s) -> (v isa Bool || error("hydro_energy_periods must be true or false"); v),
         inputs=(v, o, run_dir) -> v ? [series("hydro_periods")] : Input[]),
 
     # --- Solver and steps ---
-    option("solver", "gurobi", "Solver and steps", raw"""
-        `"gurobi"` (default) or `"highs"`, in upper or lower case.""";
+    option("solver", "gurobi", "Solver and steps";
+        summary="The solver.",
+        values=[
+            "`\"gurobi\"`: Gurobi, which needs a license",
+            "`\"highs\"`: HiGHS, which needs none",
+        ],
+        notes=[
+            "Upper or lower case both work.",
+        ],
         check=(v, s) -> begin
             v = lowercase(v)
             v in ("gurobi", "highs") || error("solver must be \"gurobi\" or \"highs\"")
             v
         end),
-    option("mip_gap", 1e-2, "Solver and steps", raw"""
-        the solver's relative MIP gap (default 0.01).""";
+    option("mip_gap", 1e-2, "Solver and steps";
+        summary="The solver's relative gap for mixed-integer problems.",
+        values=[
+            "a number; the default is 1%",
+        ],
         check=(v, s) -> Float64(v)),
-    option("time_limit", 10000.0, "Solver and steps", raw"""
-        the solver's time limit for each step, in seconds (default 10000).""";
+    option("time_limit", 10000.0, "Solver and steps";
+        summary="The solver's time limit for each step, in seconds.",
+        values=[
+            "a number of seconds",
+        ],
         check=(v, s) -> Float64(v)),
-    option("threads", nothing, "Solver and steps", raw"""
-        the number of threads the solver uses (default: the solver's own)."""),
-    option("results_cache_mib", 128, "Solver and steps", raw"""
-        the size, in MiB, of PowerSimulations' results cache, the memory that keeps results already written to the
-        run's results file so they can be read back (default 128; PowerSimulations' own default is 1024). It sets how
-        many written results stay in memory, not how often results are written.""";
+    option("threads", nothing, "Solver and steps";
+        summary="The number of threads the solver uses.",
+        shown="none: the solver's own choice",
+        values=[
+            "a whole number",
+        ]),
+    option("results_cache_mib", 128, "Solver and steps";
+        summary="The memory that PowerSimulations uses to keep results it has already written, in MiB.",
+        values=[
+            "a whole number of at least 1; PowerSimulations' own default is 1024",
+        ],
+        notes=[
+            """
+                It sets how many written results stay in memory so that they can be read back, not how
+                often results are written.""",
+        ],
         check=(v, s) -> begin
             v isa Integer && v >= 1 ||
                 error("results_cache_mib must be a whole number of MiB, at least 1, not $(repr(v))")
             Int(v)
         end),
-    option("start_step", 1, "Solver and steps", raw"""
-        the first step to simulate, counting steps of `interval` hours from 1 January (default 1).""";
+    option("start_step", 1, "Solver and steps";
+        summary="The first step to simulate.",
+        values=[
+            "a whole number, counting steps of `interval` hours from 1 January",
+        ],
         check=(v, s) -> Int(v)),
-    option("max_steps", nothing, "Solver and steps", raw"""
-        the most steps to simulate from `start_step` (default: to the end of the year); with `start_step`, it
-        selects a window of the year."""),
-    option("overlap_days", 0, "Solver and steps", raw"""
-        n, a whole number of days from 0 to 31 (default 0); 24n must be a multiple of `interval` and at least
-        `horizon` - `interval` (otherwise the run stops and says how many days it needs). With n above 0, a year run on
-        its own, as when the years of a climate experiment run in parallel, starts n days before 1 January, on the last
-        n days of the previous year's series, and its last steps look ahead into the next year's series, both from the
-        run's series folder (`<name>_<YEAR - 1>.csv` and `<name>_<YEAR + 1>.csv`). The year then starts from the state
-        that these warm-up steps leave (storage levels, flexible demand's backlog and the other states that
-        PowerSimulations carries from one step to the next) instead of the initial values, and 31 December gets a step
-        of its own: with horizon 48 and interval 24 the year has 365 steps, where without the option it has 364 and
-        the outputs end at 30 December 23:00, since 31 December falls only in the last step's horizon. No step starts
-        after 31 December, since such a step cannot change the year's results; the next year's hours serve only as the
-        horizon of the year's last steps. Every output covers the year's hours only, and `timing.json` records the
-        overlap (`docs/outputs.md`).
-
-        If the folder has none of a neighboring year's seven core series (`hydro`, `wind`, `solar` and the four `load_`
-        series), as for the first or last year of a climate experiment, there is no overlap on that side: the run
-        prints a note and `timing.json` records null for that year. The run stops if the folder has some but not all
-        of them, or has all of them but lacks that year's file of another series the run reads (such as `tie_limits`
-        or `hydro_periods`). With `start_step` above 1, the simulation starts n days before the window, taking any of
-        those days that fall before 1 January from the previous year's series (or starting on 1 January if the folder
-        has none). The fuel prices, which one file gives for every weather year, wrap around: the days before
-        1 January take the file's December prices and the days after 31 December its January prices. With
-        `hydro_energy_periods`, each neighboring year's periods are numbered apart from the year's, so the previous
-        year's last quarter-month does not merge with the year's own, and the reservoirs still start the year empty.
-        Only the year's periods can raise a unit's Pmax, and an overlap period whose mean is above Pmax has its energy
-        cut to Pmax in each of its hours. Each flexible demand device's capacity and each `Shed_` unit's size are the
-        largest values over the overlap's hours and the year's.""";
+    option("max_steps", nothing, "Solver and steps";
+        summary="The most steps to simulate from `start_step`.",
+        shown="none: to the end of the year",
+        values=[
+            "a whole number",
+        ],
+        notes=[
+            """
+                With [`start_step`](#start_step), it selects a part of the year. `"max_steps": 3` runs
+                three days of `test_run`.""",
+        ]),
+    option("overlap_days", 0, "Solver and steps";
+        summary="Days of the previous year simulated first, so that the year starts from a realistic state.",
+        values=[
+            "a whole number n of days, from 0 to 31",
+        ],
+        needs="""
+            24n must be a multiple of `interval` and at least `horizon` - `interval`; otherwise the run stops and
+            says how many days it needs. The overlap uses the previous and next years' series in the run's series
+            folder (`<name>_<YEAR - 1>.csv` and `<name>_<YEAR + 1>.csv`). A year with no series there gives no
+            overlap on its side.""",
+        notes=[
+            """
+                Without it, the outputs do not cover the whole year. With `horizon` 48 and `interval` 24 they
+                cover 364 days and end at 30 December 23:00, because 31 December falls only in the last step's
+                look-ahead. With it and the next year's series, the last steps look ahead into that year, and the
+                outputs cover the full year, in 365 steps.""",
+            "Use it when each year runs on its own, as when years run in parallel.",
+            """
+                The run starts n days before 1 January, on the last n days of the previous year's
+                series. The year then starts from the storage levels, the flexible demand still owed and
+                the other states that these warm-up steps leave.""",
+            "Every output covers the year's hours only. `timing.json` records the overlap.",
+            """
+                If the folder has none of the previous or next year's seven core series (`hydro`, `wind`,
+                `solar` and the four `load_` series), there is no overlap on that side. The run prints a
+                note, and `timing.json` records null for that year.""",
+            """
+                The run stops if the folder has some but not all of those series, or lacks that year's
+                file of another series the run reads, such as `tie_limits`.""",
+            "With `start_step` above 1, the run starts n days before the part of the year it simulates.",
+            """
+                The fuel price file serves every weather year, so the days before 1 January take its
+                December prices and the days after 31 December its January prices.""",
+            "The [design note](design/options.md) covers `hydro_energy_periods` and flexible demand in the overlap.",
+        ],
         check=(v, s) -> check_overlap_days(v)),
-    option("warm_start", false, "Solver and steps", raw"""
-        `true` gives the solver the previous step's solution as a starting point. With HiGHS, that start discards the
-        basis HiGHS would otherwise reuse from the previous solve, which made each linear step 5 to 10 times slower.
-        Gurobi uses the start values (its `Start` attribute) only in mixed-integer problems; with them it was not
-        measured. Default `false`.""";
+    option("warm_start", false, "Solver and steps";
+        summary="Whether the solver starts each step from the previous step's solution.",
+        values=[
+            "`false`: no starting point is passed",
+            "`true`: the previous step's solution is the starting point",
+        ],
+        notes=[
+            """
+                With HiGHS, `true` made each linear step 5 to 10 times slower in tests.""",
+            "Gurobi uses the starting point only in mixed-integer problems. Its effect there has not been measured.",
+        ],
         check=(v, s) -> (v isa Bool || error("warm_start must be true or false"); v)),
 
     # --- Outputs ---
-    option("price_duals", false, "Outputs", raw"""
-        `true` records balance, branch and interface duals, adds each zone's hourly LMP to `zonal.nc`, and writes
-        `ptdf.csv` and `interface_branches.csv`; with `results_detail: "full"`, `scripts/nodal_prices.py` turns them
-        into hourly nodal and zonal prices. Default `false`."""),
-    option("results_detail", "zonal", "Outputs", raw"""
-        `"zonal"` (default) or `"full"`. Every run writes `zonal.nc` (hourly results by zone), `unit_summary.csv` and
-        ACORN's CSV files. `"full"` also writes PowerSimulations' own tables to `results.nc`, which
-        `scripts/nodal_prices.py` needs; for a year of a 2040 portfolio, `results.nc` takes about 37 MB.""";
+    option("price_duals", false, "Outputs";
+        summary="Whether the run records prices.",
+        values=[
+            "`false`: no prices",
+            "`true`: each zone's hourly price (its locational marginal price, LMP) is added to `zonal.nc`",
+        ],
+        notes=[
+            """
+                `true` also writes `ptdf.csv` and `interface_branches.csv`, the tables that turn the limits'
+                shadow prices into prices at each bus.""",
+            "With `results_detail: \"full\"`, `scripts/nodal_prices.py` turns them into hourly prices at each bus.",
+            "[Outputs](outputs.md) says how the prices are computed.",
+        ]),
+    option("results_detail", "zonal", "Outputs";
+        summary="How much of PowerSimulations' own results a run keeps.",
+        values=[
+            "`\"zonal\"`: `zonal.nc`, `unit_summary.csv` and ACORN's CSV files, which every run writes",
+            "`\"full\"`: also PowerSimulations' tables, in `results.nc`",
+        ],
+        notes=[
+            "`scripts/nodal_prices.py` needs `results.nc`.",
+            "For a year of a 2040 portfolio, `results.nc` takes about 37 MB.",
+        ],
         check=(v, s) -> (v in ("zonal", "full") || error("results_detail must be \"zonal\" or \"full\""); v)),
-    option("hydrogen_fuel", "hydrogen", "Outputs", raw"""
-        `"hydrogen"` (default) or `"rng"`, the fuel of the hydrogen units in the CO2 outputs: New York's and, with
-        `neighbors: "nodes"`, the neighbors' units with `FuelType` Hydrogen. With `"rng"` they burn renewable natural
-        gas: `zonal.nc` labels their fuel `rng`, as `co2_by_unit.csv` does for New York's units, and counts their CO2 as
-        biogenic, at EPA's 52.07 kg/MMBtu for biogas: in `co2_biogenic_t`, not in `co2_t`. The dispatch is the same
-        either way, except with `heat_rate_basis: "lhv"`, which converts the units' heat rates at the ratio of the fuel
-        they burn: 1.183 for hydrogen and 1.108 for renewable natural gas.""";
+    option("hydrogen_fuel", "hydrogen", "Outputs";
+        summary="The fuel that the hydrogen units burn, in the CO2 outputs.",
+        values=[
+            "`\"hydrogen\"`: hydrogen",
+            "`\"rng\"`: renewable natural gas, whose CO2 is counted as biogenic",
+        ],
+        notes=[
+            """
+                It applies to New York's hydrogen units and, with modeled neighbors, to the neighbors'
+                units with `FuelType` Hydrogen.""",
+            """
+                With `"rng"`, `zonal.nc` labels their fuel `rng`, as `co2_by_unit.csv` does for New
+                York's units. Their CO2 is in `co2_biogenic_t`, not in `co2_t`, at EPA's 52.07 kg/MMBtu
+                for biogas.""",
+            """
+                The dispatch is the same under both values, except with
+                [`heat_rate_basis: "lhv"`](#heat_rate_basis), which converts the units' heat rates at the
+                ratio of the fuel they burn: 1.183 for hydrogen and 1.108 for renewable natural gas.""",
+        ],
         check=(v, s) -> (v in HYDROGEN_FUELS || error("hydrogen_fuel must be \"hydrogen\" or \"rng\""); v)),
-    option("save_system", false, "Outputs", raw"""
-        `true` saves the PowerSystems System the run built, with its time series, in the year's folder:
-        `system.json`, `system_metadata.json` and `system_time_series_storage.h5`, about 36 MB for a year with
-        `neighbors: "nodes"`. `PowerSystems.System("system.json")` loads it, for analyses that need the run's network,
-        units and series without building them again, such as a resource adequacy assessment. `ACORN.build_system`
-        builds the System without simulating and, with `path`, saves it. Default `false`.""";
+    option("save_system", false, "Outputs";
+        summary="Whether the run saves the system it built, for use outside ACORN.",
+        values=[
+            "`false`: nothing is saved",
+            """
+                `true`: the grid as ACORN built it, with its units and hourly series, is saved in the year's
+                folder as a PowerSystems.jl `System`""",
+        ],
+        notes=[
+            """
+                The files are `system.json`, `system_metadata.json` and `system_time_series_storage.h5`,
+                about 36 MB for a year with modeled neighbors.""",
+            """
+                `PowerSystems.System("system.json")` loads it, for uses such as a resource adequacy study.""",
+            "`ACORN.build_system` builds the System without simulating and, with `path`, saves it.",
+        ],
         check=(v, s) -> (v isa Bool || error("save_system must be true or false"); v)),
 ]
 

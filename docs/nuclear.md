@@ -57,7 +57,7 @@ capacity, and leave `output_floor` at its default. A unit without a value runs a
 overrides the column.
 
 A unit with a minimum above 0 changes its output by at most its ramp limit from one hour to the next
-([`floor_ramp`](options.md)). A unit with no minimum has no ramp limit. `timing.json` lists each unit's minimum.
+([`floor_ramp`](options.md#floor_ramp)). A unit with no minimum has no ramp limit. `timing.json` lists each unit's minimum.
 
 With modeled neighbors, the neighbors' units take their minimum from `config/neighbors/thermal_config.csv`: the column
 `floor_practice` by default, and `floor_engineering` with `"output_floor": "engineering"`. A neighbor's unit without a
@@ -70,8 +70,8 @@ These settings need the default `thermal_formulation`, `"full_load_dispatch"`. T
 - **Refueling.** At full output all year, a unit produces about 6% more than the four reactors averaged from 2016 to
   2025. The model has no refueling schedule. A `floor_practice` below 1 does not add one: it lets a unit reduce its
   output, but doesn't make it.
-- **Forced outages and hot weather.** [`thermal_derating`](options.md) takes out capacity for forced outages, and
-  [`thermal_ratings`](options.md) set to `"temperature"` makes capacity follow the temperature. With either one, "full
+- **Forced outages and hot weather.** [`thermal_derating`](options.md#thermal_derating) takes out capacity for forced outages, and
+  [`thermal_ratings`](options.md#thermal_ratings) set to `"temperature"` makes capacity follow the temperature. With either one, "full
   output" means the capacity available in the hour.
 
 ## Sources
