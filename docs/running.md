@@ -56,7 +56,6 @@ docs/                        documentation and design notes
 scripts/                     run.jl, which runs the model, and the analysis of results folders
 batch/                       batch runs on SLURM clusters and AWS Batch
 tests/                       Python and Julia tests
-config.env, run_simulation*  the older run scripts (below)
 ```
 
 ## Set up a run
@@ -105,6 +104,30 @@ settings it used.
 
 The default solver, Gurobi, needs a license. HiGHS doesn't: use `solver=highs`.
 
+## Run several years at once
+
+Each year runs in its own Julia process, one at a time by default. `--jobs 8` runs eight at a time. The solver in each
+process may then use all of the computer's cores, so the processes compete for them. Set `threads` to give each solver a
+fixed number:
+
+```
+julia --project=. scripts/run.jl runs/my_run 1983-1990 --jobs 8 threads=2
+```
+
+These speeds were recorded in September 2026, with Gurobi on a computer with 12 cores:
+
+| Years at a time | Solver threads per year | Optimizations per minute, all years together | Compared with one year |
+|---|---|---|---|
+| 1 | 2 | 23.0 | 1.0 |
+| 4 | solver's own choice | 78.0 | 3.4 |
+| 4 | 2 | 82.0 | 3.6 |
+| 8 | solver's own choice | 109.7 | 4.8 |
+| 8 | 2 | 142.5 | 6.2 |
+| 12 | 2 | 158.7 | 6.9 |
+
+Two threads per solver are a good start, because Gurobi made little use of more in these runs. Every added year also
+needs its own memory. On this computer, going from 8 to 12 years at a time was 11% faster and took 50% more memory.
+
 ## Check a run before it starts
 
 ```
@@ -144,17 +167,8 @@ and `results`.
 also saves the System, which `PowerSystems.System("<file>.json")` loads. Keep the files it writes beside that one: the
 System needs them.
 
-## The older run scripts
-
-`run_simulation.sh` and `run_simulation_parallel.sh`, and their `.ps1` versions for Windows, are older ways to run the
-model. They read the run's name and climate from `config.env`. The shell versions need `jq`, and the parallel one also
-needs GNU parallel. `scripts/run.jl` does the same work without these tools.
-
-The option `-GurobiThreads` of `run_simulation_parallel.ps1` has no effect: it sets the environment variable
-`GUROBI_THREADS`, which the model does not read.
-
-`ACORN.run_script(<simulation.json>, <year>)` runs the model script in the current session. It takes the folders from
-the environment variables that `config.env` sets.
+`ACORN.run_script(<simulation.json>, <year>)` runs the model script in the current session, where its variables can
+replace yours. It takes the folders from environment variables, which [its description](../src/ACORN.jl) lists.
 
 ## Windows
 
