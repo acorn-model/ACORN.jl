@@ -109,12 +109,15 @@ end
     @test_throws "neighbors \"nodes\" needs \"zonal_shedding\": true" ACORN.read_options(
         config_with("neighbors" => "nodes", "zonal_shedding" => false))
     @test_throws "so external_buses can't be false" ACORN.read_options(config_with(nodes..., "external_buses" => false))
+    basic = "thermal_formulation" => "basic_dispatch"
     @test_throws "thermal_derating needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
-        config_with("thermal_derating" => 0.5))
+        config_with(basic, "thermal_derating" => 0.5))
     @test_throws "thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
-        config_with("thermal_ratings" => "temperature"))
+        config_with(basic, "thermal_ratings" => "temperature"))
     @test_throws "thermal_commitment \"fractional\" needs thermal_formulation" ACORN.read_options(
-        config_with("thermal_commitment" => "fractional"))
+        config_with(basic, "thermal_commitment" => "fractional"))
+    @test ACORN.read_options(config_with("thermal_commitment" => "fractional", "thermal_derating" => 0.5))[
+        "thermal_commitment"] == "fractional"
     @test_logs (:warn, r"^commitment_parameters applies only with thermal_commitment") ACORN.read_options(
         config_with("commitment_parameters" => "mine.csv"))
     # overlap_days against horizon and interval: with horizon 48 and interval 24 the last step needs 1 day
@@ -128,7 +131,8 @@ end
         config_with("storage_discharge_cost" => 0))
     @test_logs ACORN.read_options(config_with("storage_discharge_cost" => 0, "storage_reservation" => true))
     @test_logs (:warn, r"apply only to thermal_formulation \"full_load_dispatch\"") ACORN.read_options(
-        config_with("output_floor" => "none"))
+        config_with(basic, "output_floor" => "none"))
+    @test_logs ACORN.read_options(config_with("output_floor" => "none"))
     @test_logs (:warn, r"^zonal_shedding false with hard interface limits") ACORN.read_options(
         config_with("zonal_shedding" => false))
     @test_logs ACORN.read_options(config_with("zonal_shedding" => false, "internal_interface_slack" => true))

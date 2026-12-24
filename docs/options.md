@@ -189,25 +189,27 @@ Each optional key has the default given with it. `src/network_options.jl` descri
 
 ### Thermal units
 
-- `thermal_formulation`: `"basic_dispatch"` (default; every ThermalStandard unit, which includes the nuclear and
-  hydrogen units, runs at or above Pmin), `"dispatch_no_min"` (continuous, 0 to Pmax), `"basic_uc"` (on/off
-  binaries) or `"full_load_dispatch"` (below). Use one of the last three when units should be able to produce nothing
-  in some hours, such as a large gas fleet kept for reliability.
+- `thermal_formulation`: `"full_load_dispatch"` (default; below), `"basic_dispatch"` (every ThermalStandard unit, which
+  includes the nuclear and hydrogen units, runs at or above Pmin in every hour), `"dispatch_no_min"` (continuous, 0 to
+  Pmax) or `"basic_uc"` (on/off binaries).
   - `"full_load_dispatch"` runs each thermal unit without a floor from 0 to Pmax, as `"dispatch_no_min"` does, but
-    prices each MWh at the unit's heat rate at full output, `HeatRateLM_1 + HeatRateLM_0 / Pmax`, times its fuel
-    price, and the outputs count fuel and CO2 at that rate; the run stops if a unit's rate is not positive. Under
-    `"dispatch_no_min"`, the objective charges only `HeatRateLM_1`. Units that must keep running (nuclear, for now)
-    can be held at a floor (`output_floor`, `ny_output_floor`) with ramp limits (`floor_ramp`). Without
-    `thermal_commitment`, there are no start costs and no minimum up or down times (`src/model/full_load_dispatch.jl`).
+    prices each MWh at the unit's heat rate at full output, `HeatRateLM_1 + HeatRateLM_0 / Pmax`, times its fuel price,
+    and the outputs count fuel and CO2 at that rate; the run stops if a unit's rate is not positive. Under
+    `"dispatch_no_min"`, the objective charges only `HeatRateLM_1`. Units that must keep running (nuclear, for now) are
+    held at a floor (`output_floor`, `ny_output_floor`) with ramp limits (`floor_ramp`). It is the only formulation
+    with floors, `thermal_derating`, `thermal_ratings` and `thermal_commitment`. Without `thermal_commitment`, there
+    are no start costs and no minimum up or down times (`src/model/full_load_dispatch.jl`).
 - `output_floor`, with `"full_load_dispatch"`: `"practice"` (default), `"engineering"` or `"none"`. A unit's floor, the
   smallest fraction of its Pmax that it produces in any hour, is its value in the column `floor_practice` or
-  `floor_engineering` of `nuclear_config.csv` (unless `ny_output_floor` is set) or the neighbors' `thermal_config.csv`;
-  a table without the column, or an empty cell, gives no floor. The practice floor is the output a plant runs at in
-  operation: its available capacity (an availability factor below 1, for refueling outages) less any output it can
-  shed while still running. The engineering floor, the lowest output a unit can hold, is for sensitivity runs. Which
-  to use is a modeling choice: the PTDF and the interfaces model the network, so a floor binds only in hours when a
-  surplus of other supply reaches the unit with no binding constraint between them. Each nonzero floor in a run's
-  tables needs its source cited beside it, in a source column or the run's README.
+  `floor_engineering` of `nuclear_config.csv` (unless `ny_output_floor` is set) or the neighbors' `thermal_config.csv`.
+  Without a value there, a New York nuclear unit runs at full output with `"practice"` and at 50% of its Pmax or more
+  with `"engineering"`, and a neighbor's unit has no floor. docs/nuclear.md gives the reasons and the sources, and says
+  when to choose a lower floor. The practice floor is the output a plant runs at in operation: its available capacity
+  (an availability factor below 1, for refueling outages) less any output it can shed while still running. The
+  engineering floor, the lowest output a unit can hold, is for sensitivity runs. Which to use is a modeling choice: the
+  PTDF and the interfaces model the network, so a floor binds only in hours when a surplus of other supply reaches the
+  unit with no binding constraint between them. Each nonzero floor in a run's tables needs its source cited beside it,
+  in a source column or the run's README.
 - `ny_output_floor`, with `"full_load_dispatch"`: a number from 0 to 1, the floor of every New York nuclear unit (each
   row of `nuclear_config.csv`) as a fraction of its Pmax, in place of `output_floor`'s column; 0 gives them no floor.
   With `neighbors: "nodes"`, the units of ISO-NE, PJM and IESO keep their floors from `output_floor`'s column. A

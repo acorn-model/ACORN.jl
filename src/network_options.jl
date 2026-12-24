@@ -24,7 +24,7 @@
 #   tie_hurdle                $/MWh (0*)            with neighbors "nodes", a cost on the net flow between New York and
 #                             each neighbor (ISO-NE, PJM, IESO) in either direction, so that a region that is shedding
 #                             keeps its own power (add_tie_hurdle! in neighbors.jl)
-#   thermal_formulation       "basic_dispatch"* | "dispatch_no_min" | "basic_uc" | "full_load_dispatch"
+#   thermal_formulation       "full_load_dispatch"* | "basic_dispatch" | "dispatch_no_min" | "basic_uc"
 #   output_floor              "practice"* | "engineering" | "none"  with full_load_dispatch, the column
 #                             floor_<output_floor> of nuclear_config.csv and the neighbors' thermal_config.csv that
 #                             gives the units' floors (fractions of Pmax; src/model/full_load_dispatch.jl)

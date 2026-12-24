@@ -26,6 +26,7 @@ const COPIED = ["index.md" => "README.md",
                 "options.md" => joinpath("docs", "options.md"),
                 "outputs.md" => joinpath("docs", "outputs.md"),
                 "batch.md" => joinpath("batch", "README.md"),
+                "nuclear.md" => joinpath("docs", "nuclear.md"),
                 "neighbors.md" => joinpath("docs", "neighbors.md"),
                 "package.md" => joinpath("docs", "package.md")]
 
@@ -110,6 +111,7 @@ makedocs(;
            "User guide" => ["Running ACORN" => "running.md",
                             "Inputs" => "inputs.md",
                             "Options" => "options.md",
+                            "Nuclear output" => "nuclear.md",
                             "Outputs" => "outputs.md",
                             "Batch runs" => "batch.md"],
            "Design notes" => ["Neighbors as load and generators" => "neighbors.md",

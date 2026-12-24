@@ -124,7 +124,8 @@ These are the main keys of `simulation.json`; [docs/options.md](docs/options.md)
 | `neighbors` | `"sources"` | `"nodes"` represents ISO-NE, PJM and IESO by their own load and generators |
 | `internal_interface_slack` | `false` | `true` lets flows exceed the limits of New York's interfaces, at a penalty |
 | `zonal_shedding` | `true` | lets energy go unserved at each load bus; `neighbors: "nodes"` needs it |
-| `thermal_formulation` | `"basic_dispatch"` | thermal units run at or above Pmin; docs/options.md gives the alternatives |
+| `thermal_formulation` | `"full_load_dispatch"` | thermal units run anywhere from 0 to full output; docs/options.md gives the alternatives |
+| `ny_output_floor` | full output | the least that New York's nuclear units produce, as a fraction of their capacity ([why](docs/nuclear.md)) |
 | `flexible_demand` | on | lets 20% of EV load move up to 6 hours earlier or later, and 10% of heat-pump load 4 hours |
 | `hydro_energy_periods` | `false` | `true` limits large hydro's energy per period (a quarter-month) instead of hourly |
 | `transmission_ratings` | `"static"` | `"dynamic"` scales interface and line limits by hourly, weather-dependent ratings |
