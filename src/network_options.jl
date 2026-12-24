@@ -17,10 +17,10 @@
 #                             (attach_source_schedules!). The other Sources are unchanged
 #   cut_scheduled_exports     true | false*         with source_schedules "fixed", lets the model cut a scheduled export
 #                             at half of load_shed_penalty (add_export_cuts!)
-#   internal_interface_slack  true* | false         false makes IF_1..IF_16 hard limits (corridors keep slack)
+#   internal_interface_slack  true | false*         false makes IF_1..IF_16 hard limits (corridors keep slack)
 #   interface_penalty         $/MWh                 cost of an interface slack. Unset: load_shed_penalty applied to a
 #                             per-unit slack, i.e. load_shed_penalty / base_power $/MWh
-#   zonal_shedding            true | false*         a Shed_<bus> unit at every load bus, cost load_shed_penalty $/MWh
+#   zonal_shedding            true* | false         a Shed_<bus> unit at every load bus, cost load_shed_penalty $/MWh
 #   tie_hurdle                $/MWh (0*)            with neighbors "nodes", a cost on the net flow between New York and
 #                             each neighbor (ISO-NE, PJM, IESO) in either direction, so that a region that is shedding
 #                             keeps its own power (add_tie_hurdle! in neighbors.jl)

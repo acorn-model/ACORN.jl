@@ -79,10 +79,12 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   `interfaceflow_limits.csv`, the run uses the table's and warns. A file, with the columns and interfaces of
   `interfaceflow_limits.csv` and each `rating_lb` at most 0 and `rating_ub` at least 0, replaces that file's limits;
   `"interfaceflow_limits.csv"` keeps them, as ACORN 1.2 did. GenXTools writes such a file from a GenX solution.
-- `internal_interface_slack`: `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack.
-  Default `true`.
-- `interface_penalty`: the cost of interface slack, in $/MWh. Without it, `load_shed_penalty` is applied to a per-unit
-  slack, so an overload costs `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`).
+- `internal_interface_slack`: `false` (default): the limits of `IF_1` to `IF_16` hold in every hour, and load that they
+  keep from being met goes unserved in its zone (`zonal_shedding`). `true`: a flow can exceed its limit, at the cost
+  that `interface_penalty` sets. The import corridors can be exceeded at that cost under either value.
+- `interface_penalty`: the cost of exceeding an interface's limit, in $/MWh, where `internal_interface_slack` or an
+  import corridor allows it. Without it, `load_shed_penalty` is applied to a per-unit overload, which then costs
+  `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`), far less than unserved load.
 - `external_buses`: `false` (default) or `true`, for `neighbors: "sources"`; `"nodes"` always builds the external
   buses. `true` builds the ISO-NE, PJM and IESO buses, the branches to them and the corridors, as britols/sienna_ny
   does. Nothing is injected at those buses when the Sources sit on New York's, so their branches carry only loop flow
@@ -179,10 +181,11 @@ Each optional key has the default given with it. `src/network_options.jl` descri
   costs 0.01 $/MWh (`FLEX_SHIFT_COST`), so that the model does not move load between hours of equal cost.
   `src/flexible_demand.jl` gives the formulation; `flexible_demand.csv` in the results lists the flexible devices, one
   per load bus and component, with the energy each shifted.
-- `zonal_shedding`: `true` adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go
-  unserved inside a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds at
-  most its bus's load, after flexible demand has moved any. The `Shed_` units appear among the ThermalStandard
-  results. Default `false`.
+- `zonal_shedding`: `true` (default) adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load
+  can go unserved inside a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds
+  at most its bus's load, after flexible demand has moved any. The `Shed_` units appear among the ThermalStandard
+  results. With `false`, unserved load falls to the PTDF reference bus, whatever zone it is in. Hard interface limits
+  (`internal_interface_slack: false`) can then leave a step without a solution.
 
 ### Thermal units
 
