@@ -1,96 +1,133 @@
 # ACORN.jl
 
-**ACORN (A Climate-informed Operational Reliability Network)**
+ACORN (A Climate-informed Operational Reliability Network) is an hourly production-cost model of New York State's
+power grid, written in Julia on the [Sienna](https://github.com/Sienna-Platform) packages. Given a set of generators
+and storage units (a portfolio), a network and one year of weather, it simulates the least-cost operation of the
+grid, day by day, through that year.
 
-ACORN.jl is the Sienna implementation of ACORN, an hourly production-cost model of the New York State grid, written
-in Julia.
+ACORN is built for questions such as:
 
-## Purpose
+- How often, where and for how long does a portfolio leave load unserved across many weather years?
+- Which transmission limits bind in those hours, and how much wind, solar and hydro energy is curtailed?
+- How much do the results depend on imports from the neighboring systems, and on shortages there?
+- How do heat and cold change the results through load, line ratings and thermal units' capacity and outages?
+- What are the emissions, the costs and, as an option, the hourly prices in each zone?
 
-ACORN simulates the operation of New York's grid one weather year at a time. For a given fleet of generators and storage
-and a given network, it finds the least-cost hourly dispatch for that year's load and wind, solar and hydro output,
-solving a sequence of optimization problems on a rolling horizon with PowerSimulations.jl. It represents New York's
-transmission system by a reduced network, with a DC power flow and limits on the flows between zones. The neighboring
-systems (ISO-NE, PJM, IESO and Hydro-Québec) supply imports at fixed prices and take exports, up to their tie limits; as
-an option, ISO-NE, PJM and IESO are instead modeled by their own load and generators. The results give unserved energy,
-generation by type, storage, flows on interfaces and ties, curtailment, CO2 and, as an option, prices, by zone and by
-unit.
+## The system
 
-ACORN builds on [nygrid2sienna](https://github.com/NatLabRockies/nygrid2sienna).
+ACORN covers the 11 zones of the New York Independent System Operator (NYISO), A to K, on a reduced network of 46
+buses. Power follows a DC power flow. Lines inside New York have no limits of their own. Flows inside the state are
+limited on 15 interfaces, each a group of lines between zones, at NYISO's transfer limits.
 
-## Journal reference
+![The buses and lines of ACORN's network, by zone, with the neighboring systems](docs/assets/network_map.png)
 
-None yet.
+The map shows the network of the example run, with the buses where the network data puts them. The reduced network
+is an equivalent of the grid, so its lines are not the actual transmission lines.
 
-## Data reference
+New York trades with four neighbors: New England (ISO-NE), PJM, Ontario (IESO) and Hydro-Québec. The option
+`neighbors` sets how ISO-NE, PJM and Ontario are represented:
 
-The repository includes one example run (`runs/test_run`) and the series for one weather year (1983, in
-`time_series/historical/`). The series for other years and for the future climate scenarios come from outside the
-repository. [docs/inputs.md](docs/inputs.md) describes each input and its source.
+- `"sources"`, the default, is fixed-price trade. Each neighbor sells imports at a set price and takes exports, up to
+  the limits of its ties.
+- `"nodes"` is modeled neighbors. Each of the three has its own load, generators and storage on its own buses, and
+  the model dispatches them together with New York's.
 
-- Network, generators and load: nygrid2sienna, a translation into Sienna of the Anderson Energy Lab's
-  [NYgrid](https://github.com/AndersonEnergyLab-Cornell/NYgrid) model. `THIRD_PARTY_NOTICES.md` lists the code and
-  data taken from them.
-- Climate scenarios and weather, used by the load model and for the transmission ratings: Jones, A. D., Rastogi, D.,
-  Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P., and Rice, J. S. (2022). IM3/HyperFACETS
-  Thermodynamic Global Warming (TGW) Simulation Datasets [Data set]. https://doi.org/10.57931/1885756
-- Temperature: TGW is too cold in winter, so its temperatures are corrected to the ERA5 reanalysis for the load model
-  and the thermal units' outage rates, with the scripts of
-  [temperature-correction](https://github.com/acorn-model/temperature-correction). The transmission ratings use TGW's
-  own temperatures.
-- Load and renewable series: the 1983 example series come from britols/sienna_ny. For other years,
-  [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl), a separate package, writes the baseline,
-  residential, commercial and EV load.
+Under either value, trade with Hydro-Québec is at a fixed price, or follows an hourly schedule if you give one.
+[Neighbors](docs/neighbors.md) compares the two values of `neighbors`.
 
-## Installation
+## What drives it
 
-### Dependencies
+One weather year, observed or from a climate simulation, sets a run's hourly inputs:
 
-| Package | Version | Repository Link | DOI |
-|-------|---------|-----------------|-----|
-| Julia | 1.12 | https://julialang.org | -- |
-| PowerSystems.jl | 5.5.0 | https://github.com/Sienna-Platform/PowerSystems.jl | -- |
-| PowerSimulations.jl | 0.33.5 | https://github.com/Sienna-Platform/PowerSimulations.jl | -- |
-| HydroPowerSimulations.jl | 0.14.3 | https://github.com/Sienna-Platform/HydroPowerSimulations.jl | -- |
-| StorageSystemsSimulations.jl | 0.15.1 | https://github.com/Sienna-Platform/StorageSystemsSimulations.jl | -- |
-| Gurobi.jl (Gurobi 13.0.2) | 1.9.2 | https://github.com/jump-dev/Gurobi.jl | -- |
-| HiGHS.jl | 1.22.2 | https://github.com/jump-dev/HiGHS.jl | -- |
+| Input | Depends on | Made by |
+|---|---|---|
+| Load, by zone | temperature | [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) |
+| Wind and solar output | wind speed and sunlight | [RenewableCF.jl](https://github.com/acorn-model/RenewableCF.jl) |
+| Hydro output | river flow | an hourly series for each plant, from outside ACORN |
+| Line and interface ratings (optional) | air temperature, wind and sunlight | `preprocessing/make_ratings.py` |
+| Thermal units' capacity and outage rates (optional) | air temperature | ACORN, from an hourly temperature series |
 
-`Manifest.toml` locks every Julia package. Gurobi needs a license; HiGHS needs none. The preprocessing and analysis
-scripts need Python 3.12 or later with [uv](https://docs.astral.sh/uv/) (`uv.lock` locks their packages).
+The portfolio and the network are tables in a run folder. You can write them by hand, or build them from a GenX
+capacity-expansion solution with [GenXTools.jl](https://github.com/acorn-model/GenXTools.jl). ACORN does not choose
+what to build.
 
-### Instructions
+The repository holds one example run (`runs/test_run`) and the series for one weather year, 1983, which come from
+britols/sienna_ny, an earlier version of this model. Series for other years and for future climates come from outside
+the repository. [Inputs](docs/inputs.md) describes each table and series and its source.
 
-If you have a Gurobi license, save `gurobi.lic` in your home directory. Then:
+![From a weather year and a portfolio to a run's inputs, its optimization and its results](docs/assets/workflow.svg)
+
+## What the optimization does
+
+ACORN solves one optimization per day, with PowerSimulations.jl. Each daily optimization is a step. It chooses the
+hourly output of every unit over the next 48 hours at the lowest cost, which includes fuel, imports and penalties. The
+48 hours and the daily step are the example's settings (`horizon` and `interval`).
+
+Each optimization must keep the flow on each interface and each tie within its limit, and respect each unit's limits,
+such as a storage unit's energy and a hydro plant's available water. By default these limits always hold.
+
+It can miss two other targets, at a penalty:
+
+- the load: load that cannot be met goes unserved at the bus where it is;
+- the reserves: 5% of New York's load, and 10% of its available wind and solar output.
+
+The option `internal_interface_slack` instead lets a flow exceed an interface limit at a penalty.
+
+The model keeps the first 24 hours of each solution and then moves one day ahead. This is a rolling horizon. The
+second day is there so that the first day's decisions account for the next day, and its results are discarded. The
+next step starts from the storage levels that the last one left.
+
+Each year runs on its own, so years can run in parallel.
+
+## What comes out
+
+Each year's results go to one folder:
+
+- `zonal.nc`: hourly results by zone, such as generation by type, storage, load, flows, unserved energy, curtailment,
+  CO2 and costs, and prices with the option `price_duals`;
+- `unit_summary.csv`: each unit's totals for the year;
+- CSV files of the flows on lines, interfaces and ties, unserved energy, curtailment and CO2 by unit.
+
+Scripts in `scripts/` then compare runs, summarize prices and assign emissions to the power New York consumes. One
+computes how much supply New York City would have to spare after two outages, one after the other (its transmission
+security margin; [Analysis scripts](docs/analysis.md)). [Outputs](docs/outputs.md) says which file answers which
+question.
+
+## What it does not model
+
+- Investment. The portfolio is an input.
+- Voltage, reactive power and transmission losses. The network is a DC power flow on a reduced network.
+- Forecast errors. Each optimization is given the actual weather of its whole horizon.
+- Unit commitment and forced outages, unless you turn on the options `thermal_commitment` and `thermal_derating`.
+- Refueling outages. New York's nuclear units run at full output all year, unless you set a lower minimum
+  ([Nuclear output](docs/nuclear.md)).
+- Transmission limits inside the neighbors, except between PJM's two regions, and the generators behind
+  Hydro-Québec's ties.
+- Leap days. Every year's series have 8,760 hours. With the example's settings, the outputs end on 30 December.
+  The option `overlap_days` extends them to 31 December if you have the next year's series, which the repository does
+  not hold.
+
+A comparison of ACORN's results with historical operations is not published yet.
+
+## Run the example
+
+Install Julia 1.12, then:
 
 ```
 git clone https://github.com/acorn-model/ACORN.jl.git
 cd ACORN.jl
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
-uv sync   # only for the Python tools: preprocessing and analysis scripts
 ```
 
-The load model is the separate package [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl),
-installed on its own; its README shows how it writes ACORN's load files. Releases up to v0.6.0 include it as the
-submodule `ny-load-model/`; to use one, check out its tag and then the submodule:
-`git checkout v0.6.0 && git submodule update --init`.
-
-The Julia tests are the scripts `tests/test_*.jl`, run one at a time (`julia --project=. tests/test_floors.jl`). The
-Python tests run with `uv run --with pytest pytest tests`.
-
-## Getting Started
-
-### Run the example
-
-`runs/test_run` is an example of a future New York system. The repository holds the hourly series of one weather year,
+The example, `runs/test_run`, is a future New York system. The repository holds the hourly series of one weather year,
 1983. To run its first seven days with the free solver HiGHS:
 
 ```
 julia --project=. scripts/run.jl runs/test_run 1983 solver=highs max_steps=7
 ```
 
-The results are written to `runs/test_run/output/historical/1983/`. Any [option](docs/options.md) can be set the same
-way, as `option=value`. Without `max_steps`, the whole year runs. Without `solver`, ACORN uses Gurobi.
+The results are in `runs/test_run/output/historical/1983/`. Any [option](docs/options.md) can be set the same way, as
+`option=value`. Without `max_steps`, the whole year runs. Without `solver`, ACORN uses Gurobi, which needs a license.
 
 From Julia, started in the repository root with `julia --project=.`:
 
@@ -99,94 +136,37 @@ import ACORN
 results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
 ```
 
-[docs/running.md](docs/running.md) covers several years at a time, checking a run before it starts, and batch runs.
+To set up your own run, copy `runs/test_run/config` and `runs/test_run/simulation.json` to a new folder,
+`runs/<name>`, edit them, and give that folder to the same command. [Running ACORN](docs/running.md) covers several
+years at a time and checking a run before it starts.
 
-### Set up a run
+## Documentation
 
-Copy `runs/test_run/config` and `runs/test_run/simulation.json` to a new folder, `runs/<name>`, and edit:
+The [documentation site](https://acorn-model.github.io/ACORN.jl/) holds these pages and the API reference.
 
-- `config/gen/`: the generators and storage;
-- `config/grid/`: the network, interfaces and ties;
-- `config/load/`: how each load component is spread over the buses;
-- `simulation.json`: the weather years to simulate and the options (below).
+- [Tutorial](docs/tutorial.md): three days of the example run from Julia, from checking its inputs to reading its
+  results.
+- [Running ACORN](docs/running.md): installation, setting up a run, and running it from the shell or from Julia.
+- [Inputs](docs/inputs.md): the run folder, the network, fuel prices, the hourly series and their sources.
+- [Options](docs/options.md): every key of `simulation.json`.
+- [Outputs](docs/outputs.md): the results files, and [`zonal.nc`](docs/zonal.md), the hourly results by zone.
+- [Analysis scripts](docs/analysis.md): comparing runs, prices, emissions accounting and the security margin.
+- [Nuclear output](docs/nuclear.md): why New York's nuclear units run at full output by default, and how to change it.
+- [Neighbors](docs/neighbors.md): fixed-price trade and modeled neighbors.
+- [Batch runs](batch/README.md): many years and scenarios on SLURM clusters and AWS Batch.
+- Design notes, in `docs/design/`: the reasoning behind the [options](docs/design/options.md), the
+  [neighbors](docs/design/neighbors.md) and the [outputs](docs/design/outputs.md), and the plan for the
+  [package](docs/design/package.md).
 
-Then run it with `julia --project=. scripts/run.jl runs/<name>`.
+## Sources and license
 
-The hourly series go in `time_series/<climate>/` (`historical` by default), one file per series and year.
-[docs/inputs.md](docs/inputs.md) describes every table and series.
-[ny-energy-transition](https://github.com/acorn-model/ny-energy-transition) builds runs and their series from GenX
-capacity-expansion solutions.
+ACORN builds on [nygrid2sienna](https://github.com/NatLabRockies/nygrid2sienna), a translation into Sienna of the
+Anderson Energy Lab's [NYgrid](https://github.com/AndersonEnergyLab-Cornell/NYgrid) model. The climate scenarios are
+the IM3/HyperFACETS Thermodynamic Global Warming (TGW) simulations (Jones et al. 2022,
+https://doi.org/10.57931/1885756). [Inputs](docs/inputs.md) lists every source.
 
-### Options
-
-These are the main keys of `simulation.json`; [docs/options.md](docs/options.md) describes all of them.
-`runs/test_run/simulation.json` sets every required key, including `base_power` and `fuel_price_file`.
-
-| Key | Default | What it sets |
-|---|---|---|
-| `sim_years` | required | the years to simulate: `1983`, `[1994, 2012]` or `{"start": 1982, "end": 2018}` |
-| `horizon` | required | the hours each optimization looks ahead (48 in `test_run`) |
-| `interval` | required | the hours between the starts of successive optimizations (24 in `test_run`) |
-| `load_scaling` | required | multipliers for the four load components: baseline, residential, commercial and EV |
-| `interconnect_prices` | required | the price of imports from each neighbor, in $/MWh |
-| `load_shed_penalty` | required | the cost of unserved energy at the `Shed_` units (`zonal_shedding`), in $/MWh |
-| `neighbors` | `"sources"` | `"nodes"` represents ISO-NE, PJM and IESO by their own load and generators |
-| `internal_interface_slack` | `false` | `true` lets flows exceed the limits of New York's interfaces, at a penalty |
-| `zonal_shedding` | `true` | lets energy go unserved at each load bus; `neighbors: "nodes"` needs it |
-| `thermal_formulation` | `"full_load_dispatch"` | thermal units run anywhere from 0 to full output; docs/options.md gives the alternatives |
-| `ny_output_floor` | full output | the least that New York's nuclear units produce, as a fraction of their capacity ([why](docs/nuclear.md)) |
-| `flexible_demand` | on | lets 20% of EV load move up to 6 hours earlier or later, and 10% of heat-pump load 4 hours |
-| `hydro_energy_periods` | `false` | `true` limits large hydro's energy per period (a quarter-month) instead of hourly |
-| `transmission_ratings` | `"static"` | `"dynamic"` scales interface and line limits by hourly, weather-dependent ratings |
-| `interface_limits` | `"rna2026"` | interface limits from NYISO's 2026 or 2020 Reliability Needs Assessment, or a file |
-| `tie_limits` | `"rna2026"` | the limits of the ties to ISO-NE, PJM and IESO, from the same assessments or a file |
-| `overlap_days` | `0` | days of the previous year run first, so the year starts from a warmed-up state |
-| `hydrogen_fuel` | `"hydrogen"` | `"rng"` counts the hydrogen units' fuel as renewable natural gas in the CO2 outputs |
-| `ny_gas_fuel` | `"gas"` | `"rng"` has New York's gas units burn renewable natural gas at `rng_fuel_price` ($/MMBtu) |
-| `price_duals` | `false` | `true` records each zone's hourly price (LMP) |
-| `results_detail` | `"zonal"` | `"full"` also writes PowerSimulations' own result tables |
-| `solver` | `"gurobi"` | or `"highs"` |
-
-### Outputs
-
-Each year's results are in `runs/<name>/output/<climate>/<year>/`:
-
-- `zonal.nc`: hourly results by zone, such as generation by type, storage, load, flows, unserved energy, CO2 and costs;
-- `unit_summary.csv`: each unit's totals for the year;
-- CSV files of the flows on branches, interfaces and ties, unserved energy, curtailment and CO2 by unit;
-- `timing.json`: the run's settings and solve times, and the results schema version.
-
-[docs/outputs.md](docs/outputs.md) describes every file.
-
-### Further documentation
-
-The [documentation site](https://acorn-model.github.io/ACORN.jl/) holds these pages and the package's
-docstrings.
-
-- [docs/tutorial.md](docs/tutorial.md): three days of the example run from Julia, from checking its options and input
-  files to querying its results;
-- [docs/options.md](docs/options.md): every `simulation.json` key;
-- [docs/inputs.md](docs/inputs.md): run folders, network, fuel prices, time series and data sources;
-- [docs/running.md](docs/running.md): the run scripts, Windows, batch runs, analysis scripts and known issues;
-- [docs/outputs.md](docs/outputs.md): the results files;
-- [docs/neighbors.md](docs/neighbors.md): the neighbors as load and generators, with the decisions behind them;
-- [batch/README.md](batch/README.md): batch runs on SLURM clusters and AWS Batch;
-- [docs/design/package.md](docs/design/package.md): design note on ACORN as a package that extends Sienna.
-
-## Contribution Guidelines
-
-To report a bug or propose a change, open an issue or a pull request at
+There is no journal reference yet. To report a bug or propose a change, open an issue or a pull request at
 https://github.com/acorn-model/ACORN.jl.
-
-## API Reference
-
-The documentation site's API page lists the docstrings of the package `ACORN`. The model script,
-`src/FULL_SIMULATION.jl`, builds and solves a year; its own functions are documented in its source files, where the
-docstrings in `src/post_process.jl` describe the output files and those in `src/network_options.jl` the network
-options. Each script in `preprocessing/`, `scripts/` and `batch/` gives its usage in its docstring or header.
-`docs/make.jl` builds the site; its header gives the commands.
-
-## License
 
 ACORN.jl is licensed under the BSD 3-Clause License (`LICENSE`). The code and data taken from nygrid2sienna and NYgrid
 keep their own licenses, listed in `THIRD_PARTY_NOTICES.md`.

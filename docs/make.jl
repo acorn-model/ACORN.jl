@@ -5,9 +5,9 @@
 #     julia --project=docs docs/make.jl
 #
 # and open docs/build/index.html. The pages stay where they are (README.md, docs/*.md, docs/design/*.md and
-# batch/README.md), so that they read the same on GitHub; this script copies them into docs/src, which git ignores, and
-# writes the site to docs/build. On GitHub Actions (.github/workflows/docs.yml) it also publishes the site to the
-# gh-pages branch.
+# batch/README.md), so that they read the same on GitHub; this script copies them and docs/assets into docs/src, which
+# git ignores, and writes the site to docs/build. On GitHub Actions (.github/workflows/docs.yml) it also publishes the
+# site to the gh-pages branch.
 
 # ACORN and its dependencies load from the repository's environment, whose Manifest sets the versions of the Sienna
 # packages (Project.toml has no upper bounds on them); Documenter loads from this folder's environment.
@@ -120,6 +120,7 @@ Public = false
 rm(SRC; recursive=true, force=true)
 mkpath(SRC)
 foreach(p -> copy_page(p...), COPIED)
+cp(joinpath(@__DIR__, "assets"), joinpath(SRC, "assets"))
 write(joinpath(SRC, "api.md"), API)
 
 makedocs(;
