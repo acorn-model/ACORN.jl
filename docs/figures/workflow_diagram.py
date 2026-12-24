@@ -50,7 +50,7 @@ box(20, 440, 180, 118, "given", "A portfolio",
 
 series = [
     ("Load by zone", ["four components, each scaled"], "NYLoadModel.jl"),
-    ("Wind and solar output", ["hourly capacity factors by unit"], "RenewableCF.jl"),
+    ("Wind and solar output", ["hourly capacity factors by unit"], "GridWeather.jl"),
     ("Hydro output", ["hourly, or energy per period"], "a series for each plant"),
     ("Line and interface ratings", ["optional, hourly"], "preprocessing/make_ratings.py"),
     ("Thermal capacity and outages", ["optional, by air temperature"], "an hourly temperature series"),

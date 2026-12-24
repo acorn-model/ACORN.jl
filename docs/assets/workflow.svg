@@ -29,7 +29,7 @@
 <rect x="240" y="132" width="270" height="72" rx="8" fill="#D6ECF8" stroke="#444444"/>
 <text x="252" y="154" font-weight="bold" fill="#111111">Wind and solar output</text>
 <text x="252" y="172" fill="#111111">hourly capacity factors by unit</text>
-<text x="252" y="190" font-style="italic" fill="#444444">RenewableCF.jl</text>
+<text x="252" y="190" font-style="italic" fill="#444444">GridWeather.jl</text>
 <line x1="200" y1="109" x2="238" y2="168" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
 <line x1="510" y1="168" x2="558" y2="278.2" stroke="#444444" stroke-width="1.5" marker-end="url(#head)"/>
 <rect x="240" y="214" width="270" height="72" rx="8" fill="#D6ECF8" stroke="#444444"/>

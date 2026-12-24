@@ -8,7 +8,7 @@ set up the optimization in Sienna, with a default setup for New York.
 New York is the only region for now; making the package independent of region comes later. This note maps the current
 code onto that package, records what the pinned Sienna versions already provide, and sets the order of work.
 
-ACORN is the power-system model. It takes the plant mix, operating data and climate inputs. RenewableCF makes
+ACORN is the power-system model. It takes the plant mix, operating data and climate inputs. GridWeather makes
 its capacity factors, and GenXTools can write its tables from a GenX solution.
 
 ## What the code does now
@@ -81,7 +81,7 @@ The parts of Sienna that ACORN uses now or should adopt:
   `scripts/` and `batch/pack_results.py` read, so adopting it renames the files.
 
 Sienna does not do the following, so ACORN or its companion packages do:
-- Anything with weather or climate: capacity factors and ratings (RenewableCF), load from temperature (NYLoadModel), and
+- Anything with weather or climate: capacity factors and ratings (GridWeather), load from temperature (NYLoadModel), and
   thermal units' forced outages and capacity from temperature (`thermal_derating`, in src/model/).
 - Load at a bus as a sum of components, each scaled, net of distributed PV and small hydro by each bus's hourly share
   of its zone's load.
@@ -143,7 +143,7 @@ ACORN and the packages that make its series use one table format: an hourly time
 or unit (capacity factors), as in the series files now. ACORN reads such tables from files or takes them in memory.
 - ACORN does not depend on the packages that make series, because a user can bring series from any source.
 - [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) writes the load series from temperatures.
-- [RenewableCF.jl](https://github.com/acorn-model/RenewableCF.jl) writes the capacity factors of the run's wind and
+- [GridWeather.jl](https://github.com/acorn-model/GridWeather.jl) writes the capacity factors of the run's wind and
   solar units from hourly weather at their sites.
 - GenXTools translates GenX's inputs and outputs into the run's tables (the plant mix and its operating data). It is
   not a dependency of ACORN, which reads the tables it writes.
@@ -156,7 +156,7 @@ or unit (capacity factors), as in the series files now. ACORN reads such tables 
   air's with the regression of Mohseni et al. (1998, Water Resources Research 34(10), 2685-2692). It was fitted to
   weekly stream temperatures, so intakes on lakes and the coast would need a check of their own. It would also need each
   plant's type of cooling, which EIA-860 lists.
-- The line and interface ratings will move to RenewableCF, which already works from weather data.
+- The line and interface ratings will move to GridWeather, which already works from weather data.
   ACORN will go on reading them from files.
 
 ## New York's default setup
@@ -179,10 +179,10 @@ Steps 1 and 2 are done, and so is the thermal derating of step 10.
 6. Template, simulation and the Gurobi extension; the workarounds in `patches/`, with tests.
 7. Outputs, with the same file names.
 8. New York's defaults in `data/ny/` and the 1983 artifact.
-9. Ratings from weather, in RenewableCF, checked against the Python code, which is then removed.
+9. Ratings from weather, in GridWeather, checked against the Python code, which is then removed.
 10. Thermal derating, with a constraint for the dispatch formulations (off by default): forced outages by temperature
     are written, and so is capacity by temperature (both in `thermal_derating`).
-11. An example that makes a run's series with NYLoadModel and RenewableCF. (The load model's submodule is already
+11. An example that makes a run's series with NYLoadModel and GridWeather. (The load model's submodule is already
     removed: it is the separate package NYLoadModel.jl. Releases up to v0.6.0 include it as the submodule
     `ny-load-model/`; to use one, run `git checkout v0.6.0 && git submodule update --init`.)
 12. `batch/` calls `run_year`.
