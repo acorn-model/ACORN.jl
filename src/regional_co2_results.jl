@@ -140,19 +140,20 @@ function _zonal_array(ds, name)
     return Float64.(ndims(a) > 1 ? permutedims(a, ndims(a):-1:1) : a)
 end
 
-# The run's neighbors option from timing.json beside zonal.nc, or nothing
+# The run's neighbors option from timing.json beside zonal.nc, or nothing. Runs from before ACORN 1.6 recorded the old
+# names of its values.
 function _neighbors_option(dir)
     path = joinpath(dir, "timing.json")
     isfile(path) || return nothing
     n = get(get(JSON.parsefile(path), "options", Dict()), "neighbors", nothing)
-    return n isa AbstractString ? String(n) : nothing
+    return n isa AbstractString ? _new_value(OLD_NEIGHBORS, String(n)) : nothing
 end
 
 # The pool's storage is one stock per storage type, and the function stops with an error if a stock's energy differs
 # from its charging and discharging at `storage_efficiency` by more than STORAGE_ENERGY_TOLERANCE (1 MWh) in an hour.
 # When the reference zone is in the pool, the reference bus's unserved load is taken from the served load and its
 # excess generation leaves the pool as excess. The option `neighbors` comes from timing.json beside zonal.nc; without
-# it, a run with load outside the pool is taken to have neighbors "nodes".
+# it, a run with load outside the pool is taken to have neighbors "modeled".
 """
     regional_co2_results(dir; storage_efficiency=STORAGE_EFFICIENCY, upstream=Dict()) -> NamedTuple
 
@@ -185,13 +186,13 @@ power on. Every other zone or region joined to the pool is a partner. Imports fr
 emissions per MWh of its generation in the hour; its storage is left out.
 
 Fixed-price trade is one more partner, with an intensity of 0. It is named `"Sources"` in a run with
-`neighbors: "sources"`, where the model does not represent the neighbors' generators, so imports are counted with
-no emissions. In a run with `"nodes"` it is `"HQ"`, since only Hydro-Québec is still a fixed-price import.
+`neighbors: "fixed_price"`, where the model does not represent the neighbors' generators, so imports are counted with
+no emissions. In a run with `"modeled"` it is `"HQ"`, since only Hydro-Québec is still a fixed-price import.
 
 # Returns
 A named tuple. The fields most often used:
 - `time`: the hours;
-- `partners`: the partners' names, and `mode`: `"nodes"` or `"sources"`;
+- `partners`: the partners' names, and `mode`: `"modeled"` or `"fixed_price"`;
 - `ny_generation_mw`, `served_load_mw` (hours; MW) and the partners' `import_mw` and `export_mw` (hours × partners;
   MW);
 - `by_component`: for each component, the result of `regional_co2`, with `ny_production_t` (hours; t),
@@ -240,7 +241,7 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
     poolsum(a) = vec(sum(a[:, members]; dims=2))
 
     option = _neighbors_option(dir)
-    mode = option !== nothing ? option : (any(i -> any(>(0), @view z.load[:, i]), outside) ? "nodes" : "sources")
+    mode = option !== nothing ? option : (any(i -> any(>(0), @view z.load[:, i]), outside) ? "modeled" : "fixed_price")
 
     # Partners: the zones and regions joined to the pool, then the Sources
     net = Dict{String, Vector{Float64}}()
@@ -253,7 +254,7 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
         net[partner] = get(net, partner, zeros(T)) .+ sign .* z.flow[:, p]
     end
     regions = [zn for zn in z.zones[outside] if haskey(net, zn)]
-    partners = vcat(regions, mode == "nodes" ? "HQ" : "Sources")
+    partners = vcat(regions, mode == "modeled" ? "HQ" : "Sources")
     K = length(partners)
     import_mw, export_mw = zeros(T, K), zeros(T, K)
     for (k, r) in enumerate(regions)
@@ -365,7 +366,7 @@ One row of totals over the hours of [`regional_co2_results`](@ref)'s result `res
   consumption, exports, excess, unattributed emissions and the change in the storage stock.
 
 Also: `hours`, `ny_generation_mwh`, `ny_served_load_mwh`, `import_<partner>_mwh` and `export_<partner>_mwh`,
-`sources_emissions` ("not modeled" with `neighbors: "sources"`, "0 (HQ)" with `"nodes"`), `upstream` (the factors,
+`sources_emissions` ("not modeled" with `neighbors: "fixed_price"`, "0 (HQ)" with `"modeled"`), `upstream` (the factors,
 kg CO2 and CH4 per MMBtu, or "none"), `max_balance_residual_mw` and `max_storage_energy_residual_mwh`.
 """
 function co2_summary(res)
@@ -375,7 +376,7 @@ function co2_summary(res)
     for (k, p) in enumerate(res.partners)
         push!(row, "import_$(p)_mwh" => total(res.import_mw[:, k]), "export_$(p)_mwh" => total(res.export_mw[:, k]))
     end
-    push!(row, "sources_emissions" => res.mode == "nodes" ? "0 (HQ)" : "not modeled",
+    push!(row, "sources_emissions" => res.mode == "modeled" ? "0 (HQ)" : "not modeled",
           "upstream" => _upstream_text(res.upstream))
     for c in COMPONENTS
         r = res.by_component[c]

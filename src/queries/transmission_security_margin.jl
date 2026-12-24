@@ -1,7 +1,7 @@
 # Computes the hourly N-1-1-0 transmission security margin of New York City, or of another New York zone or locality,
 # by the method NYISO uses for the city in its Reliability Needs Assessments and quarterly Short-Term Assessments of
 # Reliability (transmission_security_margin), from a results folder's zonal.nc, unit_summary.csv, ties.csv and, with
-# neighbors "nodes", neighbor_ties.csv and branches.csv; summarizes its negative hours by season
+# neighbors "modeled", neighbor_ties.csv and branches.csv; summarizes its negative hours by season
 # (security_margin_summary); and lists the days with the lowest margin (security_margin_days).
 # scripts/transmission_security_margin.jl writes the summary as security_margin.csv (docs/analysis.md).
 

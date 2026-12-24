@@ -25,7 +25,7 @@ points = DataFrame(region=["A", "B", "J", "PJM_East"], summer_c=[30.0, 29.0, 32.
     share(name) = (row = r[only(findall(==(name), r.unit)), :]; (row.summer, row.winter))
     @test all(share("CC_A") .≈ (0.85, 1.0)) && all(share("ST_J") .≈ (1.0, 0.95))
     @test all(share("H2_J") .≈ (0.86, 1.0)) && all(share("PJME_cc") .≈ (0.88, 1.0))
-    # New York only (neighbors "sources")
+    # New York only (neighbors "fixed_price")
     ny = ACORN.derating_units(; thermal, nuclear, hydrogen)
     @test nrow(ACORN.unit_ratings(ny; thermal, nuclear, hydrogen)) == 4
     # an empty table needs no ratings

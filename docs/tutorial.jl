@@ -212,14 +212,14 @@ end
 # `ACORN.read_options` returns every option with its value, the defaults included.
 
 chosen = ACORN.read_options(merge(settings, Dict(string(k) => v for (k, v) in pairs(week))))
-[k => chosen[k] for k in ("neighbors", "interface_limits", "internal_interface_slack", "zonal_shedding")]
+[k => chosen[k] for k in ("neighbors", "interface_limits", "soft_interface_limits", "shedding")]
 
 # These defaults shape the results below.
 #
-# - The neighbors trade at fixed prices (`"sources"`).
+# - The neighbors trade at fixed prices (`"fixed_price"`).
 # - The limits on the flows between zones are NYISO's planning limits, and the model may not exceed them
-#   (`internal_interface_slack` is `false`).
-# - Load that cannot be served is shed in its own zone (`zonal_shedding`).
+#   (`soft_interface_limits` is `false`).
+# - Load that cannot be served is shed at its own bus (`shedding` is `"every_bus"`).
 # - New York's nuclear units run at full output in every hour ([Nuclear output](nuclear.md)).
 # - The model may move part of the load in time: 20% of the electric vehicle charging by up to six hours, and 10%
 #   of the heat pump load in homes by up to four (`flexible_demand`).
@@ -405,8 +405,8 @@ at_limit = combine(groupby(flows, :interface),
 at_limit.zones = [between[i] for i in at_limit.interface]
 at_limit[at_limit.hours_at_upper_limit .> 0, :]
 
-# With `"internal_interface_slack": true` the model may exceed these limits at a cost per MWh, which the option
-# `interface_penalty` sets.
+# With `"soft_interface_limits": true` the model may exceed these limits at a cost per MWh, which the option
+# `interface_overload_cost` sets.
 #
 # ### Imports and exports
 #
@@ -647,11 +647,11 @@ price_by_run
 #
 # - Run the whole year: leave out `start_step` and `max_steps`. [Running ACORN](running.md) covers this and the
 #   command that does the same from the shell, for one year or several.
-# - Change an option and compare two runs with `ACORN.compare_results`. `"interconnect_prices"`, for example,
-#   sets what imports cost, and `"ny_output_floor"` lets the nuclear units turn down.
+# - Change an option and compare two runs with `ACORN.compare_results`. `"import_prices"`, for example,
+#   sets what imports cost, and `"ny_nuclear_floor"` lets the nuclear units turn down.
 # - Try other options from [Options](options.md). `"interface_limits"` chooses the set of limits between zones,
 #   and `"flexible_demand"` sets how much electric vehicle and heating load the model may move in time.
-# - Model the neighbors by their own load and generators with `"neighbors": "nodes"`. It needs input tables that
+# - Model the neighbors by their own load and generators with `"neighbors": "modeled"`. It needs input tables that
 #   the example does not have.
 # - Read more of the results: [Outputs](outputs.md) describes every file, and the [API reference](api.md) the
 #   functions for emissions, reliability and prices.

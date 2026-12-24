@@ -37,7 +37,7 @@ portfolio with modeled neighbors (Gurobi on one thread, every step solved from s
 With line limits and `price_duals`, `"limited"` also leaves out the shadow prices of the unmonitored lines' limits,
 which would be 0.
 
-## `external_buses`
+## `neighbor_buses`
 
 `true` builds the network as britols/sienna_ny does. [Neighbors: design](neighbors.md) measures how the border lines'
 ratings then limit transfers inside New York.

@@ -32,7 +32,7 @@ it is, give the same settings to `scripts/run.jl` ([Running ACORN](running.md)).
 ### Modeled neighbors
 
 ```json
-"neighbors": "nodes"
+"neighbors": "modeled"
 ```
 
 ISO-NE, PJM and Ontario get their own load and generators, and load can go unserved at each bus, in New York and in the
@@ -69,7 +69,7 @@ of units on.
 | [`interval`](#interval) | required | The hours from the start of one optimization to the start of the next. |
 | [`base_power`](#base_power) | required | The base power of the system and its generators, in MVA. |
 | [`load_scaling`](#load_scaling) | required | Multipliers for the four load series. |
-| [`interconnect_prices`](#interconnect_prices) | required | The price of imports over the fixed-price ties, in $/MWh. |
+| [`import_prices`](#import_prices) | required | The price of imports over the fixed-price ties, in $/MWh. |
 | [`load_shed_penalty`](#load_shed_penalty) | required | The cost of unserved load, in $/MWh. |
 | [`fuel_price_file`](#fuel_price_file) | required | The file of weekly fuel prices. |
 
@@ -139,7 +139,7 @@ Notes:
 
 - The series are in `time_series/<CLIMATE_SCENARIO>`. [Inputs](inputs.md) says what a multiplier of 1 means for each.
 
-### `interconnect_prices`
+### `import_prices`
 
 The price of imports over the fixed-price ties, in $/MWh.
 
@@ -149,7 +149,7 @@ The price of imports over the fixed-price ties, in $/MWh.
     `config/grid/external_interconnects.csv`
 
 ```json
-"interconnect_prices": {"PJM": 50.0, "NEISO": 50.0, "IESO": 50.0, "HQ": 50.0}
+"import_prices": {"PJM": 50.0, "NEISO": 50.0, "IESO": 50.0, "HQ": 50.0}
 ```
 
 Notes:
@@ -170,12 +170,13 @@ The cost of unserved load, in $/MWh.
 
 Notes:
 
-- By default it is the cost of unserved load at each bus ([`zonal_shedding`](#zonal_shedding)).
-- With `zonal_shedding: false`, unserved load has no location. The model lets supply fall short of load for the system
-  as a whole, at one bus (the reference bus), and PowerSimulations sets the cost of that shortfall, not this key.
-- With [`internal_interface_slack: true`](#internal_interface_slack) and without
-  [`interface_penalty`](#interface_penalty), the cost of exceeding an interface limit is this value divided by
-  `base_power`.
+- By default it is the cost of unserved load at each bus ([`shedding`](#shedding)).
+- With [`shedding: "reference_bus"`](#shedding), unserved load has no location. The model lets supply fall short of load
+  for the system as a whole, at one bus (the reference bus), and PowerSimulations sets the cost of that shortfall, not
+  this key.
+- With [`soft_interface_limits: true`](#soft_interface_limits) and without
+  [`interface_overload_cost`](#interface_overload_cost), the cost of exceeding an interface limit is this value divided
+  by `base_power`.
 
 ### `fuel_price_file`
 
@@ -193,9 +194,9 @@ The file of weekly fuel prices.
 | [`branch_flow_limits`](#branch_flow_limits) | `"auto"` | Whether the model writes flow limits for lines that have no rating. |
 | [`monitored_branches`](#monitored_branches) | `"limited"` | Which lines' flows are computed inside the optimization, the others being computed after it. |
 | [`interface_limits`](#interface_limits) | `"rna2026"` | Where the limits of New York's interfaces come from. |
-| [`internal_interface_slack`](#internal_interface_slack) | `false` | Whether flows can exceed the limits of New York's interfaces at a penalty. |
-| [`interface_penalty`](#interface_penalty) | none: `load_shed_penalty / base_power` | The cost of exceeding an interface limit, in $/MWh, in a run that allows it. |
-| [`external_buses`](#external_buses) | `false` | Whether a run with fixed-price trade builds the neighbors' buses. |
+| [`soft_interface_limits`](#soft_interface_limits) | `false` | Whether flows can exceed the limits of New York's interfaces at a penalty. |
+| [`interface_overload_cost`](#interface_overload_cost) | none: `load_shed_penalty / base_power` | The cost of exceeding an interface limit, in $/MWh, in a run that allows it. |
+| [`neighbor_buses`](#neighbor_buses) | `false` | Whether a run with fixed-price trade builds the neighbors' buses. |
 
 ### `transmission_ratings`
 
@@ -212,7 +213,7 @@ Whether interface and line limits change from hour to hour with the weather.
 Notes:
 
 - In `test_run`'s network, only the border lines 29-37, 35-73 and 67-138 can have hourly ratings. They matter only with
-  [`external_buses: true`](#external_buses): a default run does not build them, and with modeled neighbors the tie
+  [`neighbor_buses: true`](#neighbor_buses): a default run does not build them, and with modeled neighbors the tie
   limits replace their ratings.
 - Without `line_ratings_<YEAR>.csv`, the lines' ratings stay static, and the run warns.
 - The limit between PJM's two regions (`IF_14`) stays static.
@@ -282,39 +283,38 @@ Notes:
 - GenXTools writes a limits file from a GenX solution.
 - [Inputs](inputs.md) lists the limits, and `src/data/README.md` gives their sources.
 
-### `internal_interface_slack`
+### `soft_interface_limits`
 
 Whether flows can exceed the limits of New York's interfaces at a penalty.
 
 - Default: `false`
 - Values:
   - `false`: `IF_1` to `IF_16` are hard limits, which always hold
-  - `true`: a flow can exceed its limit, at the cost that [`interface_penalty`](#interface_penalty) sets
+  - `true`: a flow can exceed its limit, at the cost that [`interface_overload_cost`](#interface_overload_cost) sets
 
 Notes:
 
-- With `false`, load that the limits keep power from reaching goes unserved where it is
-  ([`zonal_shedding`](#zonal_shedding)).
-- With `false` and `zonal_shedding: false`, load behind a binding interface cannot go unserved where it is, so steps may
-  have no solution. The run warns.
+- With `false`, load that the limits keep power from reaching goes unserved where it is ([`shedding`](#shedding)).
+- With `false` and `shedding: "reference_bus"`, load behind a binding interface cannot go unserved where it is, so steps
+  may have no solution. The run warns.
 - The limits on the ties to the neighbors are hard under both values, except the import corridors of a run with
-  [`external_buses: true`](#external_buses), which can be exceeded at the penalty.
+  [`neighbor_buses: true`](#neighbor_buses), which can be exceeded at the penalty.
 
-### `interface_penalty`
+### `interface_overload_cost`
 
 The cost of exceeding an interface limit, in $/MWh, in a run that allows it.
 
 - Default: none: `load_shed_penalty / base_power`
 - Values:
   - a number, in $/MWh
-- Needs: [`internal_interface_slack: true`](#internal_interface_slack); by default no limit can be exceeded.
+- Needs: [`soft_interface_limits: true`](#soft_interface_limits); by default no limit can be exceeded.
 
 Notes:
 
 - Without this key, exceeding a limit costs `load_shed_penalty / base_power` $/MWh. In `test_run` that would be 50
   $/MWh, far less than unserved load (5,000 $/MWh), so the model would exceed a limit before it left load unserved.
 
-### `external_buses`
+### `neighbor_buses`
 
 Whether a run with fixed-price trade builds the neighbors' buses.
 
@@ -325,7 +325,7 @@ Whether a run with fixed-price trade builds the neighbors' buses.
 
 Notes:
 
-- A run with [`neighbors: "nodes"`](#neighbors) always builds them, and stops if this key is `false`.
+- A run with [`neighbors: "modeled"`](#neighbors) always builds them, and stops if you set this key to `false`.
 - With `true` and fixed-price trade, the neighbors' buses have no load or generators. Part of New York's own power then
   flows out over one border line and back over another (loop flow).
 - The lowest ratings on the border lines (200 MW on 29-37, 315 MW on 66-134 and 450 MW on 48-100) then limit transfers
@@ -335,31 +335,30 @@ Notes:
 
 | Option | Default | What it sets |
 |---|---|---|
-| [`neighbors`](#neighbors) | `"sources"` | How ISO-NE, PJM and Ontario are represented. |
+| [`neighbors`](#neighbors) | `"fixed_price"` | How ISO-NE, PJM and Ontario are represented. |
 | [`neighbor_ev`](#neighbor_ev) | `false` | Adds electric-vehicle charging to the modeled neighbors' load. |
 | [`neighbor_renewables`](#neighbor_renewables) | `"units"` | Whether the modeled neighbors' wind, solar and hydro units are merged by bus. |
 | [`tie_limits`](#tie_limits) | `"rna2026"` | The limits on trade with ISO-NE, PJM and Ontario. |
 | [`tie_hurdle`](#tie_hurdle) | `0.0` | A cost on the net flow between New York and each modeled neighbor, in $/MWh. |
-| [`source_schedules`](#source_schedules) | `"none"` | Fixes the flow of fixed-price ties to an hourly schedule. |
+| [`scheduled_ties`](#scheduled_ties) | `false` | Fixes the flow of fixed-price ties to an hourly schedule. |
 | [`cut_scheduled_exports`](#cut_scheduled_exports) | `false` | Lets the model cut a scheduled export to avoid unserved load. |
 | [`export_price`](#export_price) | `0.01` | What an export over a fixed-price tie earns, in $/MWh. |
-| [`source_reservation`](#source_reservation) | `true` | Whether a fixed-price tie is kept from importing and exporting in the same hour. |
+| [`one_way_trade`](#one_way_trade) | `true` | Whether a fixed-price tie is kept from importing and exporting in the same hour. |
 
 ### `neighbors`
 
 How ISO-NE, PJM and Ontario are represented.
 
-- Default: `"sources"`
+- Default: `"fixed_price"`
 - Values:
-  - `"sources"`: fixed-price trade. Each neighbor sells imports and takes exports at set prices, at New York's border
-    buses
-  - `"nodes"`: modeled neighbors. Each has its own load, generators and storage on its own buses
-- Needs: With `"nodes"`: [`zonal_shedding`](#zonal_shedding) left on, the tables in `config/neighbors/` and the
+  - `"fixed_price"`: each neighbor sells imports and takes exports at set prices, at New York's border buses
+  - `"modeled"`: each neighbor has its own load, generators and storage on its own buses
+- Needs: With `"modeled"`: [`shedding: "every_bus"`](#shedding), the default; the tables in `config/neighbors/` and the
   `neighbor_*_<YEAR>.csv` series. [Neighbors](neighbors.md) lists them.
 
 Notes:
 
-- With `"nodes"`, PJM is two regions, PJM_East and PJM_Rest, and the links in `config/grid/hvdc_config.csv` are built.
+- With `"modeled"`, PJM is two regions, PJM_East and PJM_Rest, and the links in `config/grid/hvdc_config.csv` are built.
 - Hydro-Québec stays fixed-price trade under both values.
 - Only New York's load, wind and solar set the reserve requirements, and only New York's units provide reserves.
 - Unserved load in the neighbors is reported separately from New York's.
@@ -388,7 +387,7 @@ Whether the modeled neighbors' wind, solar and hydro units are merged by bus.
 - Values:
   - `"units"`: each row of the neighbors' tables is a unit
   - `"bus"`: each bus has one wind unit, one solar unit and one hydro unit
-- Needs: [`neighbors: "nodes"`](#neighbors).
+- Needs: [`neighbors: "modeled"`](#neighbors).
 
 Notes:
 
@@ -430,7 +429,7 @@ A cost on the net flow between New York and each modeled neighbor, in $/MWh.
 - Default: `0.0`
 - Values:
   - a number of at least 0
-- Needs: A value above 0 needs [`neighbors: "nodes"`](#neighbors).
+- Needs: A value above 0 needs [`neighbors: "modeled"`](#neighbors).
 
 Notes:
 
@@ -440,17 +439,17 @@ Notes:
   York and in a neighbor, and it can send power to a neighbor that is shedding while New York sheds too.
 - With a cost, a region that is shedding keeps its own power, as an operator cuts exports before it sheds its own load.
   Power still flows wherever the price difference exceeds the cost.
-- It has no effect on a scheduled flow ([`source_schedules`](#source_schedules)).
+- It has no effect on a scheduled flow ([`scheduled_ties`](#scheduled_ties)).
 
-### `source_schedules`
+### `scheduled_ties`
 
 Fixes the flow of fixed-price ties to an hourly schedule.
 
-- Default: `"none"`
+- Default: `false`
 - Values:
-  - `"none"`: the model chooses each tie's imports and exports
-  - `"fixed"`: each tie with a column in `tie_schedule_<YEAR>.csv` follows that column in every hour
-- Needs: With `"fixed"`: `tie_schedule_<YEAR>.csv`, with a `datetime` column as in `tie_limits_<YEAR>.csv`, then one MW
+  - `false`: the model chooses each tie's imports and exports
+  - `true`: each tie with a column in `tie_schedule_<YEAR>.csv` follows that column in every hour
+- Needs: With `true`: `tie_schedule_<YEAR>.csv`, with a `datetime` column as in `tie_limits_<YEAR>.csv`, then one MW
   column per tie, such as `Source_HQ_D_48`. Positive is into New York.
 
 Notes:
@@ -468,7 +467,7 @@ Lets the model cut a scheduled export to avoid unserved load.
 - Values:
   - `false`: the schedule holds even while load goes unserved
   - `true`: the model can cut a scheduled export, by any amount in any hour, at half of `load_shed_penalty`
-- Needs: `true` needs [`source_schedules: "fixed"`](#source_schedules), and [`zonal_shedding`](#zonal_shedding) left on.
+- Needs: `true` needs [`scheduled_ties: true`](#scheduled_ties) and [`shedding: "every_bus"`](#shedding), the default.
 
 Notes:
 
@@ -496,14 +495,14 @@ Notes:
 - The run warns if the price is above the cheapest import price. The model could then import power and export it again
   for a profit, up to the tie limits and transmission limits.
 
-### `source_reservation`
+### `one_way_trade`
 
 Whether a fixed-price tie is kept from importing and exporting in the same hour.
 
 - Default: `true`
 - Values:
   - `true`: an on/off variable per tie and hour allows only one direction, which makes each step a mixed-integer problem
-  - `false`: no such variable; each step is then a linear problem, unless `storage_reservation`, `thermal_formulation:
+  - `false`: no such variable; each step is then a linear problem, unless `one_way_storage`, `thermal_formulation:
     "basic_uc"` or `thermal_commitment: "ny_whole"` adds on/off or whole-number variables
 
 ## Load and shedding
@@ -512,7 +511,7 @@ Whether a fixed-price tie is kept from importing and exporting in the same hour.
 |---|---|---|
 | [`ny_load_multiplier`](#ny_load_multiplier) | `1.0` | Multiplies New York's load after `load_scaling`. |
 | [`flexible_demand`](#flexible_demand) | on, with the values below | The share of EV and residential heat-pump load that the model can serve earlier or later. |
-| [`zonal_shedding`](#zonal_shedding) | `true` | Lets load go unserved at each bus, so that unserved load has a location. |
+| [`shedding`](#shedding) | `"every_bus"` | Where load can go unserved. |
 
 ### `ny_load_multiplier`
 
@@ -561,23 +560,26 @@ Notes:
 - `flexible_demand.csv` in the results lists the energy moved at each bus. `src/flexible_demand.jl` gives the
   formulation, and the [design note](design/options.md) the values for other years.
 
-### `zonal_shedding`
+### `shedding`
 
-Lets load go unserved at each bus, so that unserved load has a location.
+Where load can go unserved.
 
-- Default: `true`
+- Default: `"every_bus"`
 - Values:
-  - `true`: every load bus gets a `Shed_<bus>` unit that stands for unserved load, at `load_shed_penalty` $/MWh
-  - `false`: unserved load is counted for the system as a whole, at the reference bus
+  - `"every_bus"`: at the bus where it is. Every load bus gets a `Shed_<bus>` unit that stands for unserved load, at
+    `load_shed_penalty` $/MWh
+  - `"reference_bus"`: at one bus, the reference bus, for the whole system, so the results don't show where load went
+    unserved
 
 Notes:
 
-- With `true`, load that cannot be met goes unserved where it is, such as inside a zone whose imports are at their
-  limit.
+- With `"every_bus"`, load that cannot be met goes unserved where it is, such as inside a zone whose imports are at
+  their limit.
 - In each hour a `Shed_` unit sheds at most its bus's load, after flexible demand has moved any.
 - In `results.nc`, the `Shed_` units appear among the thermal units.
-- Don't turn it off with [`neighbors: "nodes"`](#neighbors) or [`cut_scheduled_exports`](#cut_scheduled_exports), which
-  need it, or with hard interface limits ([`internal_interface_slack`](#internal_interface_slack)).
+- [`neighbors: "modeled"`](#neighbors) and [`cut_scheduled_exports`](#cut_scheduled_exports) need `"every_bus"`.
+- With hard interface limits (the default, [`soft_interface_limits: false`](#soft_interface_limits)), `"reference_bus"`
+  can leave steps with no solution, and the run warns.
 
 ## Thermal units
 
@@ -585,7 +587,7 @@ Notes:
 |---|---|---|
 | [`thermal_formulation`](#thermal_formulation) | `"full_load_dispatch"` | How thermal units' output is limited and priced. |
 | [`output_floor`](#output_floor) | `"practice"` | Which minimum output applies to units that must keep running, such as nuclear units. |
-| [`ny_output_floor`](#ny_output_floor) | none: `output_floor` sets the floors | One floor for every New York nuclear unit, as a share of its capacity. |
+| [`ny_nuclear_floor`](#ny_nuclear_floor) | none: `output_floor` sets the floors | One floor for every New York nuclear unit, as a share of its capacity. |
 | [`floor_ramp`](#floor_ramp) | no entries | The most that the output of a unit with a floor changes in an hour, by unit type. |
 | [`thermal_derating`](#thermal_derating) | `"none"` | Whether forced outages, air temperature or both reduce thermal units' capacity. |
 | [`outage_severity`](#outage_severity) | `0.5` | How much thermal capacity is out of service, where the run models forced outages. |
@@ -648,9 +650,9 @@ Notes:
 - The practice floor is the output a plant runs at in operation: its available capacity less any output it can reduce
   while still running. The engineering floor, the lowest output a unit can hold, is for sensitivity runs.
 - Cite the source of each nonzero floor beside it, in a source column or the run's README.
-- [`ny_output_floor`](#ny_output_floor) replaces the column for New York's nuclear units.
+- [`ny_nuclear_floor`](#ny_nuclear_floor) replaces the column for New York's nuclear units.
 
-### `ny_output_floor`
+### `ny_nuclear_floor`
 
 One floor for every New York nuclear unit, as a share of its capacity.
 
@@ -724,8 +726,6 @@ Notes:
   summer temperature.
 - A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or with a value outside -60 to 60
   °C, stops the run. The log prints the mean and lowest available share of each fleet (New York, ISO-NE, IESO and PJM).
-- Settings from before ACORN 1.6 (`false` or a number here, and a separate option `thermal_ratings`) still work, with a
-  warning that gives the new form.
 - The [design note](design/options.md) explains how the outage rates are used. `src/model/thermal_ratings.jl` gives the
   details of capacity by temperature.
 
@@ -875,7 +875,7 @@ Notes:
 | Option | Default | What it sets |
 |---|---|---|
 | [`storage_discharge_cost`](#storage_discharge_cost) | `1.0` | The cost of discharging storage, in $/MWh, standing for wear. |
-| [`storage_reservation`](#storage_reservation) | `false` | Whether a storage unit is kept from charging and discharging in the same hour. |
+| [`one_way_storage`](#one_way_storage) | `false` | Whether a storage unit is kept from charging and discharging in the same hour. |
 | [`hydro_energy_periods`](#hydro_energy_periods) | `false` | Limits large hydro plants by their energy per period instead of hour by hour. |
 
 ### `storage_discharge_cost`
@@ -890,10 +890,10 @@ Notes:
 
 - With a positive cost, storage cycles only when the price difference between hours covers it.
 - Charging and discharging in the same hour, which wastes energy, then always costs something.
-- The run warns at 0 without [`storage_reservation`](#storage_reservation): a unit could then charge and discharge in
-  the same hour at no cost.
+- The run warns at 0 without [`one_way_storage`](#one_way_storage): a unit could then charge and discharge in the same
+  hour at no cost.
 
-### `storage_reservation`
+### `one_way_storage`
 
 Whether a storage unit is kept from charging and discharging in the same hour.
 
@@ -905,8 +905,8 @@ Whether a storage unit is kept from charging and discharging in the same hour.
 
 Notes:
 
-- A default run's steps are mixed-integer problems even with `false`, because
-  [`source_reservation`](#source_reservation) adds on/off variables.
+- A default run's steps are mixed-integer problems even with `false`, because [`one_way_trade`](#one_way_trade) adds
+  on/off variables.
 
 ### `hydro_energy_periods`
 

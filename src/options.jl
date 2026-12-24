@@ -141,7 +141,7 @@ const OPTIONS = [
                 The series are in `time_series/<CLIMATE_SCENARIO>`. [Inputs](inputs.md) says what a
                 multiplier of 1 means for each.""",
         ]),
-    option("interconnect_prices", REQUIRED, "Required keys";
+    option("import_prices", REQUIRED, "Required keys";
         summary="The price of imports over the fixed-price ties, in \$/MWh.",
         values=[
             """
@@ -150,7 +150,7 @@ const OPTIONS = [
         ],
         details="""
             ```json
-            "interconnect_prices": {"PJM": 50.0, "NEISO": 50.0, "IESO": 50.0, "HQ": 50.0}
+            "import_prices": {"PJM": 50.0, "NEISO": 50.0, "IESO": 50.0, "HQ": 50.0}
             ```""",
         notes=[
             "A price is the same in every hour. A negative price is set to 0.",
@@ -167,14 +167,14 @@ const OPTIONS = [
             "a number: 5000 in `test_run`",
         ],
         notes=[
-            "By default it is the cost of unserved load at each bus ([`zonal_shedding`](#zonal_shedding)).",
+            "By default it is the cost of unserved load at each bus ([`shedding`](#shedding)).",
             """
-                With `zonal_shedding: false`, unserved load has no location. The model lets supply fall
+                With [`shedding: "reference_bus"`](#shedding), unserved load has no location. The model lets supply fall
                 short of load for the system as a whole, at one bus (the reference bus), and
                 PowerSimulations sets the cost of that shortfall, not this key.""",
             """
-                With [`internal_interface_slack: true`](#internal_interface_slack) and without
-                [`interface_penalty`](#interface_penalty), the cost of exceeding an interface limit is this
+                With [`soft_interface_limits: true`](#soft_interface_limits) and without
+                [`interface_overload_cost`](#interface_overload_cost), the cost of exceeding an interface limit is this
                 value divided by `base_power`.""",
         ]),
     option("fuel_price_file", REQUIRED, "Required keys";
@@ -200,7 +200,7 @@ const OPTIONS = [
         notes=[
             """
                 In `test_run`'s network, only the border lines 29-37, 35-73 and 67-138 can have hourly ratings.
-                They matter only with [`external_buses: true`](#external_buses): a default run does not build
+                They matter only with [`neighbor_buses: true`](#neighbor_buses): a default run does not build
                 them, and with modeled neighbors the tie limits replace their ratings.""",
             "Without `line_ratings_<YEAR>.csv`, the lines' ratings stay static, and the run warns.",
             "The limit between PJM's two regions (`IF_14`) stays static.",
@@ -286,44 +286,49 @@ const OPTIONS = [
         check=(v, s) -> check_interface_limits(v),
         inputs=(v, o, run_dir) -> v in LIMIT_TABLES || v == "interfaceflow_limits.csv" ? Input[] :
                                   [run_table("config", "grid", v)]),
-    option("internal_interface_slack", false, "Network and transmission";
+    option("soft_interface_limits", false, "Network and transmission";
         summary="Whether flows can exceed the limits of New York's interfaces at a penalty.",
         values=[
             "`false`: `IF_1` to `IF_16` are hard limits, which always hold",
-            "`true`: a flow can exceed its limit, at the cost that [`interface_penalty`](#interface_penalty) sets",
+            """
+                `true`: a flow can exceed its limit, at the cost that
+                [`interface_overload_cost`](#interface_overload_cost) sets""",
         ],
         notes=[
             """
                 With `false`, load that the limits keep power from reaching goes unserved where it is
-                ([`zonal_shedding`](#zonal_shedding)).""",
+                ([`shedding`](#shedding)).""",
             """
-                With `false` and `zonal_shedding: false`, load behind a binding interface cannot go
+                With `false` and `shedding: "reference_bus"`, load behind a binding interface cannot go
                 unserved where it is, so steps may have no solution. The run warns.""",
             """
                 The limits on the ties to the neighbors are hard under both values, except the import corridors of
-                a run with [`external_buses: true`](#external_buses), which can be exceeded at the penalty.""",
-        ]),
-    option("interface_penalty", nothing, "Network and transmission";
+                a run with [`neighbor_buses: true`](#neighbor_buses), which can be exceeded at the penalty.""",
+        ],
+        check=(v, s) -> (v isa Bool || error("soft_interface_limits must be true or false"); v)),
+    option("interface_overload_cost", nothing, "Network and transmission";
         summary="The cost of exceeding an interface limit, in \$/MWh, in a run that allows it.",
         shown="none: `load_shed_penalty / base_power`",
         values=[
             "a number, in \$/MWh",
         ],
-        needs="[`internal_interface_slack: true`](#internal_interface_slack); by default no limit can be exceeded.",
+        needs="[`soft_interface_limits: true`](#soft_interface_limits); by default no limit can be exceeded.",
         notes=[
             """
                 Without this key, exceeding a limit costs `load_shed_penalty / base_power` \$/MWh. In `test_run`
                 that would be 50 \$/MWh, far less than unserved load (5,000 \$/MWh), so the model would exceed
                 a limit before it left load unserved.""",
         ]),
-    option("external_buses", false, "Network and transmission";
+    option("neighbor_buses", false, "Network and transmission";
         summary="Whether a run with fixed-price trade builds the neighbors' buses.",
         values=[
             "`false`: the network ends at New York's border buses",
             "`true`: the run builds the buses of ISO-NE, PJM and IESO and the lines to them",
         ],
         notes=[
-            "A run with [`neighbors: \"nodes\"`](#neighbors) always builds them, and stops if this key is `false`.",
+            """
+                A run with [`neighbors: "modeled"`](#neighbors) always builds them, and stops if you set this key
+                to `false`.""",
             """
                 With `true` and fixed-price trade, the neighbors' buses have no load or generators. Part of New
                 York's own power then flows out over one border line and back over another (loop flow).""",
@@ -331,23 +336,23 @@ const OPTIONS = [
                 The lowest ratings on the border lines (200 MW on 29-37, 315 MW on 66-134 and 450 MW on
                 48-100) then limit transfers inside New York, such as from Niagara to New York City.""",
         ],
-        check=(v, s) -> (v isa Bool || error("external_buses must be true or false"); v)),
+        check=(v, s) -> (v isa Bool || error("neighbor_buses must be true or false"); v)),
 
     # --- Neighbors and ties ---
-    option("neighbors", "sources", "Neighbors and ties";
+    option("neighbors", "fixed_price", "Neighbors and ties";
         summary="How ISO-NE, PJM and Ontario are represented.",
         values=[
             """
-                `"sources"`: fixed-price trade. Each neighbor sells imports and takes exports at set
-                prices, at New York's border buses""",
-            "`\"nodes\"`: modeled neighbors. Each has its own load, generators and storage on its own buses",
+                `"fixed_price"`: each neighbor sells imports and takes exports at set prices, at New York's
+                border buses""",
+            "`\"modeled\"`: each neighbor has its own load, generators and storage on its own buses",
         ],
         needs="""
-            With `"nodes"`: [`zonal_shedding`](#zonal_shedding) left on, the tables in `config/neighbors/` and
+            With `"modeled"`: [`shedding: "every_bus"`](#shedding), the default; the tables in `config/neighbors/` and
             the `neighbor_*_<YEAR>.csv` series. [Neighbors](neighbors.md) lists them.""",
         notes=[
             """
-                With `"nodes"`, PJM is two regions, PJM_East and PJM_Rest, and the links in
+                With `"modeled"`, PJM is two regions, PJM_East and PJM_Rest, and the links in
                 `config/grid/hvdc_config.csv` are built.""",
             "Hydro-Québec stays fixed-price trade under both values.",
             """
@@ -355,8 +360,9 @@ const OPTIONS = [
                 units provide reserves.""",
             "Unserved load in the neighbors is reported separately from New York's.",
         ],
-        check=(v, s) -> (v in ("sources", "nodes") || error("neighbors must be \"sources\" or \"nodes\""); v),
-        inputs=(v, o, run_dir) -> v == "nodes" ? _neighbor_inputs(run_dir) : Input[]),
+        check=(v, s) -> (v in ("fixed_price", "modeled") ||
+                         error("neighbors must be \"fixed_price\" or \"modeled\", not $(repr(v))"); v),
+        inputs=(v, o, run_dir) -> v == "modeled" ? _neighbor_inputs(run_dir) : Input[]),
     option("neighbor_ev", false, "Neighbors and ties";
         summary="Adds electric-vehicle charging to the modeled neighbors' load.",
         values=[
@@ -372,14 +378,14 @@ const OPTIONS = [
             "With fixed-price trade the key has no effect.",
         ],
         check=(v, s) -> (v isa Bool || error("neighbor_ev must be true or false, not $(repr(v))"); v),
-        inputs=(v, o, run_dir) -> v && o["neighbors"] == "nodes" ? [series("neighbor_ev")] : Input[]),
+        inputs=(v, o, run_dir) -> v && o["neighbors"] == "modeled" ? [series("neighbor_ev")] : Input[]),
     option("neighbor_renewables", "units", "Neighbors and ties";
         summary="Whether the modeled neighbors' wind, solar and hydro units are merged by bus.",
         values=[
             "`\"units\"`: each row of the neighbors' tables is a unit",
             "`\"bus\"`: each bus has one wind unit, one solar unit and one hydro unit",
         ],
-        needs="[`neighbors: \"nodes\"`](#neighbors).",
+        needs="[`neighbors: \"modeled\"`](#neighbors).",
         notes=[
             """
                 A merged unit has the summed capacity of its units and their capacity factors, averaged
@@ -426,7 +432,7 @@ const OPTIONS = [
         values=[
             "a number of at least 0",
         ],
-        needs="A value above 0 needs [`neighbors: \"nodes\"`](#neighbors).",
+        needs="A value above 0 needs [`neighbors: \"modeled\"`](#neighbors).",
         notes=[
             """
                 The cost applies to the net flow between New York and each of ISO-NE, PJM and IESO, in
@@ -439,18 +445,18 @@ const OPTIONS = [
                 With a cost, a region that is shedding keeps its own power, as an operator cuts exports
                 before it sheds its own load. Power still flows wherever the price difference exceeds
                 the cost.""",
-            "It has no effect on a scheduled flow ([`source_schedules`](#source_schedules)).",
+            "It has no effect on a scheduled flow ([`scheduled_ties`](#scheduled_ties)).",
         ],
         check=(v, s) -> (v isa Real && !(v isa Bool) && v >= 0 ||
                          error("tie_hurdle must be a non-negative number (\$/MWh)"); Float64(v))),
-    option("source_schedules", "none", "Neighbors and ties";
+    option("scheduled_ties", false, "Neighbors and ties";
         summary="Fixes the flow of fixed-price ties to an hourly schedule.",
         values=[
-            "`\"none\"`: the model chooses each tie's imports and exports",
-            "`\"fixed\"`: each tie with a column in `tie_schedule_<YEAR>.csv` follows that column in every hour",
+            "`false`: the model chooses each tie's imports and exports",
+            "`true`: each tie with a column in `tie_schedule_<YEAR>.csv` follows that column in every hour",
         ],
         needs="""
-            With `"fixed"`: `tie_schedule_<YEAR>.csv`, with a `datetime` column as in
+            With `true`: `tie_schedule_<YEAR>.csv`, with a `datetime` column as in
             `tie_limits_<YEAR>.csv`, then one MW column per tie, such as `Source_HQ_D_48`. Positive is into
             New York.""",
         notes=[
@@ -459,8 +465,8 @@ const OPTIONS = [
             "A tie without a column is unchanged.",
             "With modeled neighbors, only Hydro-Québec's ties are fixed-price ties.",
         ],
-        check=(v, s) -> (v in ("none", "fixed") || error("source_schedules must be \"none\" or \"fixed\""); v),
-        inputs=(v, o, run_dir) -> v == "fixed" ? [series("tie_schedule")] : Input[]),
+        check=(v, s) -> (v isa Bool || error("scheduled_ties must be true or false"); v),
+        inputs=(v, o, run_dir) -> v ? [series("tie_schedule")] : Input[]),
     option("cut_scheduled_exports", false, "Neighbors and ties";
         summary="Lets the model cut a scheduled export to avoid unserved load.",
         values=[
@@ -468,8 +474,8 @@ const OPTIONS = [
             "`true`: the model can cut a scheduled export, by any amount in any hour, at half of `load_shed_penalty`",
         ],
         needs="""
-            `true` needs [`source_schedules: "fixed"`](#source_schedules), and
-            [`zonal_shedding`](#zonal_shedding) left on.""",
+            `true` needs [`scheduled_ties: true`](#scheduled_ties) and
+            [`shedding: "every_bus"`](#shedding), the default.""",
         notes=[
             """
                 The model cuts an export where a MWh of it saves more than half a MWh of unserved load.
@@ -499,17 +505,18 @@ const OPTIONS = [
                 limits.""",
         ],
         check=(v, s) -> (v isa Real && v >= 0 || error("export_price must be a non-negative number (\$/MWh)"); v)),
-    option("source_reservation", true, "Neighbors and ties";
+    option("one_way_trade", true, "Neighbors and ties";
         summary="Whether a fixed-price tie is kept from importing and exporting in the same hour.",
         values=[
             """
                 `true`: an on/off variable per tie and hour allows only one direction, which makes each
                 step a mixed-integer problem""",
             """
-                `false`: no such variable; each step is then a linear problem, unless `storage_reservation`,
+                `false`: no such variable; each step is then a linear problem, unless `one_way_storage`,
                 `thermal_formulation: "basic_uc"` or `thermal_commitment: "ny_whole"` adds on/off or whole-number
                 variables""",
-        ]),
+        ],
+        check=(v, s) -> (v isa Bool || error("one_way_trade must be true or false"); v)),
 
     # --- Load and shedding ---
     option("ny_load_multiplier", 1.0, "Load and shedding";
@@ -567,25 +574,31 @@ const OPTIONS = [
                 the values for other years.""",
         ],
         check=(v, s) -> flexible_demand_settings(v, s["horizon"])),
-    option("zonal_shedding", true, "Load and shedding";
-        summary="Lets load go unserved at each bus, so that unserved load has a location.",
+    option("shedding", "every_bus", "Load and shedding";
+        summary="Where load can go unserved.",
         values=[
             """
-                `true`: every load bus gets a `Shed_<bus>` unit that stands for unserved load, at
-                `load_shed_penalty` \$/MWh""",
-            "`false`: unserved load is counted for the system as a whole, at the reference bus",
+                `"every_bus"`: at the bus where it is. Every load bus gets a `Shed_<bus>` unit that stands for
+                unserved load, at `load_shed_penalty` \$/MWh""",
+            """
+                `"reference_bus"`: at one bus, the reference bus, for the whole system, so the results don't show
+                where load went unserved""",
         ],
         notes=[
             """
-                With `true`, load that cannot be met goes unserved where it is, such as inside a zone whose
-                imports are at their limit.""",
+                With `"every_bus"`, load that cannot be met goes unserved where it is, such as inside a zone
+                whose imports are at their limit.""",
             "In each hour a `Shed_` unit sheds at most its bus's load, after flexible demand has moved any.",
             "In `results.nc`, the `Shed_` units appear among the thermal units.",
             """
-                Don't turn it off with [`neighbors: "nodes"`](#neighbors) or
-                [`cut_scheduled_exports`](#cut_scheduled_exports), which need it, or with hard interface
-                limits ([`internal_interface_slack`](#internal_interface_slack)).""",
-        ]),
+                [`neighbors: "modeled"`](#neighbors) and [`cut_scheduled_exports`](#cut_scheduled_exports) need
+                `"every_bus"`.""",
+            """
+                With hard interface limits (the default, [`soft_interface_limits: false`](#soft_interface_limits)),
+                `"reference_bus"` can leave steps with no solution, and the run warns.""",
+        ],
+        check=(v, s) -> (v in ("every_bus", "reference_bus") ||
+                         error("shedding must be \"every_bus\" or \"reference_bus\", not $(repr(v))"); v)),
 
     # --- Thermal units ---
     option("thermal_formulation", "full_load_dispatch", "Thermal units";
@@ -652,12 +665,12 @@ const OPTIONS = [
                 less any output it can reduce while still running. The engineering floor, the lowest
                 output a unit can hold, is for sensitivity runs.""",
             "Cite the source of each nonzero floor beside it, in a source column or the run's README.",
-            "[`ny_output_floor`](#ny_output_floor) replaces the column for New York's nuclear units.",
+            "[`ny_nuclear_floor`](#ny_nuclear_floor) replaces the column for New York's nuclear units.",
         ],
         check=(v, s) -> (v in OUTPUT_FLOORS ||
                          error("output_floor must be one of $(join(repr.(OUTPUT_FLOORS), ", ")), not $(repr(v)); " *
-                               "a fraction of Pmax for New York's nuclear units goes in ny_output_floor"); v)),
-    option("ny_output_floor", nothing, "Thermal units";
+                               "a fraction of Pmax for New York's nuclear units goes in ny_nuclear_floor"); v)),
+    option("ny_nuclear_floor", nothing, "Thermal units";
         summary="One floor for every New York nuclear unit, as a share of its capacity.",
         shown="none: `output_floor` sets the floors",
         values=[
@@ -671,7 +684,7 @@ const OPTIONS = [
             "With modeled neighbors, the neighbors' units keep their floors from that column.",
             "`timing.json` records each unit's floor.",
         ],
-        check=(v, s) -> check_ny_output_floor(v)),
+        check=(v, s) -> check_ny_nuclear_floor(v)),
     option("floor_ramp", Dict{String, Any}(), "Thermal units";
         summary="The most that the output of a unit with a floor changes in an hour, by unit type.",
         shown="no entries",
@@ -743,9 +756,6 @@ const OPTIONS = [
                 A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or
                 with a value outside -60 to 60 °C, stops the run. The log prints the mean and lowest
                 available share of each fleet (New York, ISO-NE, IESO and PJM).""",
-            """
-                Settings from before ACORN 1.6 (`false` or a number here, and a separate option
-                `thermal_ratings`) still work, with a warning that gives the new form.""",
             """
                 The [design note](design/options.md) explains how the outage rates are used.
                 `src/model/thermal_ratings.jl` gives the details of capacity by temperature.""",
@@ -940,12 +950,12 @@ const OPTIONS = [
             "With a positive cost, storage cycles only when the price difference between hours covers it.",
             "Charging and discharging in the same hour, which wastes energy, then always costs something.",
             """
-                The run warns at 0 without [`storage_reservation`](#storage_reservation): a unit could
+                The run warns at 0 without [`one_way_storage`](#one_way_storage): a unit could
                 then charge and discharge in the same hour at no cost.""",
         ],
         check=(v, s) -> (v isa Real && v >= 0 ||
                          error("storage_discharge_cost must be a non-negative number (\$/MWh)"); v)),
-    option("storage_reservation", false, "Storage and hydro";
+    option("one_way_storage", false, "Storage and hydro";
         summary="Whether a storage unit is kept from charging and discharging in the same hour.",
         values=[
             "`false`: no such rule; a positive `storage_discharge_cost` makes it unnecessary",
@@ -956,9 +966,9 @@ const OPTIONS = [
         notes=[
             """
                 A default run's steps are mixed-integer problems even with `false`, because
-                [`source_reservation`](#source_reservation) adds on/off variables.""",
+                [`one_way_trade`](#one_way_trade) adds on/off variables.""",
         ],
-        check=(v, s) -> (v isa Bool || error("storage_reservation must be true or false"); v)),
+        check=(v, s) -> (v isa Bool || error("one_way_storage must be true or false"); v)),
     option("hydro_energy_periods", false, "Storage and hydro";
         summary="Limits large hydro plants by their energy per period instead of hour by hour.",
         values=[
@@ -1219,7 +1229,7 @@ solution.
 import JSON
 config = JSON.parsefile(joinpath(pkgdir(ACORN), "runs", "test_run", "simulation.json"))
 options = ACORN.read_options(config)
-options["neighbors"]   # "sources", the default
+options["neighbors"]   # "fixed_price", the default
 ```
 """
 function read_options(config::AbstractDict)
@@ -1243,16 +1253,68 @@ function read_options(config::AbstractDict)
 end
 
 """
+The options that had another name before ACORN 1.6: the old name, the new one, and the new form of the old values where
+that changed too.
+"""
+const OLD_NAMES = [
+    (old="interconnect_prices", new="import_prices", values=nothing),
+    (old="internal_interface_slack", new="soft_interface_limits", values=nothing),
+    (old="interface_penalty", new="interface_overload_cost", values=nothing),
+    (old="external_buses", new="neighbor_buses", values=nothing),
+    (old="source_schedules", new="scheduled_ties", values=["none" => false, "fixed" => true]),
+    (old="source_reservation", new="one_way_trade", values=nothing),
+    (old="zonal_shedding", new="shedding", values=[true => "every_bus", false => "reference_bus"]),
+    (old="ny_output_floor", new="ny_nuclear_floor", values=nothing),
+    (old="storage_reservation", new="one_way_storage", values=nothing),
+]
+
+"""The values of `neighbors` before ACORN 1.6, with their new names."""
+const OLD_NEIGHBORS = ["sources" => "fixed_price", "nodes" => "modeled"]
+
+# The new form of `value` in a list of old => new values, or `value` itself if the list has no such value
+function _new_value(values, value)
+    i = values === nothing ? nothing : findfirst(p -> p.first === value || p.first == value, values)
+    return i === nothing ? value : values[i].second
+end
+
+_setting(key, value) = "$(repr(key)): $(JSON.json(value))"
+
+"""
     _current_settings(config)
 
-`config` with settings from before ACORN 1.6 in today's form, or `config` itself if it has none. `thermal_derating` was
-`false` or the severity of the outages, and `thermal_ratings`, which is now part of it, was "static" or "temperature".
+`config` with its settings from before ACORN 1.6 in today's form, or `config` itself if it has none. One warning lists
+each old setting with its new form. Stops if a setting is given in both forms.
 """
 function _current_settings(config)
+    new, changes = Dict{String, Any}(config), String[]
+    for o in OLD_NAMES
+        haskey(new, o.old) || continue
+        haskey(new, o.new) && error("simulation.json sets both $(repr(o.new)) and $(repr(o.old)), its name before " *
+                                    "ACORN 1.6: keep only $(repr(o.new))")
+        value = pop!(new, o.old)
+        new[o.new] = _new_value(o.values, value)
+        push!(changes, o.values === nothing ? "$(repr(o.old)) is now $(repr(o.new))" :
+                       "$(_setting(o.old, value)) is now $(_setting(o.new, new[o.new]))")
+    end
+    value = get(new, "neighbors", nothing)
+    if any(p -> p.first == value, OLD_NEIGHBORS)
+        new["neighbors"] = _new_value(OLD_NEIGHBORS, value)
+        push!(changes, "$(_setting("neighbors", value)) is now $(_setting("neighbors", new["neighbors"]))")
+    end
+    _current_thermal!(new, changes)
+    isempty(changes) && return config
+    @warn "simulation.json has settings from before ACORN 1.6. The run reads them in their new form:\n" *
+          join("  " .* changes, "\n")
+    return new
+end
+
+# thermal_derating was false or the severity of the outages, and thermal_ratings, which is now part of it, was "static"
+# or "temperature"
+function _current_thermal!(config, changes)
     derating, ratings = get(config, "thermal_derating", nothing), get(config, "thermal_ratings", nothing)
     severity = derating isa Real && !(derating isa Bool) && 0 < derating < 1 ? derating : nothing
     old_derating = haskey(config, "thermal_derating") && (derating in (nothing, false) || severity !== nothing)
-    old_derating || haskey(config, "thermal_ratings") || return config
+    old_derating || haskey(config, "thermal_ratings") || return
     haskey(config, "thermal_ratings") && !(ratings in ("static", "temperature")) &&
         error("thermal_ratings is now part of thermal_derating (\"ambient\" or \"both\"); its old values are " *
               "\"static\" and \"temperature\", not $(repr(ratings))")
@@ -1262,40 +1324,38 @@ function _current_settings(config)
     severity !== nothing && haskey(config, "outage_severity") &&
         error("thermal_derating $(derating) gives the outages' severity in the form before ACORN 1.6, and so does " *
               "outage_severity: use thermal_derating \"outages\" or \"both\" with outage_severity")
+    old = join([_setting(k, config[k]) for k in ("thermal_derating", "thermal_ratings") if haskey(config, k)], ", ")
     ambient = ratings == "temperature"
-    new = Dict{String, Any}(config)
-    delete!(new, "thermal_ratings")
-    new["thermal_derating"] = severity === nothing ? (ambient ? "ambient" : "none") : (ambient ? "both" : "outages")
-    severity === nothing || (new["outage_severity"] = severity)
-    old = join(["\"$(k)\": $(JSON.json(config[k]))" for k in ("thermal_derating", "thermal_ratings")
-                if haskey(config, k)], ", ")
-    @warn "$(old) is the form before ACORN 1.6. This run reads it as \"thermal_derating\": " *
-          "\"$(new["thermal_derating"])\"" * (severity === nothing ? "" : ", \"outage_severity\": $(severity)") * "."
-    return new
+    delete!(config, "thermal_ratings")
+    config["thermal_derating"] = severity === nothing ? (ambient ? "ambient" : "none") : (ambient ? "both" : "outages")
+    severity === nothing || (config["outage_severity"] = severity)
+    push!(changes, "$(old) is now " * join([_setting(k, config[k]) for k in ("thermal_derating", "outage_severity")
+                                            if k == "thermal_derating" || severity !== nothing], ", "))
+    return
 end
 
 # The checks and warnings that involve more than one option
 function _check_combinations(o, config)
-    !o["storage_reservation"] && o["storage_discharge_cost"] == 0 &&
-        @warn "storage_discharge_cost 0 without storage_reservation: a unit can charge and discharge in the same " *
+    !o["one_way_storage"] && o["storage_discharge_cost"] == 0 &&
+        @warn "storage_discharge_cost 0 without one_way_storage: a unit can charge and discharge in the same " *
               "hour at no cost, so the storage results may show cycling that wastes energy"
-    nodes = o["neighbors"] == "nodes"
-    nodes && haskey(config, "external_buses") && !o["external_buses"] &&
-        error("neighbors \"nodes\" places ISO-NE, PJM and IESO on their external buses, so external_buses can't be " *
-              "false")
+    nodes = o["neighbors"] == "modeled"
+    nodes && haskey(config, "neighbor_buses") && !o["neighbor_buses"] &&
+        error("neighbors \"modeled\" builds the buses of ISO-NE, PJM and IESO, so neighbor_buses can't be false")
     # Shedding at the external buses costs load_shed_penalty, as New York's does at its Shed_ units.
-    nodes && !o["zonal_shedding"] &&
-        error("neighbors \"nodes\" needs \"zonal_shedding\": true, so that the neighbors' load can go unserved at " *
+    every_bus = o["shedding"] == "every_bus"
+    nodes && !every_bus &&
+        error("neighbors \"modeled\" needs shedding \"every_bus\", so that the neighbors' load can go unserved at " *
               "their own buses, at load_shed_penalty")
     o["neighbor_ev"] && !nodes &&
-        println("neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read")
+        println("neighbor_ev: no neighbors' load with neighbors \"fixed_price\", so their EV load is not read")
     o["tie_hurdle"] > 0 && !nodes &&
-        error("tie_hurdle needs neighbors \"nodes\": with \"sources\", the Sources' prices set the cost of trade")
+        error("tie_hurdle needs neighbors \"modeled\": with \"fixed_price\", the ties' prices set the cost of trade")
     if o["cut_scheduled_exports"]
-        o["source_schedules"] == "fixed" ||
-            error("cut_scheduled_exports needs source_schedules \"fixed\": without it no export is scheduled")
-        o["zonal_shedding"] ||
-            error("cut_scheduled_exports needs \"zonal_shedding\": true, since a cut is weighed against the " *
+        o["scheduled_ties"] ||
+            error("cut_scheduled_exports needs scheduled_ties true: without it no export is scheduled")
+        every_bus ||
+            error("cut_scheduled_exports needs shedding \"every_bus\", since a cut is weighed against the " *
                   "Shed_ units' cost, load_shed_penalty")
     end
     o["thermal_derating"] != "none" && o["thermal_formulation"] != "full_load_dispatch" &&
@@ -1312,18 +1372,18 @@ function _check_combinations(o, config)
     o["ny_gas_fuel"] == "gas" && o["rng_fuel_price"] !== nothing &&
         @warn "rng_fuel_price applies only with ny_gas_fuel \"rng\"; this run ignores it"
     o["thermal_formulation"] != "full_load_dispatch" &&
-        any(k -> haskey(config, k), ("output_floor", "ny_output_floor", "floor_ramp")) &&
-        @warn "output_floor, ny_output_floor and floor_ramp apply only to thermal_formulation " *
+        any(k -> haskey(config, k), ("output_floor", "ny_nuclear_floor", "floor_ramp")) &&
+        @warn "output_floor, ny_nuclear_floor and floor_ramp apply only to thermal_formulation " *
               "\"full_load_dispatch\"; this run ignores them"
-    if !o["internal_interface_slack"] && !o["zonal_shedding"]
-        @warn "zonal_shedding false with hard interface limits (internal_interface_slack false): load behind a " *
+    if !o["soft_interface_limits"] && !every_bus
+        @warn "shedding \"reference_bus\" with hard interface limits (soft_interface_limits false): load behind a " *
               "binding interface can only go unserved through the reference bus's slack, whose injection would have " *
               "to cross the same interface, so steps may have no solution."
     end
-    # Before ACORN 1.6 the limits could be exceeded by default, so interface_penalty on its own had an effect
-    haskey(config, "interface_penalty") && !haskey(config, "internal_interface_slack") && !o["external_buses"] &&
-        @warn "interface_penalty has no effect: the interfaces' limits are hard by default. Set " *
-              "internal_interface_slack to true for flows that can exceed them at that cost, or to false to keep " *
+    # Before ACORN 1.6 the limits could be exceeded by default, so interface_overload_cost on its own had an effect
+    haskey(config, "interface_overload_cost") && !haskey(config, "soft_interface_limits") && !o["neighbor_buses"] &&
+        @warn "interface_overload_cost has no effect: the interfaces' limits are hard by default. Set " *
+              "soft_interface_limits to true for flows that can exceed them at that cost, or to false to keep " *
               "hard limits without this warning."
     overlap_days, horizon, interval = o["overlap_days"], o["horizon"], o["interval"]
     (24 * overlap_days) % interval == 0 ||

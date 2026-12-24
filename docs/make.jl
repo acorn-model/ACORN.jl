@@ -53,9 +53,10 @@ if "notebook" in ARGS
             data = get(output, "data", Dict())
             haskey(data, "image/png") && delete!(data, "text/html")
         end
-        # run_year prints two lines per run with the folders it writes to, which are temporary folders of this computer
-        filter!(o -> !(get(o, "output_type", "") == "stream" && occursin(r"^\d{4}: running;", join(o["text"]))),
-                outputs)
+        # run_year prints two lines per run with the folders it writes to, which are temporary folders of this computer,
+        # and Julia lists the packages that it compiles
+        filter!(o -> !(get(o, "output_type", "") == "stream" &&
+                       occursin(r"^(\d{4}: running;|Precompiling packages)", join(o["text"]))), outputs)
     end
     write(path, JSON.json(notebook, 1))
     exit()

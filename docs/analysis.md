@@ -36,7 +36,7 @@ each `quantity` and `item`, with the runs' values in `a` and `b` and the differe
 
 Reading the table:
 
-- A run with `zonal_shedding: false` puts its unserved load at the reference bus.
+- A run with `shedding: "reference_bus"` has all its unserved load in the item `reference bus`, and none in a zone.
 - For an item that only one run has, the other's generation and hours at a limit are 0, and any other value is NaN.
 - A lower limit is negative, so a negative `change` in it means a looser limit.
 - The function does not compare the runs' options or input tables, so check those before naming a cause.
@@ -58,8 +58,8 @@ one.
 flow is at the limit, and how many of those are hours in which New York sheds load. With `zones=["A", "B", "C"]`, it
 counts the shedding of those zones only.
 
-The run needs `zonal_shedding`, which is on by default. Without it, unserved load is at the reference bus, which the
-function does not count; it warns when there is any.
+The run needs `shedding: "every_bus"`, the default. With `"reference_bus"`, unserved load is at the reference bus,
+which the function does not count; it warns when there is any.
 
 | Column | Meaning |
 |---|---|
@@ -319,7 +319,7 @@ intensity, x(t), whatever unit, import or storage discharge supplied it. This is
 tracing (Bialek 1996), applied to New York as a whole instead of to each bus.
 
 The pool is New York's zones and the transit areas: the zones outside New York with no generation and no load in any
-hour, such as the neighbors' areas of a run with `external_buses`. In each hour,
+hour, such as the neighbors' areas of a run with `neighbor_buses`. In each hour,
 
 ```
 supply = generation + storage discharge + imports

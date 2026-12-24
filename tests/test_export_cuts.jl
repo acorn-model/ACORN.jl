@@ -90,11 +90,11 @@ end
 @testset "cut_scheduled_exports option" begin
     test_run = JSON.parsefile(joinpath(@__DIR__, "..", "runs", "test_run", "simulation.json"))
     with(changes...) = merge(test_run, Dict{String, Any}(changes...))
-    cut, fixed, shed = "cut_scheduled_exports" => true, "source_schedules" => "fixed", "zonal_shedding" => true
+    cut, fixed, shed = "cut_scheduled_exports" => true, "scheduled_ties" => true, "shedding" => "every_bus"
     @test ACORN.read_options(test_run)["cut_scheduled_exports"] === false
     @test ACORN.read_options(with(cut, fixed, shed))["cut_scheduled_exports"] === true
-    @test_throws "needs source_schedules" ACORN.read_options(with(cut, shed))
-    @test_throws "needs \"zonal_shedding\": true" ACORN.read_options(with(cut, fixed, "zonal_shedding" => false))
+    @test_throws "needs scheduled_ties" ACORN.read_options(with(cut, shed))
+    @test_throws "needs shedding \"every_bus\"" ACORN.read_options(with(cut, fixed, "shedding" => "reference_bus"))
 end
 
 @testset "a cut costs half as much as shedding" begin

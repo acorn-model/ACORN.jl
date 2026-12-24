@@ -44,7 +44,7 @@ mark_stage!("packages")
 
 
 # Reserve requirements and the units that provide them count only the components for which `keep` is true (with
-# neighbors "nodes", New York's). A requirement is in per unit of the system's `base_power` (MW).
+# neighbors "modeled", New York's). A requirement is in per unit of the system's `base_power` (MW).
 function add_reserves(sys; base_power, reg_frac=0.05, spin_frac=0.10, keep=x -> true)
     PSY.set_units_base_system!(sys, UnitSystem.NATURAL_UNITS)
 
@@ -115,13 +115,13 @@ load_shed_penalty    = options["load_shed_penalty"]
 transmission_ratings = options["transmission_ratings"]
 tie_limits_mode      = options["tie_limits"]
 interface_limits_value = options["interface_limits"]
-source_schedules     = options["source_schedules"]
-internal_slack       = options["internal_interface_slack"]
-interface_penalty    = options["interface_penalty"]
-zonal_shedding       = options["zonal_shedding"]
+scheduled_ties       = options["scheduled_ties"]
+soft_limits          = options["soft_interface_limits"]
+overload_cost        = options["interface_overload_cost"]
+shed_at_every_bus    = options["shedding"] == "every_bus"
 thermal_formulation  = options["thermal_formulation"]
 output_floor         = options["output_floor"]
-ny_output_floor      = options["ny_output_floor"]
+ny_nuclear_floor     = options["ny_nuclear_floor"]
 floor_ramp           = options["floor_ramp"]
 thermal_derating     = options["thermal_derating"]
 forced_outages       = thermal_derating in ("outages", "both")
@@ -129,7 +129,7 @@ ambient_derating     = thermal_derating in ("ambient", "both")
 outage_severity      = options["outage_severity"]
 thermal_commitment   = options["thermal_commitment"]
 heat_rate_basis      = options["heat_rate_basis"]
-source_reservation   = options["source_reservation"]
+one_way_trade        = options["one_way_trade"]
 ny_load_multiplier   = options["ny_load_multiplier"]
 solver_name          = options["solver"]
 mip_gap              = options["mip_gap"]
@@ -143,9 +143,9 @@ neighbors_mode       = options["neighbors"]
 neighbor_ev          = options["neighbor_ev"]
 neighbor_renewables  = options["neighbor_renewables"]
 storage_discharge_cost = options["storage_discharge_cost"]
-storage_reservation  = options["storage_reservation"]
+one_way_storage      = options["one_way_storage"]
 hydro_energy_periods = options["hydro_energy_periods"]
-external_buses       = options["external_buses"]
+neighbor_buses       = options["neighbor_buses"]
 warm_start           = options["warm_start"]
 branch_flow_limits   = options["branch_flow_limits"]
 monitored_branches   = options["monitored_branches"]
@@ -156,7 +156,7 @@ hydrogen_fuel        = options["hydrogen_fuel"]
 ny_gas_fuel          = options["ny_gas_fuel"]
 rng_fuel_price       = options["rng_fuel_price"]
 save_system          = options["save_system"]
-neighbor_nodes = neighbors_mode == "nodes"
+neighbor_nodes = neighbors_mode == "modeled"
 # $/MWh on the net flow between New York and each neighbor, which ACORNProblem's build reads (add_tie_hurdle! in
 # neighbors.jl)
 tie_hurdle           = options["tie_hurdle"]
@@ -164,12 +164,12 @@ TIE_HURDLE[] = Float64(tie_hurdle)
 # $/MWh on a cut of a scheduled export, which ACORNProblem's build reads (add_export_cuts! in network_options.jl); 0
 # holds the schedules
 EXPORT_CUT_COST[] = options["cut_scheduled_exports"] ? export_cut_cost(options["load_shed_penalty"]) : 0.0
-# With "sources", every Source sits on a New York bus, so nothing is injected at the ISO-NE, PJM and IESO buses: their
-# branches would only carry loop flow from New York's own dispatch, held to the ratings of the border branches.
-build_external = neighbor_nodes || external_buses
-# The ties' limits (tie_limits, src/limits.jl). With neighbors "nodes", the ties to ISO-NE, PJM and IESO take a named
-# table's limits ("modeled" rows), and with a file of hourly caps those of DEFAULT_LIMITS. With "sources", the Sources
-# take a named table's caps ("fixed_price" rows); with a file, the file's hourly caps within those of
+# With "fixed_price", every Source sits on a New York bus, so nothing is injected at the ISO-NE, PJM and IESO buses:
+# their branches would only carry loop flow from New York's own dispatch, held to the ratings of the border branches.
+build_external = neighbor_nodes || neighbor_buses
+# The ties' limits (tie_limits, src/limits.jl). With neighbors "modeled", the ties to ISO-NE, PJM and IESO take a named
+# table's limits ("modeled" rows), and with a file of hourly caps those of DEFAULT_LIMITS. With "fixed_price", the
+# Sources take a named table's caps ("fixed_price" rows); with a file, the file's hourly caps within those of
 # external_interconnects.csv.
 tie_file = ACORN.is_tie_file(tie_limits_mode)
 tie_table_name = tie_limits_mode in ACORN.LIMIT_TABLES ? tie_limits_mode :
@@ -178,8 +178,8 @@ tie_rows = tie_table_name === nothing ? nothing : ACORN.tie_table(tie_table_name
 modeled_ties = neighbor_nodes ? filter(r -> r.applies_to == "modeled", tie_rows) : nothing
 fixed_price_caps = !neighbor_nodes && tie_rows !== nothing ? filter(r -> r.applies_to == "fixed_price", tie_rows) :
                    nothing
-println("Options: ratings=$(transmission_ratings), ties=$(tie_limits_mode), internal interface slack=$(internal_slack), " *
-        "zonal shedding=$(zonal_shedding), thermal=$(thermal_formulation), neighbors=$(neighbors_mode), " *
+println("Options: ratings=$(transmission_ratings), ties=$(tie_limits_mode), soft interface limits=$(soft_limits), " *
+        "shedding=$(options["shedding"]), thermal=$(thermal_formulation), neighbors=$(neighbors_mode), " *
         "thermal derating=$(thermal_derating)$(forced_outages ? " (outage severity $(outage_severity))" : ""), " *
         "commitment=$(thermal_commitment), " *
         "heat rates=$(uppercase(heat_rate_basis)), " *
@@ -323,7 +323,7 @@ dropped_branches = String[]
 if !build_external
     ref_bus = df_bus.busIdx[df_bus.busType .== 3]
     any(in(external_bus_ids), ref_bus) &&
-        error("The reference bus ($(only(ref_bus))) is an external bus; set external_buses to true or move it")
+        error("The reference bus ($(only(ref_bus))) is an external bus; set neighbor_buses to true or move it")
     is_dropped = in.(df_branch.from, Ref(external_bus_ids)) .| in.(df_branch.to, Ref(external_bus_ids))
     dropped_branches = string.(df_branch.from[is_dropped]) .* "-" .* string.(df_branch.to[is_dropped])
     is_border = is_dropped .& .!(in.(df_branch.from, Ref(external_bus_ids)) .& in.(df_branch.to, Ref(external_bus_ids)))
@@ -349,7 +349,7 @@ for (_, bus) in enumerate(eachrow(df_bus))
                (min=bus.vmin, max=bus.vmax), bus.Vn, area)
 end
 
-# With a tie table and neighbors "nodes", the table's limits hold the border branches it lists (the hard IF_<name>_tie
+# With a tie table and neighbors "modeled", the table's limits hold the border branches it lists (the hard IF_<name>_tie
 # interfaces built below), in place of their ratings in branch_config.csv, so those branches are built unrated
 # (rating_A 0). The table must cover every border branch to ISO-NE, PJM and IESO.
 table_branches = modeled_ties === nothing ? String[] :
@@ -401,9 +401,9 @@ for (i, br) in enumerate(eachrow(df_branch))
     end
 end
 
-# HVDC links between the external buses and New York's, built only with neighbors "nodes" (with "sources", the HVDC
-# Sources stand in for them), with flow positive from from_bus to to_bus. The tie table's row for each link sets its
-# limits into and out of New York, in place of Pmin and Pmax in hvdc_config.csv.
+# HVDC links between the external buses and New York's, built only with neighbors "modeled" (with "fixed_price", the
+# HVDC Sources stand in for them), with flow positive from from_bus to to_bus. The tie table's row for each link sets
+# its limits into and out of New York, in place of Pmin and Pmax in hvdc_config.csv.
 if neighbor_nodes
     table_links = Dict{String, Any}()
     if modeled_ties !== nothing
@@ -488,10 +488,10 @@ isempty(rating_interfaces) ||
 
 # --- External interconnects (sources + corridor interface caps) ---
 df_ext = CSV.read(joinpath(grid_dir, "external_interconnects.csv"), DataFrame)
-# With neighbors "nodes", only Hydro-Québec's rows are Sources; ISO-NE, PJM and IESO are built at their external buses
-# below, with the tie table's IF_<name>_tie interfaces in place of the corridors.
+# With neighbors "modeled", only Hydro-Québec's rows are Sources; ISO-NE, PJM and IESO are built at their external
+# buses below, with the tie table's IF_<name>_tie interfaces in place of the corridors.
 df_src = neighbor_nodes ? filter(r -> string(r.interface) == "HQ", df_ext) : copy(df_ext)
-# With neighbors "sources" and a tie table, the table's "fixed_price" rows cap the Sources they name; the HQ Sources
+# With neighbors "fixed_price" and a tie table, the table's "fixed_price" rows cap the Sources they name; the HQ Sources
 # keep their caps
 if fixed_price_caps !== nothing
     df_src.if_min_mw = Float64.(df_src.if_min_mw)
@@ -516,11 +516,11 @@ end
 # 100 MVA device base, so it reads as 100 x the cap and doesn't bind; source_static keeps the caps in MW.
 source_static = DataFrame(source="Source_" .* string.(df_src.name) .* "_" .* string.(df_src.bus_id),
                           import_mw=Float64.(df_src.if_max_mw), export_mw=0.0 .- Float64.(df_src.if_min_mw))
-# Imports cost interconnect_prices[ic.interface] $/MWh (a negative price is set to 0); exports earn export_price
+# Imports cost import_prices[ic.interface] $/MWh (a negative price is set to 0); exports earn export_price
 # $/MWh, which PSI subtracts from the objective.
 for ic in eachrow(df_src)
     bus = first(get_components(x -> PSY.get_number(x) == ic.bus_id, Bus, sys))
-    price = max(Float64(config["interconnect_prices"][ic.interface]), 0.0)
+    price = max(Float64(options["import_prices"][ic.interface]), 0.0)
 
     import_mw =  ic.if_max_mw
     export_mw = 0.0 - ic.if_min_mw  # not -ic.if_min_mw: a curve [0.0, -0.0] is not ascending
@@ -550,7 +550,7 @@ for ic in eachrow(df_src)
     PSY.add_component!(sys, source)
     println("  Added Source_$(ic.name)_$(ic.bus_id): import=$(import_mw) MW, export=$(export_mw) MW")
 end
-let import_price = Dict(a => max(Float64(config["interconnect_prices"][a]), 0.0) for a in unique(string.(df_src.interface))),
+let import_price = Dict(a => max(Float64(options["import_prices"][a]), 0.0) for a in unique(string.(df_src.interface))),
     h2_mc = Float64.(df_hydrogen.hydrogen_heat_rate .* df_hydrogen.hydrogen_fuel_price)
     h2 = isempty(h2_mc) ? "no hydrogen units" :
          "hydrogen marginal cost $(round(minimum(h2_mc); digits=1)) to $(round(maximum(h2_mc); digits=1)) \$/MWh"
@@ -577,8 +577,8 @@ for ic in eachrow(df_ext)
     iface_ub[ic.interface] = get(iface_ub, ic.interface, 0.0) + ic.if_max_mw
     iface_lb[ic.interface] = get(iface_lb, ic.interface, 0.0) + ic.if_min_mw
 end
-# The corridors are built only with external_buses true in a "sources" run, where their flow is the net flow into a
-# region with no injections, which is zero. With neighbors "nodes", the tie table's rows of border branches limit the
+# The corridors are built only with neighbor_buses true in a "fixed_price" run, where their flow is the net flow into a
+# region with no injections, which is zero. With neighbors "modeled", the tie table's rows of border branches limit the
 # ties instead.
 (build_external && modeled_ties === nothing) || empty!(iface_branches)
 if modeled_ties !== nothing
@@ -608,9 +608,9 @@ end
 # Set violation penalty on all interfaces so slacks are not free.
 # PSI adds violation_penalty x slack to the objective with the slack in per-unit of the system base, while it scales
 # generator costs given in $/MWh by base_power. A penalty P therefore costs P / base_power $/MWh of slack: the default
-# (interface_penalty unset, so load_shed_penalty) makes an interface overload cost load_shed_penalty / base_power
-# $/MWh. The "interface_penalty" option is in $/MWh and is converted here.
-violation_penalty = interface_penalty === nothing ? load_shed_penalty : interface_penalty * base_power
+# (interface_overload_cost unset, so load_shed_penalty) makes an interface overload cost load_shed_penalty / base_power
+# $/MWh. The option interface_overload_cost is in $/MWh and is converted here.
+violation_penalty = overload_cost === nothing ? load_shed_penalty : overload_cost * base_power
 for iface in PSY.get_components(PSY.TransmissionInterface, sys)
     PSY.set_violation_penalty!(iface, violation_penalty)
 end
@@ -751,7 +751,7 @@ thermal_units = vcat(
 
 # Storage (capacity is static; no time series). Discharging costs storage_discharge_cost $/MWh, standing for wear, so
 # storage cycles only when the price difference between hours covers it, and charging and discharging at once (which
-# wastes energy) always costs something; without it, storage_reservation's binaries would be needed to rule that out.
+# wastes energy) always costs something; without it, one_way_storage's binaries would be needed to rule that out.
 storage_cost = StorageCost(charge_variable_cost=CostCurve(LinearCurve(0.0)),
                            discharge_variable_cost=CostCurve(LinearCurve(Float64(storage_discharge_cost))))
 println("Building storage...")
@@ -963,7 +963,7 @@ let bus_zone = Dict(Int(r.busIdx) => string(r.zone) for r in eachrow(df_bus))
                             "the zone in their table: $(join(moved, ", "))"
 end
 # full_load_dispatch prices each MWh at the unit's heat rate at full output, so the outputs count fuel and CO2 at that
-# rate; it holds the units with a floor at or above it: New York's nuclear units at ny_output_floor if it is set, and
+# rate; it holds the units with a floor at or above it: New York's nuclear units at ny_nuclear_floor if it is set, and
 # every other unit at its value in output_floor's column of its table
 floored = nothing
 if thermal_formulation == "full_load_dispatch"
@@ -972,9 +972,9 @@ if thermal_formulation == "full_load_dispatch"
     end
     ACORN.price_at_full_load!(unit_types, unit_types.capacity_mw)
     floored = ACORN.set_floors!(sys, ACORN.read_floors(output_floor, df_nuclear, neighbor_thermal;
-                                                       ny_floor=ny_output_floor), unit_types; ramp=floor_ramp)
-    println("Output floors (" * (ny_output_floor === nothing ? "output_floor $(repr(output_floor))" :
-                                 "New York: ny_output_floor $(ny_output_floor); neighbors: output_floor " *
+                                                       ny_floor=ny_nuclear_floor), unit_types; ramp=floor_ramp)
+    println("Output floors (" * (ny_nuclear_floor === nothing ? "output_floor $(repr(output_floor))" :
+                                 "New York: ny_nuclear_floor $(ny_nuclear_floor); neighbors: output_floor " *
                                  repr(output_floor)) *
             "): $(nrow(floored)) units, $(round(sum(floored.floor_mw); digits=0)) MW of " *
             "$(round(sum(floored.pmax_mw); digits=0)) MW")
@@ -1064,10 +1064,10 @@ println("Adding reserves...")
 add_reserves(sys; base_power=base_power, keep=x -> in_new_york(x, neighbor_regions))
 println("  Reserves added")
 
-# --- Zonal shedding: added after the reserves, so the Shed_ units carry none; with neighbors "nodes", also at the
-# external load buses, at the same penalty ---
+# --- Load shedding at every bus: added after the reserves, so the Shed_ units carry none; with neighbors "modeled",
+# also at the external load buses, at the same penalty ---
 shed_units = nothing
-if zonal_shedding
+if shed_at_every_bus
     shed_units = neighbors === nothing ? add_shed_units!(sys, bus_load, bus_zone, load_shed_penalty) :
                  add_shed_units!(sys, merge(bus_load, neighbors.bus_load), merge(bus_zone, neighbors.bus_zone),
                                  load_shed_penalty)
@@ -1092,7 +1092,7 @@ if transmission_ratings == "dynamic"
         @warn "No $(f_line): line ratings stay static"
     end
 end
-if source_schedules == "fixed"
+if scheduled_ties
     println("Attaching Source schedules...")
     schedules = attach_source_schedules!(sys, read_hourly_csv(year_series, "tie_schedule"),
                                          series_path(year_series, "tie_schedule"), source_static)
@@ -1102,7 +1102,7 @@ if tie_file
     f_tie = series_path(year_series, ACORN.tie_series(tie_limits_mode))
     tie_caps = read_hourly_csv(year_series, ACORN.tie_series(tie_limits_mode))
     attach_tie_limits!(sys, tie_caps, f_tie, source_static)
-    # With neighbors "nodes", the file caps the HQ Sources only
+    # With neighbors "modeled", the file caps the HQ Sources only
     neighbor_nodes && println("  The ties to ISO-NE, PJM and IESO keep the limits of tie table $(tie_table_name)")
 end
 PSY.set_units_base_system!(sys, UnitSystem.SYSTEM_BASE)
@@ -1171,7 +1171,7 @@ solver = if solver_name == "gurobi"
         #"LogFile"     => joinpath(year_output_dir, "gurobi.log"),
         "MIPGap"      => mip_gap,
         # each step from scratch: from the previous step's basis, Gurobi skips presolve, and the linear steps with
-        # neighbors "nodes" took 8 to 10 times as long (HiGHS: the optimize hook below)
+        # neighbors "modeled" took 8 to 10 times as long (HiGHS: the optimize hook below)
         "LPWarmStart" => 0,
         (solver_threads === nothing ? () : ("Threads" => Int(solver_threads),))...,
     )
@@ -1251,10 +1251,10 @@ else
                                 Dict{Any, String}(PSI.ActivePowerTimeSeriesParameter => ACORN.DERATING_SERIES))))
 end
 set_device_model!(template_uc, DeviceModel(PSY.Source, ImportExportSourceModel;
-                                           attributes=Dict{String, Any}("reservation" => source_reservation)))
+                                           attributes=Dict{String, Any}("reservation" => one_way_trade)))
 set_device_model!(template_uc, StandardLoad, StaticPowerLoad)
 set_device_model!(template_uc, DeviceModel(EnergyReservoirStorage, StorageDispatchWithReserves;
-                                           attributes=Dict{String, Any}("reservation" => storage_reservation)))
+                                           attributes=Dict{String, Any}("reservation" => one_way_storage)))
 set_device_model!(template_uc, DeviceModel(Transformer2W, branch_formulation; duals=branch_duals,
                                            attributes=branch_attributes))
 set_device_model!(template_uc, DeviceModel(Line, branch_formulation; duals=branch_duals, attributes=branch_attributes))
@@ -1274,7 +1274,7 @@ if hydro_energy_periods
 end
 # One model per interface, so the internal interfaces and the corridors can differ in slack and formulation
 set_interface_models!(template_uc, sys; dynamic=transmission_ratings == "dynamic",
-                      internal_slack=internal_slack, duals=price_duals)
+                      internal_slack=soft_limits, duals=price_duals)
 set_service_model!(template_uc,
     ServiceModel(VariableReserve{ReserveUp}, RangeReserve; use_slacks=true))
 
@@ -1282,7 +1282,7 @@ models = SimulationModels(
     decision_models=[
         # ACORNProblem (src/hydro_periods.jl) adds the hydro period ends, the tie hurdle, the cuts of scheduled exports
         # and the Shed_ units' limits
-        DecisionModel{hydro_energy_periods || tie_hurdle > 0 || zonal_shedding ? ACORNProblem :
+        DecisionModel{hydro_energy_periods || tie_hurdle > 0 || shed_at_every_bus ? ACORNProblem :
                       PSI.GenericOpProblem}(
             template_uc,
             sys,
@@ -1454,33 +1454,34 @@ open(joinpath(results_path, "timing.json"), "w") do io
         "flexible_demand_shifted_mwh" => flex_shifted,
         "overlap" => overlap_info,
         # With full_load_dispatch, each region's units with a floor and their floors (fractions of Pmax), as the run
-        # resolved output_floor and ny_output_floor
+        # resolved output_floor and ny_nuclear_floor
         "floors" => floored === nothing ? nothing :
                     Dict(region => Dict(r.unit => r.floor for r in eachrow(floored) if r.region == region)
                          for region in unique(floored.region)),
         "options" => Dict("transmission_ratings" => transmission_ratings, "tie_limits" => tie_limits_mode,
                           "interface_limits" => interface_limits_value, "tie_table" => tie_table_name,
-                          "source_schedules" => source_schedules,
-                          "internal_interface_slack" => internal_slack, "interface_penalty" => interface_penalty,
+                          "scheduled_ties" => scheduled_ties,
+                          "soft_interface_limits" => soft_limits, "interface_overload_cost" => overload_cost,
                           "tie_hurdle" => tie_hurdle,
                           "cut_scheduled_exports" => options["cut_scheduled_exports"],
-                          "zonal_shedding" => zonal_shedding, "thermal_formulation" => thermal_formulation,
+                          "shedding" => options["shedding"], "thermal_formulation" => thermal_formulation,
                           "output_floor" => thermal_formulation == "full_load_dispatch" ? output_floor : nothing,
-                          "ny_output_floor" => thermal_formulation == "full_load_dispatch" ? ny_output_floor : nothing,
+                          "ny_nuclear_floor" =>
+                              thermal_formulation == "full_load_dispatch" ? ny_nuclear_floor : nothing,
                           "floor_ramp" => thermal_formulation == "full_load_dispatch" ? floor_ramp : nothing,
                           "thermal_derating" => thermal_derating,
                           "outage_severity" => forced_outages ? outage_severity : nothing,
                           "thermal_commitment" => thermal_commitment,
                           "commitment_parameters" => options["commitment_parameters"],
                           "heat_rate_basis" => heat_rate_basis,
-                          "source_reservation" => source_reservation, "price_duals" => price_duals,
+                          "one_way_trade" => one_way_trade, "price_duals" => price_duals,
                           "ny_load_multiplier" => ny_load_multiplier,
-                          "interconnect_prices" => config["interconnect_prices"], "export_price" => export_price,
+                          "import_prices" => options["import_prices"], "export_price" => export_price,
                           "neighbors" => neighbors_mode,
                           "storage_discharge_cost" => storage_discharge_cost,
-                          "storage_reservation" => storage_reservation,
+                          "one_way_storage" => one_way_storage,
                           "hydro_energy_periods" => hydro_energy_periods,
-                          "external_buses" => build_external,
+                          "neighbor_buses" => build_external,
                           "warm_start" => warm_start, "branch_flow_limits" => branch_flow_limits,
                           "branch_formulation" => string(nameof(branch_formulation)),
                           "branch_rating_interfaces" => length(rating_interfaces),

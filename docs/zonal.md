@@ -30,7 +30,7 @@ The file's attributes give `schema_version`, `run_name`, `year`, `reference_buse
 Notes on the dimensions:
 
 - `zone`: with modeled neighbors, the other areas are the neighbor regions, as `config/neighbors/loads.csv` and
-  `bus_config.csv` name them. With `external_buses: true`, they are the
+  `bus_config.csv` name them. With `neighbor_buses: true`, they are the
   neighbors' areas, which have no load or units. A unit belongs to the zone of its bus.
 - `zone`: the coordinate `zone_in_new_york` is 1 for a New York zone and 0 for the others.
 - `storage_type`: `battery` is `storage_config.csv` and the neighbors' storage; `pumped_hydro` is `pumped_config.csv`.

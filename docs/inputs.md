@@ -15,7 +15,7 @@ The repository holds one example of each: `runs/test_run` and the 1983 series in
 | `config/gen/` | the units: `thermal_config.csv`, `nuclear_config.csv`, `hydrogen_config.csv`, `hydro_config.csv`, `wind_config.csv`, `solar_upv_config.csv`, `solar_dpv_config.csv`, `storage_config.csv`, `pumped_config.csv` |
 | `config/grid/` | the network: `bus_config.csv`, `branch_config.csv`, `hvdc_config.csv`, `interfaceflow_limits.csv`, `interfaceflow_mapping.csv`, `external_interconnects.csv` |
 | `config/load/` | how each load component is spread over the buses: one `load_<component>_config.csv` each |
-| `config/neighbors/` | the modeled neighbors, only with `neighbors: "nodes"` ([Neighbors](neighbors.md)) |
+| `config/neighbors/` | the modeled neighbors, only with `neighbors: "modeled"` ([Neighbors](neighbors.md)) |
 
 You will rarely need to edit the network tables, except to add a line or a tie.
 
@@ -32,7 +32,7 @@ The network is the reduced New York network of Cornell's NYgrid model, as nygrid
 rating of their own. Fifteen interfaces limit the flows inside the state: `IF_1` to `IF_13`, `IF_15` and `IF_16`.
 
 With fixed-price trade (the default), the network ends at New York's border buses. The buses of ISO-NE, PJM and IESO
-and the lines to them are built only with modeled neighbors or [`external_buses`](options.md#external_buses).
+and the lines to them are built only with modeled neighbors or [`neighbor_buses`](options.md#neighbor_buses).
 [Neighbors](neighbors.md) describes the limits on the ties.
 
 ### Interface tables
@@ -187,10 +187,10 @@ Some options read further series:
 |---|---|
 | `interface_ratings_<YEAR>.csv`, `line_ratings_<YEAR>.csv` | [`transmission_ratings: "dynamic"`](options.md#transmission_ratings) |
 | `tie_limits_<YEAR>.csv` | a [`tie_limits`](options.md#tie_limits) file name |
-| `tie_schedule_<YEAR>.csv` | [`source_schedules: "fixed"`](options.md#source_schedules) |
+| `tie_schedule_<YEAR>.csv` | [`scheduled_ties: true`](options.md#scheduled_ties) |
 | `hydro_periods_<YEAR>.csv` | [`hydro_energy_periods`](options.md#hydro_energy_periods) |
 | `temperature_<YEAR>.csv` | [`thermal_derating`](options.md#thermal_derating) |
-| `neighbor_*_<YEAR>.csv` | [`neighbors: "nodes"`](options.md#neighbors) |
+| `neighbor_*_<YEAR>.csv` | [`neighbors: "modeled"`](options.md#neighbors) |
 
 Each file starts with a `datetime` column, in UTC on the 2019 calendar. There is no leap day: every file has exactly
 8760 rows.

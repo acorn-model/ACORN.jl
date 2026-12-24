@@ -72,7 +72,7 @@ end
     test_run = JSON.parsefile(joinpath(@__DIR__, "..", "runs", "test_run", "simulation.json"))
     with(changes...) = merge(test_run, Dict{String, Any}(changes...))
     @test ACORN.read_options(test_run)["tie_hurdle"] === 0.0
-    nodes = with("tie_hurdle" => 2, "neighbors" => "nodes", "zonal_shedding" => true)
+    nodes = with("tie_hurdle" => 2, "neighbors" => "modeled", "shedding" => "every_bus")
     @test ACORN.read_options(nodes)["tie_hurdle"] === 2.0
     @test_throws "non-negative" ACORN.read_options(with("tie_hurdle" => -1.0))
     @test_throws "non-negative" ACORN.read_options(with("tie_hurdle" => true))

@@ -117,9 +117,9 @@ end
 
 The tie limits of the named table (LIMIT_TABLES), in MW into and out of New York. Each row has `applies_to`
 ("modeled" or "fixed_price"), `name`, `ties`, `import_mw`, `export_mw` and `nyiso`, the limit in NYISO's topology. A
-"modeled" row, for neighbors "nodes", limits the total flow into and out of New York over `ties`: ACORN's border
-branches (from-to, separated by ";") or one link (its name in hvdc_config.csv). A "fixed_price" row, for neighbors "sources",
-caps the Source that `ties` names. Hydro-Québec's ties have no rows: their Sources keep the caps of
+"modeled" row, for neighbors "modeled", limits the total flow into and out of New York over `ties`: ACORN's border
+branches (from-to, separated by ";") or one link (its name in hvdc_config.csv). A "fixed_price" row, for fixed-price
+trade, caps the Source that `ties` names. Hydro-Québec's ties have no rows: their Sources keep the caps of
 external_interconnects.csv.
 """
 function tie_table(name)

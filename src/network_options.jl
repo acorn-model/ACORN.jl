@@ -1,73 +1,4 @@
-# Options this fork adds to sienna_ny, each a key in simulation.json. With a key missing, the model is upstream
-# sienna_ny's.
-#
-#   (defaults marked *)
-#   transmission_ratings      "static"* | "dynamic" hourly ratios from preprocessing/make_ratings.py:
-#                             interface_ratings_<year>.csv scales the limits of New York's interfaces and
-#                             line_ratings_<year>.csv the ratings of the lines that have their own rating (three border
-#                             lines; both files in TIMESERIES_DIR)
-#   interface_limits          "rna2026"* | "rna2020" | a CSV file in config/grid  New York's interface limits (limits.jl)
-#   tie_limits                "rna2026"* | "rna2020" | "<name>_{year}.csv"  the ties' limits from NYISO's tables
-#                             (limits.jl; with neighbors "nodes", hard IF_<name>_tie interfaces and the links' limits),
-#                             or hourly import and export caps per Source from <name>_<year>.csv in TIMESERIES_DIR (MW
-#                             columns <Source>_import, <Source>_export; with "nodes", the HQ Sources' only)
-#   source_schedules          "none"* | "fixed"     "fixed" fixes the flow of each Source with a column in
-#                             tie_schedule_<year>.csv in TIMESERIES_DIR (MW, positive into New York, negative out) to
-#                             that column in every hour, at no cost; its tie_limits caps no longer apply
-#                             (attach_source_schedules!). The other Sources are unchanged
-#   cut_scheduled_exports     true | false*         with source_schedules "fixed", lets the model cut a scheduled export
-#                             at half of load_shed_penalty (add_export_cuts!)
-#   internal_interface_slack  true | false*         false makes IF_1..IF_16 hard limits (corridors keep slack)
-#   interface_penalty         $/MWh                 cost of an interface slack. Unset: load_shed_penalty applied to a
-#                             per-unit slack, i.e. load_shed_penalty / base_power $/MWh
-#   zonal_shedding            true* | false         a Shed_<bus> unit at every load bus, cost load_shed_penalty $/MWh
-#   tie_hurdle                $/MWh (0*)            with neighbors "nodes", a cost on the net flow between New York and
-#                             each neighbor (ISO-NE, PJM, IESO) in either direction, so that a region that is shedding
-#                             keeps its own power (add_tie_hurdle! in neighbors.jl)
-#   thermal_formulation       "full_load_dispatch"* | "basic_dispatch" | "dispatch_no_min" | "basic_uc"
-#   output_floor              "practice"* | "engineering" | "none"  with full_load_dispatch, the column
-#                             floor_<output_floor> of nuclear_config.csv and the neighbors' thermal_config.csv that
-#                             gives the units' floors (fractions of Pmax; src/model/full_load_dispatch.jl)
-#   ny_output_floor           0 .. 1                with full_load_dispatch, the floor of every New York nuclear unit,
-#                             in place of output_floor's column; the neighbors' units keep output_floor's
-#   floor_ramp                {"<unit type>": {"up": u, "down": d}}  with full_load_dispatch, the ramp limits of the
-#                             units with a floor, in fractions of Pmax per hour; a type without an entry keeps its
-#                             table's maxRamp10
-#   thermal_derating          "none"* | "outages" | "ambient" | "both"  with full_load_dispatch, limits each thermal
-#                             unit's output in each hour by temperature-dependent forced outages
-#                             (src/model/thermal_derating.jl), by its capacity at the hour's temperature, along the line
-#                             through its summer and winter ratings (src/model/thermal_ratings.jl), or by both. Needs
-#                             temperature_<year>.csv; "ambient" and "both" also the ratings in the unit tables and
-#                             rating_temperatures.csv
-#   outage_severity           0 < q < 1 (0.5)       with "outages" and "both", the quantile of each fleet's capacity out
-#   source_reservation        true* | false         ImportExportSourceModel's binary that stops a Source importing
-#                             and exporting in the same hour
-#   solver                    "gurobi"* | "highs"; mip_gap (1e-2), time_limit (10000 s), threads (solver default)
-#   start_step, max_steps     a window of the year: steps start_step (1) .. start_step + max_steps - 1
-#   overlap_days              0* .. 31              days of the previous and next years' series around the year
-#                             (src/year_overlap.jl); the outputs keep the year's hours
-#   price_duals               true | false*         record balance, branch and interface duals, add zonal LMPs to
-#                             zonal.nc, and write ptdf.csv and interface_branches.csv
-#   results_detail            "zonal"* | "full"     "full" also writes PowerSimulations' tables to results.nc; every
-#                             run writes zonal.nc and unit_summary.csv (src/zonal_results.jl)
-#   export_price              $/MWh (0.01)          what an export earns; imports cost interconnect_prices (one price
-#                             per neighboring system)
-#   neighbors                 "sources"* | "nodes"  "nodes" builds ISO-NE, PJM (PJM_East and PJM_Rest) and IESO as
-#                             load and generators at their external buses (src/neighbors.jl, docs/neighbors.md) and
-#                             the links of hvdc_config.csv;
-#                             only Hydro-Québec stays a Source. Needs zonal_shedding
-#   neighbor_ev               true | false*         with "nodes", add neighbor_ev_<year>.csv's EV load to each
-#                             region's load, without its monthly factor; no effect with "sources"
-#   neighbor_renewables       "units"* | "bus"      with "nodes", "bus" builds each external bus's wind, solar and
-#                             hydro units as one unit of each kind, with summed Pmax and capacity-weighted series
-#   external_buses            true | false*         with "sources", true also builds the ISO-NE, PJM and IESO buses,
-#                             the branches to them and the corridors; "nodes" always builds the buses and
-#                             branches, without the corridors
-#   monitored_branches        "limited"* | "all"    "limited" builds flows, and flow limits where the branches have
-#                             them, only for the branches that monitored_branch_set keeps (a rating, an interface, an
-#                             hourly rating, two zones or regions, a parallel circuit); the others stay in the PTDF
-#                             network, and their flows in branch_flows.csv are computed from the PTDF and the buses'
-#                             injections (_unmonitored_flows in post_process.jl)
+# The functions behind the options that change the network and its units. src/options.jl describes the options.
 
 const THERMAL_FORMULATIONS = Dict(
     "basic_dispatch" => ThermalBasicDispatch,      # holds every unit at or above Pmin in every hour
@@ -82,7 +13,7 @@ Set(keys(THERMAL_FORMULATIONS)) == Set(ACORN.THERMAL_FORMULATION_NAMES) ||
     error("THERMAL_FORMULATIONS and ACORN.THERMAL_FORMULATION_NAMES name different formulations")
 
 is_corridor(name) = endswith(name, "_corridor")
-# The interfaces that hold the ties to ISO-NE, PJM and IESO within a tie table's limits (neighbors "nodes"), hard as
+# The interfaces that hold the ties to ISO-NE, PJM and IESO within a tie table's limits (neighbors "modeled"), hard as
 # the branch ratings they replace
 is_tie_limit(name) = startswith(name, "IF_") && endswith(name, "_tie")
 # The interfaces that limit rated branches' flows to their ratings (branch_rating_interfaces)
@@ -150,7 +81,7 @@ end
     attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
 
 Attach the hourly derating of individual Lines ("dynamic_line_ratings", a fraction of the static rating) from `df`
-(`file`, read with `read_hourly_csv`). Columns for the branches in `dropped` (not built because external_buses is
+(`file`, read with `read_hourly_csv`). Columns for the branches in `dropped` (not built because neighbor_buses is
 false) and in `replaced` (built unrated, since a tie table's limits replace their ratings) are skipped.
 """
 function attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
@@ -207,7 +138,7 @@ function attach_tie_limits!(sys, df, file, static)
     return
 end
 
-# The Sources whose flow follows a fixed hourly schedule (source_schedules "fixed", attach_source_schedules!)
+# The Sources whose flow follows a fixed hourly schedule (scheduled_ties true, attach_source_schedules!)
 const SCHEDULED_SOURCES = Set{String}()
 
 """
@@ -415,7 +346,7 @@ function add_shed_limits!(container, sys)
     for u in units
         name, b = PSY.get_name(u), PSY.get_number(PSY.get_bus(u))
         ln = "load_$(b)"
-        ln in loads || error("zonal_shedding: $(name) has no load $(ln) at its bus to limit its output")
+        ln in loads || error("shedding \"every_bus\": $(name) has no load $(ln) at its bus to limit its output")
         refs = PSI.get_parameter_column_refs(load, ln)
         devs = get(flex, b, String[])
         for t in time_steps

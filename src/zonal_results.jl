@@ -73,7 +73,7 @@ generation_types(catalog) = vcat(GENERATION_TYPES, filter(t -> t in catalog.type
                  neighbor_units=nothing, neighbor_thermal=nothing, neighbor_renewable=nothing,
                  hydrogen_fuel="hydrogen")
 
-One row per unit that the model dispatches, from the tables that build them (config/gen and, with neighbors "nodes",
+One row per unit that the model dispatches, from the tables that build them (config/gen and, with neighbors "modeled",
 `neighbor_units` and `neighbor_renewable` from build_neighbors! and config/neighbors/thermal_config.csv): `unit`,
 `type` (GENERATION_TYPES, MERGED_TYPES or STORAGE_TYPES), `zone` (a New York zone or a neighbor region), `bus`,
 `capacity_mw` (Pmax, or a storage unit's power) and, for a unit whose fuel is counted, `fuel` (otherwise ""),
@@ -295,8 +295,8 @@ end
 
 Write `zonal.nc`, the hourly results by zone, and `unit_summary.csv`, each unit's totals over the simulated hours, to
 `path`; docs/zonal.md and docs/outputs.md describe them. The zones are the areas of the system's buses: `ny_zones`
-(New York's zones with load) first, then the others (the neighbor regions with neighbors "nodes", the external areas with
-`external_buses`), each group sorted. `catalog` is
+(New York's zones with load) first, then the others (the neighbor regions with neighbors "modeled", the external areas
+with `neighbor_buses`), each group sorted. `catalog` is
 from unit_catalog; `load_stages` maps each zone to its hourly series (MW) `gross` (the sum of the load components),
 `dpv` and `small_hydro` (the distributed solar and small hydro subtracted from it) and `dropped` (the part of them lost
 in hours when the clamp at 0 sets bus loads to 0); `flex_devices` is from add_flexible_demand!, `shed_units` from

@@ -48,12 +48,12 @@ Two values have a source:
 | Setting | New York's nuclear units |
 |---|---|
 | default | full output |
-| `"ny_output_floor": 0.6` | at least 60% of capacity |
+| `"ny_nuclear_floor": 0.6` | at least 60% of capacity |
 | `"output_floor": "engineering"` | at least 50% of capacity |
-| `"ny_output_floor": 0` | no minimum |
+| `"ny_nuclear_floor": 0` | no minimum |
 
 To give each unit its own minimum, add the column `floor_practice` to `config/gen/nuclear_config.csv`, as a fraction of
-capacity, and leave `output_floor` at its default. A unit without a value runs at full output. `ny_output_floor`
+capacity, and leave `output_floor` at its default. A unit without a value runs at full output. `ny_nuclear_floor`
 overrides the column.
 
 A unit with a minimum above 0 changes its output by at most its ramp limit from one hour to the next
@@ -61,7 +61,7 @@ A unit with a minimum above 0 changes its output by at most its ramp limit from 
 
 With modeled neighbors, the neighbors' units take their minimum from `config/neighbors/thermal_config.csv`: the column
 `floor_practice` by default, and `floor_engineering` with `"output_floor": "engineering"`. A neighbor's unit without a
-value has none. `ny_output_floor` does not affect them.
+value has none. `ny_nuclear_floor` does not affect them.
 
 These settings need the default `thermal_formulation`, `"full_load_dispatch"`. The other formulations ignore them.
 

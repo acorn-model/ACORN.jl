@@ -32,12 +32,12 @@ is an equivalent of the grid, so its lines are not the actual transmission lines
 New York trades with four neighbors: New England (ISO-NE), PJM, Ontario (IESO) and Hydro-Québec. The option
 `neighbors` sets how ISO-NE, PJM and Ontario are represented:
 
-- `"sources"`, the default, is fixed-price trade. Each neighbor sells imports at a set price and takes exports, up to
-  the limits of its ties.
-- `"nodes"` is modeled neighbors. Each of the three has its own load, generators and storage on its own buses, and
-  the model dispatches them together with New York's.
+- `"fixed_price"`, the default: each neighbor sells imports at a set price and takes exports, up to the limits of its
+  ties.
+- `"modeled"`: each of the three has its own load, generators and storage on its own buses, and the model dispatches
+  them together with New York's.
 
-Under either value, trade with Hydro-Québec is at a fixed price, or follows an hourly schedule if you give one.
+With either value, trade with Hydro-Québec is at a fixed price, or follows an hourly schedule if you give one.
 [Neighbors](docs/neighbors.md) compares the two values of `neighbors`.
 
 ## What drives it
@@ -76,7 +76,7 @@ It can miss two other targets, at a penalty:
 - the load: load that cannot be met goes unserved at the bus where it is;
 - the reserves: 5% of New York's load, and 10% of its available wind and solar output.
 
-The option `internal_interface_slack` instead lets a flow exceed an interface limit at a penalty.
+The option `soft_interface_limits` instead lets a flow exceed an interface limit at a penalty.
 
 The model keeps the first 24 hours of each solution and then moves one day ahead. This is a rolling horizon. The
 second day is there so that the first day's decisions account for the next day, and its results are discarded. The

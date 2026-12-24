@@ -165,7 +165,7 @@ end
 const ZONES = ["A", "K", "X", "IESO", "PJM"]
 const PAIRS = [("A", "K"), ("A", "IESO"), ("IESO", "K"), ("A", "X"), ("X", "K"), ("X", "PJM"), ("IESO", "PJM")]
 
-function write_zonal(dir; co2_ieso_h1=20.0, neighbors="nodes")
+function write_zonal(dir; co2_ieso_h1=20.0, neighbors="modeled")
     T, N = 2, length(ZONES)
     zi(z) = findfirst(==(z), ZONES)
     byzone(pairs...) = (a = zeros(T, N); for (z, v) in pairs; a[:, zi(z)] .= v; end; a)
@@ -313,9 +313,12 @@ end
 
 @testset "adapter: neighbors option, checks" begin
     # timing.json's neighbors option names the Sources, whatever the load outside New York
-    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="sources")).partners[end] == "Sources"
-    # Without timing.json, load outside New York means neighbors "nodes"
-    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors=nothing)).mode == "nodes"
+    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="fixed_price")).partners[end] == "Sources"
+    # Results from before ACORN 1.6 have the old names of the option's values
+    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="sources")).mode == "fixed_price"
+    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="nodes")).mode == "modeled"
+    # Without timing.json, load outside New York means neighbors "modeled"
+    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors=nothing)).mode == "modeled"
     # Efficiencies that do not match the stored energy, and NaN emissions, are errors
     dir = write_zonal(mktempdir())
     @test_throws ErrorException ACORN.regional_co2_results(dir; storage_efficiency=Dict("battery" => (0.5, 0.5)))

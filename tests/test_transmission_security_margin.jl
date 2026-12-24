@@ -3,7 +3,7 @@
 #
 #     julia --project=. tests/test_transmission_security_margin.jl
 #
-# With year folders (each holding zonal.nc, unit_summary.csv, ties.csv and, with neighbors "nodes",
+# With year folders (each holding zonal.nc, unit_summary.csv, ties.csv and, with neighbors "modeled",
 # neighbor_ties.csv) as arguments, the test also runs the query with the pairs for New York City on them and checks
 # that every hour's margin adds up, that the external imports equal the ties' flows into the city, and that storage
 # only fills deficits; and, with NYISO's fixed imports and storage full each day, that the margin adds up and storage

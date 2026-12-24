@@ -8,7 +8,7 @@
 #         [--eford <summer,winter>] [--unavailable <summer,winter>] [--flexible-demand] [--nyiso] [--hourly]
 #         [--days <n>] <year folder> [...]
 #
-# Each year folder holds zonal.nc, unit_summary.csv, ties.csv and, with neighbors "nodes", neighbor_ties.csv.
+# Each year folder holds zonal.nc, unit_summary.csv, ties.csv and, with neighbors "modeled", neighbor_ties.csv.
 # --zones lists the zones of the locality (default J); --contingencies is a CSV of contingency pairs with columns name,
 # import_limit_summer_mw, import_limit_winter_mw, lost_unit_summer_mw, lost_unit_winter_mw and lost_imports (Source or
 # tie names separated by semicolons, or empty), in place of NYISO's pairs for New York City; --eford is the thermal

@@ -3,8 +3,8 @@
 Rows are the zone and area pairs joined by at least one branch (NY zones A-K and the ISONE, IESO, PJM_East, PJM_Rest and
 HQ areas); color is the net flow in MW, positive from the first-named zone to the second. The week defaults to the seven
 days around the hour of peak load (New York's load_mw in zonal.nc; for results written before schema version 3, the
-sum of PowerSimulations' ActivePowerTimeSeriesParameter__StandardLoad table in results.nc, which with neighbors "nodes"
-includes the neighbor regions' load), or the first week when neither is there. Unserved energy by zone
+sum of PowerSimulations' ActivePowerTimeSeriesParameter__StandardLoad table in results.nc, which with neighbors
+"modeled" includes the neighbor regions' load), or the first week when neither is there. Unserved energy by zone
 (unserved_by_zone.csv) is drawn below the heatmap when any occurs.
 
 Example:
@@ -23,7 +23,7 @@ from psi_tables import read_table
 
 def ny_load(results):
     """New York's hourly load (MW) from zonal.nc; for earlier results, the sum of every StandardLoad (with neighbors
-    "nodes", the neighbor regions' too). None if neither is there."""
+    "modeled", the neighbor regions' too). None if neither is there."""
     if (results / "zonal.nc").exists():
         with xr.open_dataset(results / "zonal.nc") as ds:
             ny = ds.zone.values[ds.zone_in_new_york.values == 1]

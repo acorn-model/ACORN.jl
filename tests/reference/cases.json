@@ -28,12 +28,12 @@
    "options": {
     "transmission_ratings": "dynamic",
     "tie_limits": "tie_limits_{year}.csv",
-    "internal_interface_slack": false,
-    "interface_penalty": 5000,
-    "zonal_shedding": true,
+    "soft_interface_limits": false,
+    "interface_overload_cost": 5000,
+    "shedding": "every_bus",
     "price_duals": true,
     "thermal_formulation": "dispatch_no_min",
-    "source_reservation": false,
+    "one_way_trade": false,
     "results_detail": "full"
    },
    "synthetic_series": true
@@ -42,12 +42,12 @@
    "options": {
     "transmission_ratings": "dynamic",
     "tie_limits": "tie_limits_{year}.csv",
-    "internal_interface_slack": false,
-    "interface_penalty": 5000,
-    "zonal_shedding": true,
+    "soft_interface_limits": false,
+    "interface_overload_cost": 5000,
+    "shedding": "every_bus",
     "price_duals": true,
     "thermal_formulation": "dispatch_no_min",
-    "source_reservation": false,
+    "one_way_trade": false,
     "results_detail": "full",
     "hydrogen_fuel": "rng"
    },

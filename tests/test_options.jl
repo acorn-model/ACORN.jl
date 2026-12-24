@@ -29,21 +29,21 @@ end
         @test o[opt.name] == opt.default
     end
     @test o["thermal_derating"] == "none" && o["outage_severity"] === 0.5
-    @test o["ny_output_floor"] === nothing
+    @test o["ny_nuclear_floor"] === nothing
     @test o["flexible_demand"]["ev"] == (fraction=0.2, max_advance_hours=6, max_delay_hours=6)
     @test o["flexible_demand"]["res"] == (fraction=0.1, max_advance_hours=4, max_delay_hours=4)
     @test o["base_power"] === 100.0
     @test o["mip_gap"] === 0.01 && o["time_limit"] === 10000.0
     @test o["start_step"] === 1 && o["ny_load_multiplier"] === 1.0
-    @test o["solver"] == "gurobi" && o["neighbors"] == "sources" && o["overlap_days"] == 0
+    @test o["solver"] == "gurobi" && o["neighbors"] == "fixed_price" && o["overlap_days"] == 0
     @test o["fuel_price_file"] == "time_series/fuelPriceWeekly_2023.csv"
     # conversions
     o = ACORN.read_options(config_with("solver" => "HiGHS", "mip_gap" => 0, "start_step" => 15.0,
                                        "ny_load_multiplier" => 2, "thermal_formulation" => "full_load_dispatch",
                                        "thermal_derating" => "outages", "outage_severity" => 0.9,
-                                       "ny_output_floor" => 1))
+                                       "ny_nuclear_floor" => 1))
     @test o["solver"] == "highs" && o["mip_gap"] === 0.0 && o["start_step"] === 15
-    @test o["ny_load_multiplier"] === 2.0 && o["outage_severity"] === 0.9 && o["ny_output_floor"] === 1.0
+    @test o["ny_load_multiplier"] === 2.0 && o["outage_severity"] === 0.9 && o["ny_nuclear_floor"] === 1.0
     # a default that the run could change is a copy
     o = ACORN.read_options(TEST_RUN)
     o["floor_ramp"]["nuclear"] = 1
@@ -55,8 +55,8 @@ end
         "transmission_ratings" => ("hourly", "transmission_ratings must be \"static\" or \"dynamic\""),
         "branch_flow_limits" => ("never", "branch_flow_limits must be \"auto\" or \"always\""),
         "monitored_branches" => ("some", "monitored_branches must be \"limited\" or \"all\""),
-        "external_buses" => ("yes", "external_buses must be true or false"),
-        "neighbors" => ("ties", "neighbors must be \"sources\" or \"nodes\""),
+        "neighbor_buses" => ("yes", "neighbor_buses must be true or false"),
+        "neighbors" => ("ties", "neighbors must be \"fixed_price\" or \"modeled\", not \"ties\""),
         "neighbor_ev" => (1, "neighbor_ev must be true or false, not 1"),
         "neighbor_renewables" => ("zone", "neighbor_renewables must be \"units\" or \"bus\", not \"zone\""),
         "tie_limits" => ("daily", "tie_limits must be \"rna2026\" or \"rna2020\" or the name of a file of hourly " *
@@ -66,7 +66,10 @@ end
                                         "file in the run's config/grid, not \"nyiso\""),
         "tie_limits" => ("static", "tie_limits must be"),
         "tie_limits" => ("hourly", "tie_limits must be"),
-        "source_schedules" => ("hourly", "source_schedules must be \"none\" or \"fixed\""),
+        "scheduled_ties" => ("hourly", "scheduled_ties must be true or false"),
+        "soft_interface_limits" => ("no", "soft_interface_limits must be true or false"),
+        "one_way_trade" => (1, "one_way_trade must be true or false"),
+        "shedding" => (true, "shedding must be \"every_bus\" or \"reference_bus\", not true"),
         "cut_scheduled_exports" => (1, "cut_scheduled_exports must be true or false"),
         "export_price" => (-1, "export_price must be a non-negative number (\$/MWh)"),
         "ny_load_multiplier" => (-0.5, "ny_load_multiplier must be a number of at least 0, not -0.5"),
@@ -81,8 +84,8 @@ end
         "outage_severity" => (1.0, "outage_severity must be a number between 0 and 1 (such as 0.5 or 0.9), not 1.0"),
         "outage_severity" => (true, "outage_severity must be a number between 0 and 1"),
         "output_floor" => (0.6, "output_floor must be one of \"practice\", \"engineering\", \"none\", not 0.6; a " *
-                                "fraction of Pmax for New York's nuclear units goes in ny_output_floor"),
-        "ny_output_floor" => (1.5, "ny_output_floor must be a number in [0, 1], a fraction of Pmax, not 1.5"),
+                                "fraction of Pmax for New York's nuclear units goes in ny_nuclear_floor"),
+        "ny_nuclear_floor" => (1.5, "ny_nuclear_floor must be a number in [0, 1], a fraction of Pmax, not 1.5"),
         "floor_ramp" => (0.25, "floor_ramp must map unit types to {\"up\": u, \"down\": d}"),
         "thermal_derating" => (1.0, "thermal_derating must be one of \"none\", \"outages\", \"ambient\", \"both\", " *
                                     "not 1.0; the outages' severity goes in outage_severity"),
@@ -90,7 +93,7 @@ end
         "thermal_derating" => ("0.9", "thermal_derating must be one of"),
         "thermal_ratings" => ("seasonal", "its old values are \"static\" and \"temperature\", not \"seasonal\""),
         "storage_discharge_cost" => (-1, "storage_discharge_cost must be a non-negative number (\$/MWh)"),
-        "storage_reservation" => ("no", "storage_reservation must be true or false"),
+        "one_way_storage" => ("no", "one_way_storage must be true or false"),
         "hydro_energy_periods" => (1, "hydro_energy_periods must be true or false"),
         "solver" => ("cplex", "solver must be \"gurobi\" or \"highs\""),
         "overlap_days" => (40, "overlap_days must be a whole number of days from 0 to 31, not 40"),
@@ -109,8 +112,40 @@ end
 end
 
 @testset "settings from before ACORN 1.6" begin
-    # old settings => (thermal_derating, outage_severity) they are read as
+    warned = r"^simulation.json has settings from before ACORN 1\.6"
+    # Each old name gives the new option its value, and the caller's settings stay as they are
+    prices = TEST_RUN["import_prices"]
     old = [
+        ("interconnect_prices" => prices) => ("import_prices" => prices),
+        ("internal_interface_slack" => true) => ("soft_interface_limits" => true),
+        ("interface_penalty" => 5000) => ("interface_overload_cost" => 5000),
+        ("external_buses" => true) => ("neighbor_buses" => true),
+        ("source_schedules" => "none") => ("scheduled_ties" => false),
+        ("source_schedules" => "fixed") => ("scheduled_ties" => true),
+        ("source_reservation" => false) => ("one_way_trade" => false),
+        ("zonal_shedding" => true) => ("shedding" => "every_bus"),
+        ("zonal_shedding" => false) => ("shedding" => "reference_bus"),
+        ("ny_output_floor" => 0.6) => ("ny_nuclear_floor" => 0.6),
+        ("storage_reservation" => true) => ("one_way_storage" => true),
+        ("neighbors" => "sources") => ("neighbors" => "fixed_price"),
+        ("neighbors" => "nodes") => ("neighbors" => "modeled"),
+    ]
+    @test Set(first(p.first) for p in old) == union(Set(o.old for o in ACORN.OLD_NAMES), ["neighbors"])
+    for (setting, (name, value)) in old
+        # soft limits, so that no other warning about the interfaces' limits is printed
+        base = first(setting) == "internal_interface_slack" ? config_without("import_prices") :
+               merge(config_without("import_prices"), Dict("soft_interface_limits" => true))
+        base = first(setting) == "interconnect_prices" ? base : merge(base, Dict("import_prices" => prices))
+        config = merge(base, Dict(setting))
+        before = copy(config)
+        o = @test_logs (:warn, warned) ACORN.read_options(config)
+        @test o[name] == value && config == before
+        @test o == ACORN.read_options(merge(base, Dict(name => value)))
+    end
+    @test isempty(intersect([o.old for o in ACORN.OLD_NAMES], [opt.name for opt in ACORN.OPTIONS]))
+    @test issubset([o.new for o in ACORN.OLD_NAMES], [opt.name for opt in ACORN.OPTIONS])
+    # thermal_derating and thermal_ratings => (thermal_derating, outage_severity) they are read as
+    thermal = [
         ("thermal_derating" => false,) => ("none", 0.5),
         ("thermal_derating" => nothing,) => ("none", 0.5),
         ("thermal_derating" => 0.9,) => ("outages", 0.9),
@@ -120,34 +155,43 @@ end
         ("thermal_derating" => 0.9, "thermal_ratings" => "static") => ("outages", 0.9),
         ("thermal_derating" => 0.5, "thermal_ratings" => "temperature") => ("both", 0.5),
     ]
-    for (settings, (derating, severity)) in old
+    for (settings, (derating, severity)) in thermal
         config = config_with(settings...)
         before = copy(config)
-        o = @test_logs (:warn, r"is the form before ACORN 1\.6") ACORN.read_options(config)
+        o = @test_logs (:warn, warned) ACORN.read_options(config)
         @test o["thermal_derating"] == derating && o["outage_severity"] === severity
-        @test config == before
-        @test !haskey(o, "thermal_ratings")
+        @test !haskey(o, "thermal_ratings") && config == before
     end
-    both = config_with("thermal_derating" => 0.5, "thermal_ratings" => "temperature")
-    @test_logs (:warn, "\"thermal_derating\": 0.5, \"thermal_ratings\": \"temperature\" is the form before ACORN " *
-                       "1.6. This run reads it as \"thermal_derating\": \"both\", \"outage_severity\": 0.5.") begin
-        ACORN.read_options(both)
-    end
-    # a mix of the old and new forms
+    # one warning lists them all
+    message = "simulation.json has settings from before ACORN 1.6. The run reads them in their new form:\n" *
+              "  \"interface_penalty\" is now \"interface_overload_cost\"\n" *
+              "  \"zonal_shedding\": true is now \"shedding\": \"every_bus\"\n" *
+              "  \"neighbors\": \"nodes\" is now \"neighbors\": \"modeled\"\n" *
+              "  \"thermal_derating\": 0.5, \"thermal_ratings\": \"temperature\" is now " *
+              "\"thermal_derating\": \"both\", \"outage_severity\": 0.5"
+    @test_logs (:warn, message) ACORN.read_options(
+        config_with("neighbors" => "nodes", "zonal_shedding" => true, "interface_penalty" => 5000,
+                    "soft_interface_limits" => false, "thermal_derating" => 0.5, "thermal_ratings" => "temperature"))
+    # a setting in both forms
+    @test_throws "sets both \"shedding\" and \"zonal_shedding\"" ACORN.read_options(
+        config_with("shedding" => "every_bus", "zonal_shedding" => true))
     @test_throws "thermal_ratings is now part of thermal_derating, which is set to \"outages\"" ACORN.read_options(
         config_with("thermal_derating" => "outages", "thermal_ratings" => "temperature"))
     @test_throws "thermal_derating 0.5 gives the outages' severity" ACORN.read_options(
         config_with("thermal_derating" => 0.5, "outage_severity" => 0.9))
-    # nothing changes, and nothing is printed, for a run with today's settings
+    # an old name with an invalid value: the new option's check
+    @test_logs (:warn, warned) @test_throws "scheduled_ties must be true or false" ACORN.read_options(
+        config_with("source_schedules" => "hourly"))
+    # nothing is printed for a run with today's settings
     @test_logs ACORN.read_options(config_with("thermal_derating" => "both"))
 end
 
 @testset "combinations of options" begin
-    nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
-    @test ACORN.read_options(config_with(nodes...))["neighbors"] == "nodes"
-    @test_throws "neighbors \"nodes\" needs \"zonal_shedding\": true" ACORN.read_options(
-        config_with("neighbors" => "nodes", "zonal_shedding" => false))
-    @test_throws "so external_buses can't be false" ACORN.read_options(config_with(nodes..., "external_buses" => false))
+    nodes = ("neighbors" => "modeled", "shedding" => "every_bus")
+    @test ACORN.read_options(config_with(nodes...))["neighbors"] == "modeled"
+    @test_throws "neighbors \"modeled\" needs shedding \"every_bus\"" ACORN.read_options(
+        config_with("neighbors" => "modeled", "shedding" => "reference_bus"))
+    @test_throws "so neighbor_buses can't be false" ACORN.read_options(config_with(nodes..., "neighbor_buses" => false))
     basic = "thermal_formulation" => "basic_dispatch"
     for derating in ("outages", "ambient", "both")
         @test_throws "thermal_derating $(repr(derating)) needs thermal_formulation \"full_load_dispatch\"" begin
@@ -174,21 +218,22 @@ end
     @test_throws "at least 3 days with horizon 96 h and interval 24 h" ACORN.read_options(
         config_with("overlap_days" => 1, "horizon" => 96))
     # warnings and notes
-    @test_logs (:warn, r"^storage_discharge_cost 0 without storage_reservation") ACORN.read_options(
+    @test_logs (:warn, r"^storage_discharge_cost 0 without one_way_storage") ACORN.read_options(
         config_with("storage_discharge_cost" => 0))
-    @test_logs ACORN.read_options(config_with("storage_discharge_cost" => 0, "storage_reservation" => true))
+    @test_logs ACORN.read_options(config_with("storage_discharge_cost" => 0, "one_way_storage" => true))
     @test_logs (:warn, r"apply only to thermal_formulation \"full_load_dispatch\"") ACORN.read_options(
         config_with(basic, "output_floor" => "none"))
     @test_logs ACORN.read_options(config_with("output_floor" => "none"))
-    @test_logs (:warn, r"^zonal_shedding false with hard interface limits") ACORN.read_options(
-        config_with("zonal_shedding" => false))
-    @test_logs ACORN.read_options(config_with("zonal_shedding" => false, "internal_interface_slack" => true))
-    @test_logs (:warn, r"^interface_penalty has no effect") ACORN.read_options(config_with("interface_penalty" => 1000))
+    @test_logs (:warn, r"^shedding \"reference_bus\" with hard interface limits") ACORN.read_options(
+        config_with("shedding" => "reference_bus"))
+    @test_logs ACORN.read_options(config_with("shedding" => "reference_bus", "soft_interface_limits" => true))
+    @test_logs (:warn, r"^interface_overload_cost has no effect") ACORN.read_options(
+        config_with("interface_overload_cost" => 1000))
     for slack in (true, false)
-        @test_logs ACORN.read_options(config_with("interface_penalty" => 1000, "internal_interface_slack" => slack))
+        @test_logs ACORN.read_options(config_with("interface_overload_cost" => 1000, "soft_interface_limits" => slack))
     end
     @test printed(() -> ACORN.read_options(config_with("neighbor_ev" => true))) ==
-          "neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read\n"
+          "neighbor_ev: no neighbors' load with neighbors \"fixed_price\", so their EV load is not read\n"
     @test printed(() -> ACORN.read_options(config_with(nodes..., "neighbor_ev" => true))) == ""
 end
 
@@ -265,7 +310,7 @@ end
 @testset "interface_limits and tie_limits: files" begin
     # neighbor_tie_caps was an option until 1.4
     @test_throws "neighbor_tie_caps" ACORN.read_options(config_with("neighbor_tie_caps" => "static"))
-    nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
+    nodes = ("neighbors" => "modeled", "shedding" => "every_bus")
     @test (@test_logs ACORN.read_options(config_with(nodes..., "tie_limits" => "tie_limits_{year}.csv")))[
         "tie_limits"] == "tie_limits_{year}.csv"
     @test ACORN.is_tie_file("caps_{year}.csv") && ACORN.tie_series("caps_{year}.csv") == "caps"
@@ -342,12 +387,12 @@ end
 
 @testset "required_inputs: options that read files" begin
     files = inputs_for(config_with("transmission_ratings" => "dynamic", "tie_limits" => "tie_limits_{year}.csv",
-                            "source_schedules" => "fixed", "hydro_energy_periods" => true,
+                            "scheduled_ties" => true, "hydro_energy_periods" => true,
                             "thermal_formulation" => "full_load_dispatch", "thermal_derating" => "both"))
     r = reasons(files)
     @test r["interface_ratings_1983.csv"] == r["line_ratings_1983.csv"] == "transmission_ratings \"dynamic\""
     @test r["tie_limits_1983.csv"] == "tie_limits \"tie_limits_{year}.csv\""
-    @test r["tie_schedule_1983.csv"] == "source_schedules \"fixed\""
+    @test r["tie_schedule_1983.csv"] == "scheduled_ties true"
     @test r["hydro_periods_1983.csv"] == "hydro_energy_periods true"
     @test r["temperature_1983.csv"] == r["rating_temperatures.csv"] == "thermal_derating \"both\""
     for (derating, read) in ("none" => (false, false), "outages" => (true, false), "ambient" => (true, true))
@@ -367,17 +412,17 @@ end
     @test length(inputs_for(config_with(committed...))) == 27
     files = inputs_for(config_with(committed..., "commitment_parameters" => "mine.csv"))
     @test reasons(files)["mine.csv"] == "commitment_parameters \"mine.csv\""
-    # neighbor_ev with neighbors "sources" reads nothing more (read_options prints a note, tested above)
+    # neighbor_ev with neighbors "fixed_price" reads nothing more (read_options prints a note, tested above)
     @test length(redirect_stdout(() -> inputs_for(config_with("neighbor_ev" => true)), devnull)) == 27
 end
 
-@testset "required_inputs: neighbors \"nodes\"" begin
+@testset "required_inputs: neighbors \"modeled\"" begin
     run_dir = mktempdir()
     neighbors = joinpath(run_dir, "config", "neighbors")
     mkpath(neighbors)
     write(joinpath(neighbors, "renewable_config.csv"), "Name,bus_id,Pmax,region,kind\nw1,124,10,PJM_East,wind\n")
     write(joinpath(neighbors, "hydro_config.csv"), "Name,bus_id,Pmax,region\n")
-    nodes = config_with("neighbors" => "nodes", "zonal_shedding" => true)
+    nodes = config_with("neighbors" => "modeled", "shedding" => "every_bus")
     files = inputs_for(nodes; run_dir)
     # reasons() keys files by name, and config/gen has tables with the same names as config/neighbors, so keep only
     # config/neighbors' tables and the series
@@ -385,7 +430,7 @@ end
     r = reasons(in_neighbors(files))
     for f in ("loads.csv", "monthly_factors.csv", "thermal_config.csv", "renewable_config.csv", "hydro_config.csv",
               "storage_config.csv", "neighbor_load_1983.csv", "neighbor_wind_1983.csv")
-        @test r[f] == "neighbors \"nodes\""
+        @test r[f] == "neighbors \"modeled\""
     end
     # no solar or hydro units, so no capacity factors for them
     @test !haskey(r, "neighbor_solar_1983.csv") && !haskey(r, "neighbor_hydro_1983.csv")
@@ -398,7 +443,7 @@ end
           "Name,bus_id,Pmax,region,kind\nw1,124,10,PJM_East,wind\ns1,124,10,PJM_East,solar\n")
     write(joinpath(neighbors, "hydro_config.csv"), "Name,bus_id,Pmax,region\nh1,124,10,PJM_East\n")
     r = reasons(inputs_for(merge(nodes, Dict("neighbor_ev" => true)); run_dir))
-    @test r["neighbor_solar_1983.csv"] == r["neighbor_hydro_1983.csv"] == "neighbors \"nodes\""
+    @test r["neighbor_solar_1983.csv"] == r["neighbor_hydro_1983.csv"] == "neighbors \"modeled\""
     @test r["neighbor_ev_1983.csv"] == "neighbor_ev true"
 end
 

@@ -221,21 +221,21 @@ Write the network, shedding and CO2 outputs for the simulated hours (MW unless s
 - `branch_flows.csv`: hourly flow on every branch, positive from its from-bus to its to-bus; with monitored_branches
   "limited", the flows of the branches the model did not build come from the PTDF and the buses' injections
   (`_unmonitored_flows`);
-- `zone_flows.csv`: hourly net flow between each pair of zones/areas joined by a branch or, with neighbors "nodes", a
+- `zone_flows.csv`: hourly net flow between each pair of zones/areas joined by a branch or, with neighbors "modeled", a
   link (NY zones and the ISONE, IESO, PJM_East and PJM_Rest areas), positive from the first-named to the second,
   summed over the branches and links between them;
 - `ties.csv`: hourly import and export per Source with its zone and caps (for a Source with a schedule, the
   schedule's import and export);
-- `interfaces.csv`: hourly flow, limits and slack per TransmissionInterface (with neighbors "nodes", the IF_<name>_tie
+- `interfaces.csv`: hourly flow, limits and slack per TransmissionInterface (with neighbors "modeled", the IF_<name>_tie
   interfaces hold the ties to ISO-NE, PJM and IESO within a tie table's limits; with the external buses, IF_14 is the
   interface between PJM_East and PJM_Rest). flow_mw is the directed sum of the interface's branch flows;
   slack_down_mw is its flow above ub_mw and slack_up_mw its flow below lb_mw;
 - `unserved_by_zone.csv`: hourly load shed per NY load zone (sum of its Shed_<bus> units), then, with neighbors
-  "nodes", per neighbor region (ISONE, PJM_East, PJM_Rest, IESO), and the PTDF reference-bus slack (unserved:
+  "modeled", per neighbor region (ISONE, PJM_East, PJM_Rest, IESO), and the PTDF reference-bus slack (unserved:
   SystemBalanceSlackUp; excess: SystemBalanceSlackDown), kept apart from the zones;
 - `unserved_by_bus.csv`: hourly MW of each Shed_<bus> unit with its bus and zone, rows with shedding only;
 - `unserved_summary.csv`: per NY zone and for the reference-bus slack, MWh, hours, peak MW and longest run of hours;
-  `unserved_summary_neighbors.csv` (neighbors "nodes" only): the same per neighbor region;
+  `unserved_summary_neighbors.csv` (neighbors "modeled" only): the same per neighbor region;
 - `co2_by_unit.csv`: generation (MWh), fuel (MMBtu), fossil CO2 and biogenic CO2 (t) per New York thermal or hydrogen
   unit;
 - `co2_hourly_by_zone.csv`: hourly fossil CO2 (t) per zone.
@@ -243,7 +243,7 @@ Write the network, shedding and CO2 outputs for the simulated hours (MW unless s
 Keywords: `interface_ratio`, `line_ratio` (hourly rating ratios, as attached), `tie_caps` (hourly MW import/export
 caps), `tie_static` (source, import_mw, export_mw: the caps ties.csv shows when `tie_caps` is nothing), `shed_units`
 (from add_shed_units!), `load_zones` (NY zones with load), `thermal_units` (unit, zone, fuel, heat_rate, no_load;
-MMBtu/MWh and MMBtu/h), `neighbor_regions` (with neighbors "nodes", the regions with load at external buses),
+MMBtu/MWh and MMBtu/h), `neighbor_regions` (with neighbors "modeled", the regions with load at external buses),
 `schedules` (hourly MW schedules of the scheduled Sources, one column each, from attach_source_schedules!).
 """
 function export_network_flows(res, sys, path; interface_ratio=nothing, line_ratio=nothing, tie_caps=nothing,
@@ -294,7 +294,7 @@ function export_network_flows(res, sys, path; interface_ratio=nothing, line_rati
         sign = r.from_zone == a ? 1.0 : -1.0
         zf[!, col] = (col in names(zf) ? zf[!, col] : zeros(nrow(zf))) .+ sign .* flows[!, flow_col]
     end
-    # Links (built only with neighbors "nodes"), positive from their from-bus to their to-bus
+    # Links (built only with neighbors "modeled"), positive from their from-bus to their to-bus
     link_long = _read_long(res, "FlowActivePowerVariable__TwoTerminalGenericHVDCLine")
     if link_long !== nothing
         link_col = Dict{String, Tuple{String, Float64}}()

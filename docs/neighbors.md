@@ -4,10 +4,10 @@ New York trades with New England (ISO-NE), PJM, Ontario (IESO) and Hydro-Québec
 [`neighbors`](options.md#neighbors) sets how ACORN represents the first three. Under
 either value, trade with Hydro-Québec is at a fixed price, or follows an hourly schedule if you give one.
 
-| | `"sources"` (default): fixed-price trade | `"nodes"`: modeled neighbors |
+| | `"fixed_price"` (default) | `"modeled"` |
 |---|---|---|
 | A neighbor is | a seller and buyer at set prices | load, generators and storage on its own buses |
-| Its price | `interconnect_prices`, the same in every hour | set by its own units and load |
+| Its price | `import_prices`, the same in every hour | set by its own units and load |
 | Its load can go unserved | no | yes |
 | Trade is limited by | a cap per tie | NYISO's limit on each tie and group of ties |
 | Extra inputs | none | the neighbors' tables and series |
@@ -21,7 +21,7 @@ records the decisions behind them and what is still open.
 ## Fixed-price trade
 
 Each tie is a row of `config/grid/external_interconnects.csv`: a point on a New York bus that imports at the neighbor's
-price in `interconnect_prices` and exports at `export_price`. The model does not represent the neighbor's generation
+price in `import_prices` and exports at `export_price`. The model does not represent the neighbor's generation
 or load.
 
 Exports earn almost nothing by default (0.01 $/MWh), so the model exports only output that New York cannot use. Under
@@ -54,18 +54,18 @@ not build.
 Three options change the ties' flows:
 
 - a `tie_limits` file name, such as `"tie_limits_{year}.csv"`, gives each tie hourly caps, within the file's caps;
-- [`source_schedules: "fixed"`](options.md#source_schedules) fixes a tie's flow to an hourly schedule;
+- [`scheduled_ties: true`](options.md#scheduled_ties) fixes a tie's flow to an hourly schedule;
 - [`cut_scheduled_exports`](options.md#cut_scheduled_exports) lets the model cut a scheduled export to avoid unserved
   load.
 
-The network ends at New York's border buses. [`external_buses: true`](options.md#external_buses) builds the neighbors'
+The network ends at New York's border buses. [`neighbor_buses: true`](options.md#neighbor_buses) builds the neighbors'
 buses and the lines to them without load or generators there. Those lines then carry only New York's own power, out over
 one border line and back over another (loop flow), and three low ratings on border lines limit transfers inside New
 York.
 
 ## Modeled neighbors
 
-With `"nodes"`, the network includes the neighbors' buses: ISO-NE (21, 29, 35), IESO (100, 102, 103) and PJM as two
+With `"modeled"`, the network includes the neighbors' buses: ISO-NE (21, 29, 35), IESO (100, 102, 103) and PJM as two
 regions, PJM_East (124, 125) and PJM_Rest (132, 134, 138). On these buses the run builds:
 
 | Part | How it is built |
@@ -77,8 +77,8 @@ regions, PJM_East (124, 125) and PJM_Rest (132, 134, 138). On these buses the ru
 | Storage | as New York's batteries, if the run has the table |
 | Unserved load | a `Shed_<bus>` unit at each load bus, at `load_shed_penalty` |
 
-The run needs [`zonal_shedding`](options.md#zonal_shedding) left on, as it is by default. Only New York's load, wind and
-solar set the reserve requirements, and only units at New York's buses provide reserves.
+The run needs [`shedding: "every_bus"`](options.md#shedding), the default. Only New York's load, wind and solar set the
+reserve requirements, and only units at New York's buses provide reserves.
 
 ### Ties
 

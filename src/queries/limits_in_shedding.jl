@@ -37,8 +37,8 @@ function _shed_hours(dir, zones)
         any(isnan, shed) && error("$path: unserved_mw has NaN values")
         slack = sum(_zonal_array(ds, "reference_bus_unserved_mw"))
         slack > PENALTY_TOL_MW && @warn("$path has $(round(slack; digits=1)) MWh of unserved load at the reference " *
-                                        "bus, which no zone's shedding includes (zonal_shedding is off, or its units " *
-                                        "were not enough)")
+                                        "bus, which no zone's shedding includes (shedding is \"reference_bus\", or " *
+                                        "the Shed_ units were not enough)")
         return (; time=collect(ds["time"][:]), shed)
     end
 end
@@ -68,8 +68,8 @@ end
 Count the hours each transmission limit is reached, over the run and while load is shed.
 
 Use it to see which limits are reached when New York, or a part of it, cannot serve its load. The run needs
-`zonal_shedding: true`. Without it the model does not place unserved load in a zone, the function does not count it,
-and it warns when there is any.
+`shedding: "every_bus"`, the default. With `"reference_bus"` the model does not place unserved load in a zone, so the
+function does not count it, and it warns when there is any.
 
 A flow at its limit does not by itself show that the limit causes the shedding. With several limits reached in the
 same hour, or with the whole system short, raising one may change nothing. In a run with `price_duals`, equal prices
@@ -215,7 +215,7 @@ A DataFrame with one row per quantity and item, and the columns `quantity`, `ite
 
 A lower limit is negative, so a negative change in it is a looser limit. For an item that only one run has, the
 other's generation and hours at a limit are 0, and any other value is NaN. The item `"reference bus"` is unserved
-load that the model did not place in a zone, which is all of it in a run without `zonal_shedding`.
+load that the model did not place in a zone, which is all of it in a run with `shedding: "reference_bus"`.
 
 # Example
 ```julia
