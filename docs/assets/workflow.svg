@@ -62,7 +62,7 @@
 <text x="572" y="215" fill="#111111">least-cost hourly dispatch</text>
 <text x="572" y="233" fill="#111111">for the next 48 hours:</text>
 <text x="572" y="251" fill="#111111"></text>
-<text x="572" y="269" fill="#111111">• load met, or unserved at a cost</text>
+<text x="572" y="269" fill="#111111">• load met, or shed at a cost</text>
 <text x="572" y="287" fill="#111111">• DC power flow</text>
 <text x="572" y="305" fill="#111111">• interface and tie limits</text>
 <text x="572" y="323" fill="#111111">• reserves</text>

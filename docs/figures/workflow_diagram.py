@@ -67,7 +67,7 @@ arrow(200, 499, 238, 510)
 arrow(510, 510, 558, 330)
 
 box(560, 175, 200, 250, "model", "One optimization a day",
-    ["least-cost hourly dispatch", "for the next 48 hours:", "", "• load met, or unserved at a cost", "• DC power flow", "• interface and tie limits",
+    ["least-cost hourly dispatch", "for the next 48 hours:", "", "• load met, or shed at a cost", "• DC power flow", "• interface and tie limits",
      "• reserves", "• storage and hydro", "", "The first 24 hours are", "kept. Storage levels", "pass to the next day."])
 arrow(760, 300, 798, 300)
 
