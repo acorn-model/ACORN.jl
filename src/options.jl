@@ -86,6 +86,10 @@ function _neighbor_inputs(run_dir)
     return inputs
 end
 
+# A whole number of hours above 0, for the options horizon and interval
+_hours(name, v) = v isa Real && !(v isa Bool) && isinteger(v) && v > 0 ? Int(v) :
+                  error("$(name) must be a whole number of hours above 0, not $(repr(v))")
+
 const OPTIONS = [
     # --- Required keys ---
     # sim_years is read by the run scripts and batch/job.py; src/FULL_SIMULATION.jl takes the year as an argument
@@ -100,30 +104,6 @@ const OPTIONS = [
         notes=[
             "The run scripts and `batch/job.py` read this key. `src/FULL_SIMULATION.jl` takes the year as an argument.",
         ]),
-    option("horizon", REQUIRED, "Required keys";
-        summary="How many hours ahead each optimization looks.",
-        values=[
-            "a number of hours: 48 in `test_run`",
-        ]),
-    option("interval", REQUIRED, "Required keys";
-        summary="The hours from the start of one optimization to the start of the next.",
-        values=[
-            "a number of hours: 24 in `test_run`",
-        ],
-        notes=[
-            """
-                The model keeps the first `interval` hours of each optimization and discards the rest. The later hours
-                are there so that decisions in the kept hours account for what comes next (a rolling horizon).""",
-        ]),
-    option("base_power", REQUIRED, "Required keys";
-        summary="The base power of the system and its generators, in MVA.",
-        values=[
-            "a number, usually `100`",
-        ],
-        notes=[
-            "Sienna works in per-unit values of this base. The inputs and outputs are in MW.",
-        ],
-        check=(v, s) -> Float64(v)),
     option("load_scaling", REQUIRED, "Required keys";
         summary="Multipliers for the four load series, all four of which a run needs.",
         values=[
@@ -630,7 +610,7 @@ const OPTIONS = [
                 `added_loads.csv` and `added_loads_hourly.csv` in the results give what each load used and how much it
                 cut or moved.""",
         ],
-        check=(v, s) -> added_load_settings(v, s["horizon"]),
+        check=(v, s) -> added_load_settings(v, _hours("horizon", s["horizon"])),
         inputs=(v, o, run_dir) -> any(l -> l.mw === nothing, v) ? [series("load_added")] : Input[]),
     option("flexible_demand", nothing, "Load and shedding";
         summary="The share of EV and residential heat-pump load that the model can serve earlier or later.",
@@ -672,7 +652,7 @@ const OPTIONS = [
                 `src/flexible_demand.jl` gives the formulation, and the [design note](design/options.md)
                 the values for other years.""",
         ],
-        check=(v, s) -> flexible_demand_settings(v, s["horizon"])),
+        check=(v, s) -> flexible_demand_settings(v, _hours("horizon", s["horizon"]))),
     option("shedding", "every_bus", "Load and shedding";
         summary="Where load can go unserved.",
         values=[
@@ -1149,6 +1129,23 @@ const OPTIONS = [
                 error("results_cache_mib must be a whole number of MiB, at least 1, not $(repr(v))")
             Int(v)
         end),
+    option("horizon", 48, "Solver and steps";
+        summary="How many hours ahead each optimization looks.",
+        values=[
+            "a whole number of hours, at least `interval`",
+        ],
+        check=(v, s) -> _hours("horizon", v)),
+    option("interval", 24, "Solver and steps";
+        summary="The hours from the start of one optimization to the start of the next.",
+        values=[
+            "a whole number of hours above 0, at most `horizon`",
+        ],
+        notes=[
+            """
+                The model keeps the first `interval` hours of each optimization and discards the rest. The later hours
+                are there so that decisions in the kept hours account for what comes next (a rolling horizon).""",
+        ],
+        check=(v, s) -> _hours("interval", v)),
     option("start_step", 1, "Solver and steps";
         summary="The first step to simulate.",
         values=[
@@ -1214,6 +1211,20 @@ const OPTIONS = [
             "Gurobi uses the starting point only in mixed-integer problems. Its effect there has not been measured.",
         ],
         check=(v, s) -> (v isa Bool || error("warm_start must be true or false"); v)),
+
+    option("base_power", 100, "Solver and steps";
+        summary="The base power of the system and its generators, in MVA.",
+        values=[
+            "a number above 0",
+        ],
+        notes=[
+            "Sienna works in per-unit values of this base. The inputs and outputs are in MW.",
+        ],
+        check=(v, s) -> begin
+            v isa Real && !(v isa Bool) && isfinite(v) && v > 0 ||
+                error("base_power must be a number above 0, not $(repr(v))")
+            Float64(v)
+        end),
 
     # --- Outputs ---
     option("price_duals", false, "Outputs";
@@ -1497,6 +1508,8 @@ function _check_combinations(o, config)
               "soft_interface_limits to true for flows that can exceed them at that cost, or to false to keep " *
               "hard limits without this warning."
     overlap_days, horizon, interval = o["overlap_days"], o["horizon"], o["interval"]
+    horizon >= interval ||
+        error("horizon ($(horizon) h) must be at least interval ($(interval) h), the hours that each step keeps")
     (24 * overlap_days) % interval == 0 ||
         error("overlap_days ($(overlap_days)) must be a whole number of steps of interval ($(interval) h)")
     # The year's last step starts in its last `interval` hours and needs `horizon` hours of series, some of them after

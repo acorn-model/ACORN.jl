@@ -13,7 +13,8 @@ A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. Th
 configuration file, from which `scripts/new_run.jl` writes the run folder ([Running ACORN](running.md)).
 `runs/example.toml` is a configuration file with every option.
 
-`runs/test_run/simulation.json` is an example with the required keys. Every other key has a default.
+`runs/test_run/simulation.json` is an example. A run needs the keys under [Required keys](#required-keys), and every
+other key has a default.
 
 A key that is not an option stops the run. The error suggests the option with the closest name, such as
 `transmission_ratings` for `transmision_ratings`. Keys that start with `_`, such as `_comment`, are skipped.

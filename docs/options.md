@@ -4,7 +4,8 @@ A run's options are the keys of its `simulation.json`, in `runs/<RUN_NAME>/`. Th
 configuration file, from which `scripts/new_run.jl` writes the run folder ([Running ACORN](running.md)).
 `runs/example.toml` is a configuration file with every option.
 
-`runs/test_run/simulation.json` is an example with the required keys. Every other key has a default.
+`runs/test_run/simulation.json` is an example. A run needs the keys under [Required keys](#required-keys), and every
+other key has a default.
 
 A key that is not an option stops the run. The error suggests the option with the closest name, such as
 `transmission_ratings` for `transmision_ratings`. Keys that start with `_`, such as `_comment`, are skipped.
@@ -69,9 +70,6 @@ of units on.
 | Option | Default | What it sets |
 |---|---|---|
 | [`sim_years`](#sim_years) | none; the run scripts need it | The years to simulate. |
-| [`horizon`](#horizon) | required | How many hours ahead each optimization looks. |
-| [`interval`](#interval) | required | The hours from the start of one optimization to the start of the next. |
-| [`base_power`](#base_power) | required | The base power of the system and its generators, in MVA. |
 | [`load_scaling`](#load_scaling) | required | Multipliers for the four load series, all four of which a run needs. |
 | [`import_prices`](#import_prices) | required | The price of imports over the fixed-price ties, in $/MWh. |
 | [`load_shed_penalty`](#load_shed_penalty) | required | The cost of unserved load, in $/MWh. |
@@ -90,39 +88,6 @@ The years to simulate.
 Notes:
 
 - The run scripts and `batch/job.py` read this key. `src/FULL_SIMULATION.jl` takes the year as an argument.
-
-### `horizon`
-
-How many hours ahead each optimization looks.
-
-- Default: required
-- Values:
-  - a number of hours: 48 in `test_run`
-
-### `interval`
-
-The hours from the start of one optimization to the start of the next.
-
-- Default: required
-- Values:
-  - a number of hours: 24 in `test_run`
-
-Notes:
-
-- The model keeps the first `interval` hours of each optimization and discards the rest. The later hours are there so
-  that decisions in the kept hours account for what comes next (a rolling horizon).
-
-### `base_power`
-
-The base power of the system and its generators, in MVA.
-
-- Default: required
-- Values:
-  - a number, usually `100`
-
-Notes:
-
-- Sienna works in per-unit values of this base. The inputs and outputs are in MW.
 
 ### `load_scaling`
 
@@ -1028,10 +993,13 @@ Notes:
 | [`time_limit`](#time_limit) | `10000.0` | The solver's time limit for each step, in seconds. |
 | [`threads`](#threads) | none: the solver's own choice | The number of threads the solver uses. |
 | [`results_cache_mib`](#results_cache_mib) | `128` | The memory that PowerSimulations uses to keep results it has already written, in MiB. |
+| [`horizon`](#horizon) | `48` | How many hours ahead each optimization looks. |
+| [`interval`](#interval) | `24` | The hours from the start of one optimization to the start of the next. |
 | [`start_step`](#start_step) | `1` | The first step to simulate. |
 | [`max_steps`](#max_steps) | none: to the end of the year | The most steps to simulate from `start_step`. |
 | [`overlap_days`](#overlap_days) | `0` | Days of the previous year simulated first, so that the year starts from a realistic state. |
 | [`warm_start`](#warm_start) | `false` | Whether the solver starts each step from the previous step's solution. |
+| [`base_power`](#base_power) | `100` | The base power of the system and its generators, in MVA. |
 
 ### `solver`
 
@@ -1081,6 +1049,27 @@ The memory that PowerSimulations uses to keep results it has already written, in
 Notes:
 
 - It sets how many written results stay in memory so that they can be read back, not how often results are written.
+
+### `horizon`
+
+How many hours ahead each optimization looks.
+
+- Default: `48`
+- Values:
+  - a whole number of hours, at least `interval`
+
+### `interval`
+
+The hours from the start of one optimization to the start of the next.
+
+- Default: `24`
+- Values:
+  - a whole number of hours above 0, at most `horizon`
+
+Notes:
+
+- The model keeps the first `interval` hours of each optimization and discards the rest. The later hours are there so
+  that decisions in the kept hours account for what comes next (a rolling horizon).
 
 ### `start_step`
 
@@ -1144,6 +1133,18 @@ Notes:
 
 - With HiGHS, `true` made each linear step 5 to 10 times slower in tests.
 - Gurobi uses the starting point only in mixed-integer problems. Its effect there has not been measured.
+
+### `base_power`
+
+The base power of the system and its generators, in MVA.
+
+- Default: `100`
+- Values:
+  - a number above 0
+
+Notes:
+
+- Sienna works in per-unit values of this base. The inputs and outputs are in MW.
 
 ## Outputs
 
