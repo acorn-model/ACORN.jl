@@ -54,6 +54,17 @@ end
     # a nuclear table without floor columns takes ny_output_floor too
     @test floor_of(ACORN.read_floors("practice", select(nuclear, :Name, :Pmax); ny_floor=1.0)) ==
           Dict("GinnaGen" => 1.0, "NineMilePoint2Gen" => 1.0)
+    # without a value, New York's units run at full output (practice) or at half of it or more (engineering), and the
+    # neighbors' units have no floor
+    bare = select(nuclear, :Name, :Pmax)
+    for (set, f) in ("practice" => 1.0, "engineering" => 0.5)
+        @test floor_of(ACORN.read_floors(set, bare, select(neighbor, :Name, :region, :Pmax))) ==
+              Dict("GinnaGen" => f, "NineMilePoint2Gen" => f)
+        one_empty = transform(nuclear, "floor_$(set)" => (v -> [v[1], missing]) => "floor_$(set)")
+        @test floor_of(ACORN.read_floors(set, one_empty))["NineMilePoint2Gen"] == f
+        @test floor_of(ACORN.read_floors(set, one_empty))["GinnaGen"] == nuclear[1, "floor_$(set)"]
+    end
+    @test nrow(ACORN.read_floors("none", bare)) == 0
     # 0 gives New York's units no floor
     @test all(!=("NY"), ACORN.read_floors("practice", nuclear, neighbor; ny_floor=0).region)
 

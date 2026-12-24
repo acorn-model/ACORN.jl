@@ -179,16 +179,22 @@ function check_ny_output_floor(value)
     return Float64(value)
 end
 
+# The floor of a New York nuclear unit whose row of nuclear_config.csv gives none, as a fraction of its Pmax, by
+# output_floor. docs/nuclear.md gives the reasons and sources: New York's reactors are usually close to full power when
+# they run, and European utilities require new designs to be able to run at half of it.
+const NY_NUCLEAR_FLOOR = Dict("practice" => 1.0, "engineering" => 0.5)
+
 """
     read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
 
 Each unit's floor, the smallest fraction of its Pmax that it produces in any hour, from simulation.json's
 `output_floor` (`set`: "practice", "engineering" or "none") and `ny_output_floor` (`ny_floor`: a number in [0, 1], or
-`nothing`). New York's units, the rows of `nuclear` (nuclear_config.csv), are at `ny_floor` when it is a number and
-otherwise at their value in the column `floor_<set>`. The neighbors' units, the rows of `neighbor_thermal` (their
-thermal_config.csv, or `nothing`), are at their value in that column whatever `ny_floor` is. A table without the
-column, a row with it empty, a floor of 0 and `set` "none" give no floor. Returns a table with the columns `unit`,
-`region` ("NY", or the neighbor row's `region`) and `floor`, one row per unit with a floor.
+`nothing`). New York's units, the rows of `nuclear` (nuclear_config.csv), are at `ny_floor` when it is a number,
+otherwise at their value in the column `floor_<set>`, and without one at `NY_NUCLEAR_FLOOR[set]`. The neighbors'
+units, the rows of `neighbor_thermal` (their thermal_config.csv, or `nothing`), are at their value in that column
+whatever `ny_floor` is, and without one they have no floor. A floor of 0 and `set` "none" give no floor. Returns a
+table with the columns `unit`, `region` ("NY", or the neighbor row's `region`) and `floor`, one row per unit with a
+floor.
 """
 function read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
     set in OUTPUT_FLOORS || error("output_floor must be one of $(join(repr.(OUTPUT_FLOORS), ", ")), not $(repr(set))")
@@ -206,6 +212,7 @@ function read_floors(set, nuclear, neighbor_thermal=nothing; ny_floor=nothing)
     name_of(df, r) = string(r["Name" in names(df) ? "Name" : "name"])
     for r in eachrow(nuclear)
         f = ny_floor === nothing ? from_column(nuclear, r) : ny_floor
+        f === nothing && (f = get(NY_NUCLEAR_FLOOR, set, nothing))
         f === nothing || add!(name_of(nuclear, r), "NY", f, ny_floor === nothing ? col : "ny_output_floor")
     end
     if neighbor_thermal !== nothing
