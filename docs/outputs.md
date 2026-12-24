@@ -12,7 +12,7 @@ A run writes each simulated year to one folder:
 <OUTPUT_DIR>/<year>/
 ```
 
-`config.env` sets `OUTPUT_DIR` to `runs/<run>/output/<climate>`, so a run's results are in
+By default `<OUTPUT_DIR>` is `runs/<run>/output/<climate>`, so a run's results are in
 `runs/<run>/output/<climate>/<year>/`. A batch job (`batch/`) writes to
 
 ```

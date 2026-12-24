@@ -1,6 +1,6 @@
 {
   "_comment": "sim_years can be a number ex: 2012, array ex: [1994,2012,2013], or {start, end} object ex: {start: 1982, end: 2018}, remember to quote start and end",
-  "sim_years": {"start": 1982, "end": 2018},
+  "sim_years": 1983,
   "horizon": 48,
   "interval": 24,
   "base_power": 100,
