@@ -52,13 +52,15 @@ One weather year, observed or from a climate simulation, sets a run's hourly inp
 | Line and interface ratings (optional) | air temperature, wind and sunlight | `preprocessing/make_ratings.py` |
 | Thermal units' capacity and outage rates (optional) | air temperature | ACORN, from an hourly temperature series |
 
+The weather can come from any observed dataset or climate model. ACORN reads only the hourly series made from it.
+RenewableCF.jl takes an hourly weather table for each site, which you can make from any gridded dataset.
+
 The portfolio and the network are tables in a run folder. You can write them by hand, or build them from a GenX
 capacity-expansion solution with [GenXTools.jl](https://github.com/acorn-model/GenXTools.jl). ACORN does not choose
 what to build.
 
-The repository holds one example run (`runs/test_run`) and the series for one weather year, 1983, which come from
-britols/sienna_ny, an earlier version of this model. Series for other years and for future climates come from outside
-the repository. [Inputs](docs/inputs.md) describes each table and series and its source.
+The repository holds one example run (`runs/test_run`) and its series for one weather year, 1983.
+[Inputs](docs/inputs.md) describes each table and series and its source.
 
 ![From a weather year and a portfolio to a run's inputs, its optimization and its results](docs/assets/workflow.svg)
 
@@ -167,8 +169,8 @@ The [documentation site](https://acorn-model.github.io/ACORN.jl/) holds these pa
 ## Sources and license
 
 ACORN builds on [nygrid2sienna](https://github.com/NatLabRockies/nygrid2sienna), a translation into Sienna of the
-Anderson Energy Lab's [NYgrid](https://github.com/AndersonEnergyLab-Cornell/NYgrid) model. The climate scenarios are
-the IM3/HyperFACETS Thermodynamic Global Warming (TGW) simulations (Jones et al. 2022,
+Anderson Energy Lab's [NYgrid](https://github.com/AndersonEnergyLab-Cornell/NYgrid) model. The climate data in the
+tutorial and the examples are the IM3/HyperFACETS Thermodynamic Global Warming (TGW) simulations (Jones et al. 2022,
 https://doi.org/10.57931/1885756). [Inputs](docs/inputs.md) lists every source.
 
 There is no journal reference yet. To report a bug or propose a change, open an issue or a pull request at
