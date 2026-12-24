@@ -134,19 +134,71 @@ function read_upstream(path::AbstractString)
     return check_upstream(factors; source=path)
 end
 
+"""
+    check_import_co2_rates(rates; neighbors=nothing) -> Dict{String, Float64} or nothing
+
+The CO2 rates of fixed-price imports (neighbor => t/MWh), or `nothing` if there are none. Stops with an error unless
+each rate is a finite number of at least 0 and, with `neighbors`, belongs to one of them.
+"""
+function check_import_co2_rates(rates; neighbors=nothing)
+    rates === nothing && return nothing
+    rates isa AbstractDict ||
+        error("import_co2_rates must give rates in t/MWh by neighbor, such as {\"PJM\": 0.4}, not $(repr(rates))")
+    for (neighbor, rate) in rates
+        neighbors === nothing || neighbor in neighbors ||
+            error("import_co2_rates names $(repr(neighbor)); the fixed-price neighbors are " *
+                  join(sort(String.(collect(neighbors))), ", "))
+        rate isa Real && !(rate isa Bool) && isfinite(rate) && rate >= 0 ||
+            error("import_co2_rates: the rate of $neighbor must be a number of at least 0 (t/MWh), not " *
+                  "$(repr(rate)). Leave the neighbor out if its emissions are not modeled")
+    end
+    return isempty(rates) ? nothing : Dict{String, Float64}(rates)
+end
+
 # A zonal.nc array with time first, as xarray reads it (NCDatasets reverses the dimensions), in Float64
 function _zonal_array(ds, name)
     a = Array(ds[name].var)
     return Float64.(ndims(a) > 1 ? permutedims(a, ndims(a):-1:1) : a)
 end
 
-# The run's neighbors option from timing.json beside zonal.nc, or nothing. Runs from before ACORN 1.6 recorded the old
-# names of its values.
-function _neighbors_option(dir)
+# The run's options as timing.json beside zonal.nc records them; empty without the file
+function _recorded_options(dir)
     path = joinpath(dir, "timing.json")
-    isfile(path) || return nothing
-    n = get(get(JSON.parsefile(path), "options", Dict()), "neighbors", nothing)
+    return isfile(path) ? get(JSON.parsefile(path), "options", Dict{String, Any}()) : Dict{String, Any}()
+end
+
+# The run's neighbors option, or nothing. Runs from before ACORN 1.6 recorded the old names of its values.
+function _neighbors_option(recorded)
+    n = get(recorded, "neighbors", nothing)
     return n isa AbstractString ? _new_value(OLD_NEIGHBORS, String(n)) : nothing
+end
+
+# Fixed-price trade by neighbor, from ties.csv: the neighbors, and their imports and exports (hours × neighbors; MW).
+# `total_import` and `total_export` are zonal.nc's sums over the ties, which the neighbors' must match.
+function _fixed_price_trade(dir, time, total_import, total_export)
+    if !any(isfile, joinpath.(dir, ("ties.csv", "ties.csv.gz")))
+        any(>(0), total_import) || any(>(0), total_export) ||
+            return String[], zeros(length(time), 0), zeros(length(time), 0)
+        error("$dir has no ties.csv, which gives the fixed-price trade in zonal.nc by neighbor")
+    end
+    ties = _results_csv(dir, "ties.csv")
+    # Before ACORN 1.7 ties.csv had no column for the neighbor, which is the first part of a tie's name (PJM in
+    # Source_PJM_HTP_VFT_81)
+    neighbor = "neighbor" in names(ties) ? String.(ties.neighbor) : String.(getindex.(split.(ties.source, "_"), 2))
+    neighbors = sort(unique(neighbor))
+    hour, column = Dict(t => i for (i, t) in enumerate(time)), Dict(n => k for (k, n) in enumerate(neighbors))
+    import_mw, export_mw = zeros(length(time), length(neighbors)), zeros(length(time), length(neighbors))
+    for (t, n, i, e) in zip(ties.DateTime, neighbor, ties.import_mw, ties.export_mw)
+        haskey(hour, t) || error("$dir: ties.csv has the hour $t, which zonal.nc lacks")
+        import_mw[hour[t], column[n]] += max(i, 0.0)
+        export_mw[hour[t], column[n]] += max(e, 0.0)
+    end
+    for (what, mw, total) in (("imports", import_mw, total_import), ("exports", export_mw, total_export))
+        gap = maximum(abs, vec(sum(mw; dims=2)) .- total; init=0.0)
+        gap < 1 ||
+            error("$dir: the fixed-price $what in ties.csv and zonal.nc differ by up to $(round(gap; digits=1)) MW")
+    end
+    return neighbors, import_mw, export_mw
 end
 
 # The pool's storage is one stock per storage type, and the function stops with an error if a stock's energy differs
@@ -155,14 +207,15 @@ end
 # excess generation leaves the pool as excess. The option `neighbors` comes from timing.json beside zonal.nc; without
 # it, a run with load outside the pool is taken to have neighbors "modeled".
 """
-    regional_co2_results(dir; storage_efficiency=STORAGE_EFFICIENCY, upstream=Dict()) -> NamedTuple
+    regional_co2_results(dir; storage_efficiency=STORAGE_EFFICIENCY, upstream=Dict(), import_co2_rates=nothing)
+        -> NamedTuple
 
 Attribute the emissions embodied in New York's electricity consumption in a results folder to New York's units and
 to its imports.
 
-It reads `<dir>/zonal.nc` and applies [`regional_co2`](@ref) once for each of six components. Pass the result to
-[`co2_accounting`](@ref) for totals in CO2e, or to `ACORN.co2_summary` and `ACORN.co2_hourly` for tables in tonnes of
-each gas. `scripts/co2_attribution.jl` writes all three tables as CSV files.
+It reads `zonal.nc` and `ties.csv` and applies [`regional_co2`](@ref) once for each of six components. Pass the
+result to [`co2_accounting`](@ref) for totals in CO2e, or to `ACORN.co2_summary` and `ACORN.co2_hourly` for tables in
+tonnes of each gas. `scripts/co2_attribution.jl` writes all three tables as CSV files.
 
 # Arguments
 - `dir`: a year's results folder.
@@ -170,6 +223,8 @@ each gas. `scripts/co2_attribution.jl` writes all three tables as CSV files.
   0.92 each way for batteries and 0.866 for pumped hydro.
 - `upstream`: emissions from producing and delivering the fuel, by fuel: a dictionary from fuel to `(co2=, ch4=)`
   in kg per MMBtu burned, as `ACORN.read_upstream` reads from a CSV file. A fuel without factors has none.
+- `import_co2_rates`: the CO2 rate of fixed-price imports by neighbor, in t/MWh, such as `Dict("PJM" => 0.4)`. By
+  default, the run's own option `import_co2_rates`, which `timing.json` records.
 
 # What is attributed
 Six components, each in tonnes of its gas:
@@ -185,18 +240,22 @@ New York is one pool: its zones, plus any area outside New York that has no gene
 power on. Every other zone or region joined to the pool is a partner. Imports from a partner carry its units'
 emissions per MWh of its generation in the hour; its storage is left out.
 
-Fixed-price trade is one more partner, with an intensity of 0. It is named `"Sources"` in a run with
-`neighbors: "fixed_price"`, where the model does not represent the neighbors' generators, so imports are counted with
-no emissions. In a run with `"modeled"` it is `"HQ"`, since only Hydro-Québec is still a fixed-price import.
+Each neighbor with fixed-price ties is also a partner: `"HQ"`, `"IESO"`, `"NEISO"` and `"PJM"` in a run with
+`neighbors: "fixed_price"`, and only `"HQ"` with `"modeled"`. The model has no generators for them. Their imports carry
+the fossil CO2 of the neighbor's rate in `import_co2_rates`. Without a rate, and for the other five components, their
+emissions are not modeled: the tables leave them blank, and the totals leave them out.
 
 # Returns
 A named tuple. The fields most often used:
 - `time`: the hours;
-- `partners`: the partners' names, and `mode`: `"modeled"` or `"fixed_price"`;
+- `partners`: the partners' names; `fixed_price_partners`: those with fixed-price ties; and `mode`: `"modeled"` or
+  `"fixed_price"`;
+- `import_co2_rates`: the rates used, by neighbor (t/MWh);
 - `ny_generation_mw`, `served_load_mw` (hours; MW) and the partners' `import_mw` and `export_mw` (hours × partners;
   MW);
 - `by_component`: for each component, the result of `regional_co2`, with `ny_production_t` (hours; t),
-  `region_production_t` (hours × regions outside the pool; t) and `partner_intensity` (hours × partners; t/MWh);
+  `region_production_t` (hours × regions outside the pool; t) and `partner_intensity` (hours × partners; t/MWh, and
+  0 where emissions are not modeled);
 - `checks`: the largest residual of the pool's hourly balance (MW) and of the storage energy (MWh).
 
 It also holds `zones`, `in_ny`, `transit` (the areas that only pass power on), `regions_outside`, `storage_types`,
@@ -209,7 +268,7 @@ sum(res.by_component["fossil_co2"].consumption_co2_t)   # t of fossil CO2 in New
 ```
 """
 function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EFFICIENCY,
-                              upstream::AbstractDict=Dict{String, Any}())
+                              upstream::AbstractDict=Dict{String, Any}(), import_co2_rates=nothing)
     check_upstream(upstream)
     path = joinpath(dir, "zonal.nc")
     z = NCDatasets.NCDataset(path) do ds
@@ -240,10 +299,11 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
     members, outside = findall(pool), findall(.!pool)
     poolsum(a) = vec(sum(a[:, members]; dims=2))
 
-    option = _neighbors_option(dir)
+    recorded = _recorded_options(dir)
+    option = _neighbors_option(recorded)
     mode = option !== nothing ? option : (any(i -> any(>(0), @view z.load[:, i]), outside) ? "modeled" : "fixed_price")
 
-    # Partners: the zones and regions joined to the pool, then the Sources
+    # Partners: the zones and regions joined to the pool, then the neighbors with fixed-price ties
     net = Dict{String, Vector{Float64}}()
     for (p, (a, b)) in enumerate(zip(z.pair_from, z.pair_to))
         ia, ib = findfirst(==(a), z.zones), findfirst(==(b), z.zones)
@@ -254,15 +314,22 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
         net[partner] = get(net, partner, zeros(T)) .+ sign .* z.flow[:, p]
     end
     regions = [zn for zn in z.zones[outside] if haskey(net, zn)]
-    partners = vcat(regions, mode == "modeled" ? "HQ" : "Sources")
+    fixed_price, fixed_import, fixed_export =
+        _fixed_price_trade(dir, z.time, poolsum(z.source_import), poolsum(z.source_export))
+    rates = something(import_co2_rates === nothing ?
+                      check_import_co2_rates(get(recorded, "import_co2_rates", nothing)) :
+                      check_import_co2_rates(import_co2_rates; neighbors=fixed_price), Dict{String, Float64}())
+    filter!(((neighbor, _),) -> neighbor in fixed_price, rates)
+    partners = vcat(regions, fixed_price)
     K = length(partners)
     import_mw, export_mw = zeros(T, K), zeros(T, K)
     for (k, r) in enumerate(regions)
         import_mw[:, k] .= max.(net[r], 0.0)
         export_mw[:, k] .= max.(.-net[r], 0.0)
     end
-    import_mw[:, K] .= max.(poolsum(z.source_import), 0.0)
-    export_mw[:, K] .= max.(poolsum(z.source_export), 0.0)
+    fixed_columns = (length(regions) + 1):K
+    import_mw[:, fixed_columns] .= fixed_import
+    export_mw[:, fixed_columns] .= fixed_export
 
     # The pool's storage, one stock per type
     storage, storage_types = StorageStock[], String[]
@@ -333,6 +400,11 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
             i = findfirst(==(r), z.zones)
             intensity[:, k] .= [g > 0 ? v / g : 0.0 for (v, g) in zip(em[:, i], z.generation[:, i])]
         end
+        if c == "fossil_co2"
+            for (k, neighbor) in zip(fixed_columns, fixed_price)
+                intensity[:, k] .= get(rates, neighbor, 0.0)
+            end
+        end
         res = regional_co2(generation, poolsum(em), served; partners, import_mw, export_mw,
                            partner_intensity=intensity, region=NY_ORIGIN, storage, excess_mw=excess)
         by_component[c] = merge(res, (; ny_production_t=poolsum(em), region_production_t=em[:, outside],
@@ -341,9 +413,33 @@ function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EF
     checks = (; balance_residual_mw=maximum(abs, by_component["fossil_co2"].balance_residual_mw; init=0.0),
               storage_energy_residual_mwh=energy_residual)
     return (; time=z.time, zones=z.zones, in_ny=z.in_ny, transit=z.zones[transit], regions_outside=z.zones[outside],
-            partners, mode, storage_types, upstream, components, ny_generation_mw=generation, served_load_mw=served,
-            import_mw, export_mw, by_component, checks)
+            partners, fixed_price_partners=fixed_price, import_co2_rates=rates, mode, storage_types, upstream,
+            components, ny_generation_mw=generation, served_load_mw=served, import_mw, export_mw, by_component, checks)
 end
+
+# Whether `res` has the emissions of `component` in a partner's exports to New York. For a neighbor with fixed-price
+# ties, it has only the fossil CO2 of its rate.
+_is_modeled(res, component, partner) = !(partner in res.fixed_price_partners) ||
+                                       (component == "fossil_co2" && haskey(res.import_co2_rates, partner))
+
+# The value of an origin's cell in the tables: blank for a partner whose emissions are not modeled
+_origin_value(res, component, origin, value) =
+    origin in res.partners && !_is_modeled(res, component, origin) ? missing : value
+
+# The partners' part of a vector over `origins`: blank if no partner's emissions are modeled
+function _external(res, component, origins, values)
+    known = [i for (i, o) in enumerate(origins) if o in res.partners && _is_modeled(res, component, o)]
+    return isempty(known) && !isempty(res.partners) ? missing : sum(values[known]; init=0.0)
+end
+
+_share(::Missing, total) = missing
+_share(part, total) = total > 0 ? part / total : 0.0
+
+# The rates of the fixed-price imports as one cell of the tables, and the MWh of those without a rate
+_rates_text(res) = isempty(res.import_co2_rates) ? "none" :
+    join(["$(n)=$(r)" for (n, r) in sort(collect(res.import_co2_rates); by=first)], "; ")
+_import_without_rate(res) =
+    sum(sum(res.import_mw[:, k]) for (k, p) in enumerate(res.partners) if !_is_modeled(res, "fossil_co2", p); init=0.0)
 
 # The upstream factors as one cell of co2_summary.csv
 _upstream_text(upstream) = isempty(upstream) ? "none" :
@@ -366,8 +462,12 @@ One row of totals over the hours of [`regional_co2_results`](@ref)'s result `res
   consumption, exports, excess, unattributed emissions and the change in the storage stock.
 
 Also: `hours`, `ny_generation_mwh`, `ny_served_load_mwh`, `import_<partner>_mwh` and `export_<partner>_mwh`,
-`sources_emissions` ("not modeled" with `neighbors: "fixed_price"`, "0 (HQ)" with `"modeled"`), `upstream` (the factors,
-kg CO2 and CH4 per MMBtu, or "none"), `max_balance_residual_mw` and `max_storage_energy_residual_mwh`.
+`import_co2_rates` (the rates of fixed-price imports, `<neighbor>=<t/MWh>`, or "none"), `import_without_co2_rate_mwh`
+(the fixed-price imports without one), `upstream` (the factors, kg CO2 and CH4 per MMBtu, or "none"),
+`max_balance_residual_mw` and `max_storage_energy_residual_mwh`.
+
+The emissions of a partner's imports are `missing` for the components that are not modeled, and the totals leave them
+out. `ny_consumption_<c>_external_t` and its share are `missing` if no partner's are modeled.
 """
 function co2_summary(res)
     total(a) = sum(a; init=0.0)
@@ -376,7 +476,7 @@ function co2_summary(res)
     for (k, p) in enumerate(res.partners)
         push!(row, "import_$(p)_mwh" => total(res.import_mw[:, k]), "export_$(p)_mwh" => total(res.export_mw[:, k]))
     end
-    push!(row, "sources_emissions" => res.mode == "modeled" ? "0 (HQ)" : "not modeled",
+    push!(row, "import_co2_rates" => _rates_text(res), "import_without_co2_rate_mwh" => _import_without_rate(res),
           "upstream" => _upstream_text(res.upstream))
     for c in COMPONENTS
         r = res.by_component[c]
@@ -386,16 +486,16 @@ function co2_summary(res)
             push!(row, "production_$(c)_$(zn)_t" => total(r.region_production_t[:, j]))
         end
         for (k, p) in enumerate(res.partners)
-            push!(row, "imported_$(c)_$(p)_t" => total(r.imported_co2_t[:, k]))
+            push!(row, "imported_$(c)_$(p)_t" => _origin_value(res, c, p, total(r.imported_co2_t[:, k])))
         end
         consumption = vec(sum(r.consumption_co2_t; dims=1))
-        external = total(consumption[i] for (i, o) in enumerate(r.origins) if o in res.partners)
+        external = _external(res, c, r.origins, consumption)
         push!(row, "ny_consumption_$(c)_t" => total(consumption))
         for (i, o) in enumerate(r.origins)
-            push!(row, "ny_consumption_$(c)_from_$(o)_t" => consumption[i])
+            push!(row, "ny_consumption_$(c)_from_$(o)_t" => _origin_value(res, c, o, consumption[i]))
         end
         push!(row, "ny_consumption_$(c)_external_t" => external,
-              "ny_consumption_$(c)_external_share" => total(consumption) > 0 ? external / total(consumption) : 0.0)
+              "ny_consumption_$(c)_external_share" => _share(external, total(consumption)))
         push!(row, "ny_$(c)_exported_t" => total(r.export_co2_t[:, :, ri[NY_ORIGIN]]))
         for (k, p) in enumerate(res.partners)
             push!(row, "exported_$(c)_to_$(p)_t" => total(r.export_co2_t[:, k, :]))
@@ -404,7 +504,7 @@ function co2_summary(res)
         end_stock = isempty(r.storage_co2_t) ? zeros(length(r.origins)) : vec(sum(r.storage_co2_t[end, :, :]; dims=1))
         push!(row, "storage_$(c)_start_t" => total(start_stock), "storage_$(c)_end_t" => total(end_stock))
         for (i, o) in enumerate(r.origins)
-            push!(row, "storage_$(c)_change_from_$(o)_t" => end_stock[i] - start_stock[i])
+            push!(row, "storage_$(c)_change_from_$(o)_t" => _origin_value(res, c, o, end_stock[i] - start_stock[i]))
         end
         push!(row, "excess_$(c)_t" => total(r.excess_co2_t), "unattributed_$(c)_t" => total(r.unattributed_co2_t))
         push!(row, "conservation_residual_$(c)_t" =>
@@ -422,7 +522,8 @@ end
 One row per hour of [`regional_co2_results`](@ref)'s result `res`: `DateTime`, `ny_served_load_mw`, each partner's
 `ny_import_<partner>_mw` and `ny_export_<partner>_mw`, and for each component `c` in `res.components`, in tonnes of
 its gas: `ny_intensity_<c>_t_per_mwh` (x(t)), `ny_consumption_<c>_t` and `ny_consumption_<c>_from_<origin>_t`, each
-partner's `intensity_<c>_<partner>_t_per_mwh`, and `ny_storage_<c>_<type>_t`, each stock at the end of the hour.
+partner's `intensity_<c>_<partner>_t_per_mwh`, and `ny_storage_<c>_<type>_t`, each stock at the end of the hour. The
+emissions of a partner's imports are `missing` for the components that are not modeled.
 """
 function co2_hourly(res)
     cols = Pair{String, Any}["DateTime" => res.time, "ny_served_load_mw" => res.served_load_mw]
@@ -434,10 +535,10 @@ function co2_hourly(res)
         push!(cols, "ny_intensity_$(c)_t_per_mwh" => vec(sum(r.intensity; dims=2)),
               "ny_consumption_$(c)_t" => vec(sum(r.consumption_co2_t; dims=2)))
         for (i, o) in enumerate(r.origins)
-            push!(cols, "ny_consumption_$(c)_from_$(o)_t" => r.consumption_co2_t[:, i])
+            push!(cols, "ny_consumption_$(c)_from_$(o)_t" => _origin_value.(Ref(res), c, o, r.consumption_co2_t[:, i]))
         end
         for (k, p) in enumerate(res.partners)
-            push!(cols, "intensity_$(c)_$(p)_t_per_mwh" => r.partner_intensity[:, k])
+            push!(cols, "intensity_$(c)_$(p)_t_per_mwh" => _origin_value.(Ref(res), c, p, r.partner_intensity[:, k]))
         end
         for (k, st) in enumerate(res.storage_types)
             push!(cols, "ny_storage_$(c)_$(st)_t" => vec(sum(r.storage_co2_t[:, k, :]; dims=2)))
@@ -475,12 +576,15 @@ the time horizon of the warming potentials of CH4 and N2O, and in whether biogen
 A DataFrame with one row per convention:
 - `convention`, `scope`, `gwp_horizon`, `biogenic_co2`, `upstream`, `ch4_n2o`: the convention;
 - `upstream_factors`: the upstream factors of `res`, as `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or `"none"`;
+- `import_co2_rates` and `import_without_co2_rate_mwh`: the rates used for fixed-price imports, and the MWh of those
+  without a rate, whose emissions the totals leave out;
 - `co2e_t`: the convention's total (t CO2e): New York's production with scope `"production"`, its consumption with
   `"consumption"`;
 - `external_co2e_t` (t CO2e): the part from partners (0 with scope `"production"`), and `external_share`, its
   fraction of `co2e_t`;
 - `ny_production_co2e_t`, `ny_consumption_co2e_t` and `ny_consumption_co2e_from_<origin>_t` (t CO2e): New York's
-  production and its consumption, in total and by origin, under the convention's weights whatever its scope.
+  production and its consumption, in total and by origin, under the convention's weights whatever its scope. A partner
+  whose emissions are not modeled is `missing`, as is `external_co2e_t` when that holds for every partner.
 
 The weights are 1 on fossil CO2, 1 or 0 on biogenic and upstream CO2, and the warming potential or 0 on CH4 and N2O
 (IPCC AR5: CH4 84 and N2O 264 over 20 years, 28 and 265 over 100).
@@ -496,21 +600,23 @@ function co2_accounting(res; conventions::AbstractVector{Convention}=DEFAULT_CON
     names_ = [c.name for c in conventions]
     length(unique(names_)) == length(names_) || throw(ArgumentError("conventions need distinct names"))
     origins = res.by_component["fossil_co2"].origins
-    external_origin = [o in res.partners for o in origins]
     rows = map(conventions) do conv
         w = component_weights(conv)
         production = sum(w[c] * sum(res.by_component[c].ny_production_t) for c in COMPONENTS)
         consumption = sum(w[c] .* vec(sum(res.by_component[c].consumption_co2_t; dims=1)) for c in COMPONENTS)
         total = conv.scope == "production" ? production : sum(consumption)
-        external = conv.scope == "production" ? 0.0 : sum(consumption[external_origin]; init=0.0)
+        # Every convention counts fossil CO2, so a partner is modeled if its fossil CO2 is
+        external = conv.scope == "production" ? 0.0 : _external(res, "fossil_co2", origins, consumption)
         row = Pair{String, Any}["convention" => conv.name, "scope" => conv.scope, "gwp_horizon" => conv.gwp_horizon,
                                 "biogenic_co2" => conv.biogenic_co2, "upstream" => conv.upstream,
                                 "ch4_n2o" => conv.ch4_n2o, "upstream_factors" => _upstream_text(res.upstream),
+                                "import_co2_rates" => _rates_text(res),
+                                "import_without_co2_rate_mwh" => _import_without_rate(res),
                                 "co2e_t" => total, "external_co2e_t" => external,
-                                "external_share" => total > 0 ? external / total : 0.0,
+                                "external_share" => _share(external, total),
                                 "ny_production_co2e_t" => production, "ny_consumption_co2e_t" => sum(consumption)]
         for (i, o) in enumerate(origins)
-            push!(row, "ny_consumption_co2e_from_$(o)_t" => consumption[i])
+            push!(row, "ny_consumption_co2e_from_$(o)_t" => _origin_value(res, "fossil_co2", o, consumption[i]))
         end
         DataFrame([k => [v] for (k, v) in row])
     end

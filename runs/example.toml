@@ -143,6 +143,12 @@ years = 1983
 #   - a number of at least 0
 # export_price = 0.01
 
+# The CO2 emission rate of imports over the fixed-price ties, by neighbor, in t/MWh.
+#   - a rate of at least 0 for any of the neighbors in import_prices
+# Default: the emissions of these imports are not modeled
+# Example: import_co2_rates = { HQ = 0.0, PJM = 0.4 }
+# import_co2_rates =
+
 # Whether a fixed-price tie is kept from importing and exporting in the same hour.
 #   - true: an on/off variable per tie and hour allows only one direction, which makes each step a mixed-integer problem
 #   - false: no such variable; each step is then a linear problem, unless one_way_storage, thermal_formulation:
@@ -195,7 +201,8 @@ years = 1983
 
 # The most that the output of a unit with a floor changes in an hour, by unit type.
 #   - for each unit type, the largest rise (up) and fall (down) in an hour, as shares of capacity
-# floor_ramp = {  }
+# Example: floor_ramp = { nuclear = { down = 0.25, up = 0.25 } }
+# floor_ramp = {}
 
 # Whether forced outages, air temperature or both reduce thermal units' capacity.
 #   - "none": every unit's full capacity (Pmax) is available in every hour

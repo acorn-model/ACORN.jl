@@ -182,6 +182,7 @@ With modeled neighbors, the file includes the tie limits (`IF_<name>_tie`) and `
 | Column | Unit | Meaning |
 |---|---|---|
 | `DateTime`, `source` | | the hour, and the fixed-price tie as `Source_<tie>_<bus>`, such as `Source_HQ_J_81` |
+| `neighbor` | | its neighbor, as in `import_prices`: `HQ`, `IESO`, `NEISO` or `PJM` |
 | `bus`, `zone` | | its New York bus and zone |
 | `import_mw`, `export_mw` | MW | its imports and exports |
 | `import_cap_mw`, `export_cap_mw` | MW | its caps; for a tie with a schedule, the schedule's import and export |

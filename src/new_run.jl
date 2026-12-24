@@ -12,8 +12,10 @@ _json_line(value) = value isa AbstractDict ?
     JSON.json(value)
 
 # `value` as TOML on one line
-_toml_line(value) = value isa AbstractDict ?
-    "{ " * join(["$(k) = $(_toml_line(value[k]))" for k in sort!(collect(keys(value)))], ", ") * " }" : JSON.json(value)
+_toml_line(value) = JSON.json(value)
+_toml_line(value::AbstractVector) = "[" * join(_toml_line.(value), ", ") * "]"
+_toml_line(value::AbstractDict) = isempty(value) ? "{}" :
+    "{ " * join(["$(k) = $(_toml_line(value[k]))" for k in sort!(collect(keys(value)))], ", ") * " }"
 
 # The configuration's `years` as simulation.json's sim_years
 function _configured_years(years)
@@ -165,6 +167,12 @@ function _shown_value(o, example)
     return Dict(c => Dict(string(k) => v for (k, v) in pairs(FLEX_DEFAULTS[c])) for c in FLEX_COMPONENTS)
 end
 
+# The example that docs/options.md shows for an option, in TOML, or nothing. Its details give it as JSON.
+function _example_line(o)
+    m = match(r"```json\s*(.*?)\s*```"s, o.details)
+    return m === nothing ? nothing : "# Example: $(o.name) = $(_toml_line(JSON.parse("{$(m[1])}")[o.name]))"
+end
+
 """
     configuration_page()
 
@@ -183,6 +191,9 @@ function configuration_page()
             # TOML has no null: leaving an option out gives its default
             append!(out, [_comment_lines(v, "#   - ", "#     ") for v in o.values if !startswith(v, "`null`")])
             value === nothing && push!(out, _comment_lines("Default: " * replace(_default_text(o), r"^none: " => "")))
+            no_value = value === nothing || (value isa Union{AbstractDict, AbstractVector} && isempty(value))
+            example_line = no_value ? _example_line(o) : nothing
+            example_line === nothing || push!(out, example_line)
             push!(out, value === nothing ? "# $(o.name) =" : "# $(o.name) = $(_toml_line(value))")
         end
     end

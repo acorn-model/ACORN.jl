@@ -224,7 +224,7 @@ Write the network, shedding and CO2 outputs for the simulated hours (MW unless s
 - `zone_flows.csv`: hourly net flow between each pair of zones/areas joined by a branch or, with neighbors "modeled", a
   link (NY zones and the ISONE, IESO, PJM_East and PJM_Rest areas), positive from the first-named to the second,
   summed over the branches and links between them;
-- `ties.csv`: hourly import and export per Source with its zone and caps (for a Source with a schedule, the
+- `ties.csv`: hourly import and export per Source with its neighbor, zone and caps (for a Source with a schedule, the
   schedule's import and export);
 - `interfaces.csv`: hourly flow, limits and slack per TransmissionInterface (with neighbors "modeled", the IF_<name>_tie
   interfaces hold the ties to ISO-NE, PJM and IESO within a tie table's limits; with the external buses, IF_14 is the
@@ -241,8 +241,8 @@ Write the network, shedding and CO2 outputs for the simulated hours (MW unless s
 - `co2_hourly_by_zone.csv`: hourly fossil CO2 (t) per zone.
 
 Keywords: `interface_ratio`, `line_ratio` (hourly rating ratios, as attached), `tie_caps` (hourly MW import/export
-caps), `tie_static` (source, import_mw, export_mw: the caps ties.csv shows when `tie_caps` is nothing), `shed_units`
-(from add_shed_units!), `load_zones` (NY zones with load), `thermal_units` (unit, zone, fuel, heat_rate, no_load;
+caps), `tie_static` (source, neighbor, import_mw, export_mw: the caps ties.csv shows when `tie_caps` is nothing),
+`shed_units` (from add_shed_units!), `load_zones` (NY zones with load), `thermal_units` (unit, zone, fuel, heat_rate, no_load;
 MMBtu/MWh and MMBtu/h), `neighbor_regions` (with neighbors "modeled", the regions with load at external buses),
 `schedules` (hourly MW schedules of the scheduled Sources, one column each, from attach_source_schedules!).
 """
@@ -326,6 +326,7 @@ function export_network_flows(res, sys, path; interface_ratio=nothing, line_rati
         ties.zone = [zone_of_bus[b] for b in ties.bus]
         h = _hour_index.(ties.DateTime)
         st = Dict(r.source => r for r in eachrow(tie_static))
+        ties.neighbor = [st[s].neighbor for s in ties.source]
         scheduled(s) = schedules !== nothing && s in names(schedules)
         cap(i, s, dir) = scheduled(s) ? max((dir == "import" ? 1 : -1) * Float64(schedules[i, s]), 0.0) :
                          tie_caps === nothing ? Float64(getproperty(st[s], Symbol("$(dir)_mw"))) :
@@ -333,8 +334,8 @@ function export_network_flows(res, sys, path; interface_ratio=nothing, line_rati
         ties.import_cap_mw = [cap(i, s, "import") for (i, s) in zip(h, ties.source)]
         ties.export_cap_mw = [cap(i, s, "export") for (i, s) in zip(h, ties.source)]
         sort!(ties, [:source, :DateTime])
-        CSV.write(joinpath(path, "ties.csv"), ties[!, [:DateTime, :source, :bus, :zone, :import_mw, :export_mw,
-                                                       :import_cap_mw, :export_cap_mw]])
+        CSV.write(joinpath(path, "ties.csv"), ties[!, [:DateTime, :source, :neighbor, :bus, :zone, :import_mw,
+                                                       :export_mw, :import_cap_mw, :export_cap_mw]])
     end
 
     # --- interfaces ---
