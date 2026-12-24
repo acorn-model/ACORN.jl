@@ -1,6 +1,6 @@
 # New York's consumption emissions in an ACORN results folder: reads zonal.nc, attributes each emitted gas with
 # regional_co2 (src/regional_co2.jl), applies accounting conventions to the result, and builds the tables that
-# scripts/co2_attribution.jl writes: co2_summary.csv, co2_hourly.csv and co2_accounting.csv (docs/outputs.md).
+# scripts/co2_attribution.jl writes: co2_summary.csv, co2_hourly.csv and co2_accounting.csv (docs/analysis.md).
 
 # Charging and discharging efficiencies by zonal.nc's storage_type, as FULL_SIMULATION.jl and neighbors.jl build the
 # units (_add_storage): batteries 0.92 each way, pumped hydro 0.866 each way

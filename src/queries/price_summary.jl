@@ -1,11 +1,11 @@
 # Flags the hours in which a penalty may set the prices (penalty_hours) and summarizes each zone's prices without them,
 # by month and for the year (price_summary), from a results folder's zonal.nc. scripts/price_summary.jl writes the
-# table as price_summary.csv (docs/outputs.md).
+# table as price_summary.csv (docs/analysis.md).
 
 """
 The price above which an hour is flagged, in \$/MWh: 1,000. That is PowerSimulations' penalty on a reserve shortfall
 with `base_power` 100 (`SERVICES_SLACK_COST`, 10^5 \$ per unit of the system base) and FERC Order No. 831's (2016) cap
-on offers whose costs are not verified. In the runs that docs/outputs.md describes, the costliest unit type was a
+on offers whose costs are not verified. In the runs that docs/design/outputs.md describes, the costliest unit type was a
 modeled neighbor's hydrogen units, at 781 \$/MWh averaged over a zone's units. `price_summary` warns when a run has a
 unit type that costs more.
 """
@@ -91,7 +91,7 @@ penalty may set its prices. Returns a DataFrame with one row per hour of `zonal.
 - `reserve_shortfall`: a reserve shortfall above `tol` MW;
 - `flagged`: `penalty_in_use` or `above_threshold`.
 
-A penalty may also set prices in hours when it is not in use; docs/outputs.md (price_summary.csv and
+A penalty may also set prices in hours when it is not in use; docs/design/outputs.md (price_summary.csv and
 penalty_hours.csv) gives the mechanism and the evidence. Hence `above_threshold`, the test against `threshold`
 (`PRICE_THRESHOLD_USD_PER_MWH`; `Inf` turns it off). A price above `threshold` comes from a penalty or from
 congestion, which can raise a bus's price above every unit's cost, unless some unit costs more than `threshold`;
@@ -100,8 +100,8 @@ price congestion alone raised above `threshold`. The test acts on high prices on
 below zero in an hour without a penalty in use is kept.
 
 A reserve shortfall is counted (`reserve_shortfall`) but is not a test of its own: an hour with one is flagged when a
-penalty is in use or its price passes `threshold`. In the runs that docs/outputs.md describes, every such hour's price
-passed it; with `base_power` 100 the shortfall's own penalty is 1,000 \$/MWh.
+penalty is in use or its price passes `threshold`. In the runs that docs/design/outputs.md describes, every such
+hour's price passed it; with `base_power` 100 the shortfall's own penalty is 1,000 \$/MWh.
 """
 function penalty_hours(dir::AbstractString; threshold::Real=PRICE_THRESHOLD_USD_PER_MWH,
                        tol::Real=PENALTY_TOL_MW)
@@ -121,7 +121,7 @@ end
 
 Each zone's prices, without the hours in which a penalty may set the prices, from `zonal.nc` in the results folder
 `dir` (a run made with `price_duals`). `penalty_hours` flags the hours, with `threshold` and `tol`; its docstring
-gives the rule, and docs/outputs.md the reason for it. With `exclude_reserve_shortfall`, the hours with a reserve
+gives the rule, and docs/design/outputs.md the reason for it. With `exclude_reserve_shortfall`, the hours with a reserve
 shortfall are left out too.
 
 The prices are `zonal.nc`'s `lmp_usd_per_mwh`, each zone's mean of its buses' prices weighted by their load before

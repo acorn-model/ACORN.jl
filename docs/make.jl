@@ -28,9 +28,11 @@ const COPIED = ["index.md" => "README.md",
                 "nuclear.md" => joinpath("docs", "nuclear.md"),
                 "neighbors.md" => joinpath("docs", "neighbors.md"),
                 "outputs.md" => joinpath("docs", "outputs.md"),
+                "zonal.md" => joinpath("docs", "zonal.md"),
+                "analysis.md" => joinpath("docs", "analysis.md"),
                 "batch.md" => joinpath("batch", "README.md"),
-                "package.md" => joinpath("docs", "package.md"),
-                "design/options.md" => joinpath("docs", "design", "options.md")]
+                ["design/$(f).md" => joinpath("docs", "design", "$(f).md")
+                 for f in ("options", "neighbors", "outputs", "package")]...]
 
 """
     escape_dollars(text)
@@ -98,7 +100,7 @@ const API = """
 
 The docstrings of the package `ACORN`. For now the package runs the model script, `src/FULL_SIMULATION.jl`, whose own
 functions (building the system, the model's formulations and the output files) are documented in its source files;
-[Package design](package.md) sets the order in which they become the package's functions.
+[Package design](design/package.md) sets the order in which they become the package's functions.
 
 ## Exported
 
@@ -133,11 +135,15 @@ makedocs(;
                             "Inputs" => "inputs.md",
                             "Options" => "options.md",
                             "Nuclear output" => "nuclear.md",
+                            "Neighbors" => "neighbors.md",
                             "Outputs" => "outputs.md",
+                            "Hourly results (zonal.nc)" => "zonal.md",
+                            "Analysis scripts" => "analysis.md",
                             "Batch runs" => "batch.md"],
            "Design notes" => ["Options" => "design/options.md",
-                              "Neighbors as load and generators" => "neighbors.md",
-                              "Package design" => "package.md"],
+                              "Neighbors" => "design/neighbors.md",
+                              "Outputs" => "design/outputs.md",
+                              "Package" => "design/package.md"],
            "API reference" => "api.md"],
 )
 

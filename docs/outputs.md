@@ -1,328 +1,420 @@
-# ACORN's outputs
+# Outputs
 
-This document is the results schema, version 5. Each year's `timing.json` records the version in `schema_version`.
-A change to the layout, a file's name or a column's name or meaning raises the version, and this document says what
-changed.
+A run writes one folder of results per simulated year. This page says where the results are, which file answers which
+question, and what each file holds.
 
-## Layout
+The layout and columns described here are results schema version 5. Each year's `timing.json` records the version in
+`schema_version`. A change to the layout, a file's name or a column's name or meaning raises the version;
+[the design note](design/outputs.md) lists what each version changed.
 
-A run writes each simulated year to one folder:
-
-```
-<OUTPUT_DIR>/<year>/
-```
-
-By default `<OUTPUT_DIR>` is `runs/<run>/output/<climate>`, so a run's results are in
-`runs/<run>/output/<climate>/<year>/`. A batch job (`batch/`) writes to
+## Where the results are
 
 ```
-<RESULTS_ROOT>/<batch>/<run>/<variant>/<climate>/<year>/
+runs/<RUN_NAME>/output/<CLIMATE_SCENARIO>/<YEAR>/
 ```
 
-where `<batch>` is the batch spec's `name`: `test_run_options` for `batch/examples/test_run.toml`, or a name such as
-`current_policy` for a batch of GenX's Current Policy portfolios.
+By default `<OUTPUT_DIR>` is `runs/<RUN_NAME>/output/<CLIMATE_SCENARIO>`, and each year goes to
+`<OUTPUT_DIR>/<YEAR>/`. A batch job writes to `<RESULTS_ROOT>/<batch>/<run>/<variant>/<climate>/<year>/` instead,
+where `<batch>` is the batch's `name` ([Batch runs](../batch/README.md)).
 
-PowerSimulations works in a staging folder beside the year's folder, `<OUTPUT_DIR>/.<year>.partial/`. When the run has
-written every output, it moves them into `<OUTPUT_DIR>/<year>/`, replacing an earlier run of that year, and deletes the
-staging folder with PowerSimulations' results file. A run that fails ends with an error, leaves the earlier results in
-place and keeps the staging folder for inspection. If the simulation itself fails, for example at a step without a
-solution, the run stops before writing any outputs. A run stops with an error before building the system if
-`<OUTPUT_DIR>/<year>/` exists, isn't empty and has no `timing.json`, so that it never deletes a folder it didn't write.
+While a year runs, its files go to a staging folder, `<OUTPUT_DIR>/.<YEAR>.partial/`. What happens at the end depends
+on how the run ends:
 
-## Files
+- A run that finishes moves its outputs into `<OUTPUT_DIR>/<YEAR>/`, replacing an earlier run of that year, and
+  deletes the staging folder.
+- A run that fails while it writes its outputs ends with an error, leaves the earlier results in place and keeps the
+  staging folder for inspection.
+- If the simulation itself fails, for example at a step without a solution, the run stops before it writes any
+  outputs.
 
-Times are 2019 timestamps whatever the simulated year (`DateTime`, one row per simulated hour of the year), since ACORN
-labels every input series with 2019 timestamps. With `overlap_days`, the run also simulates days of the previous and
-next years (`overlap_days` in `docs/options.md`). The hourly files cover only the year's hours (or those of the window
-that `start_step` and `max_steps` select), and `optimizer_stats.csv` only the year's steps; `timing.json` records the
-warm-up steps (below). Power is in MW and energy in MWh unless a column's name says otherwise. NY zones are A to K; with
-`neighbors: "nodes"`, the neighbor regions are ISONE, PJM_East, PJM_Rest and IESO.
+A run stops before it builds the system if `<OUTPUT_DIR>/<YEAR>/` exists, isn't empty and has no `timing.json`. It
+therefore never deletes a folder that it didn't write.
 
-| File | Written | One row per | Columns |
+## Which file answers which question
+
+| Question | File |
+|---|---|
+| How much did each type of unit generate in each zone and hour? | [`zonal.nc`](zonal.md): `generation_mw` |
+| How much load went unserved, where and for how long? | `unserved_summary.csv`, then `unserved_by_zone.csv` |
+| How much wind, solar and hydro energy was curtailed? | `curtailment_summary.csv`, then `curtailment_hourly.csv` |
+| What did one unit do over the year? | `unit_summary.csv` |
+| What were the emissions? | `zonal.nc`: `co2_t`; `co2_by_unit.csv` |
+| Which transmission limits were binding? | `interfaces.csv`, `branches.csv` |
+| How much did New York import and export? | `zonal.nc`: `import_mw`, `export_mw`; `ties.csv` |
+| What were the prices? | `zonal.nc`: `lmp_usd_per_mwh`, with `price_duals` |
+| What was the price at each bus? | `scripts/nodal_prices.py` writes `nodal_prices.csv`; needs `price_duals` and `results_detail: "full"` |
+| What did the modeled neighbors do? | `neighbors.csv`, `neighbor_ties.csv` |
+| Did the run finish, and how long did it take? | `status.json`, `timing.json` |
+
+`zonal.nc` and `unit_summary.csv` answer most questions. [`zonal.nc`](zonal.md) has its own page, with its variables
+and the generation types. [Analysis scripts](analysis.md) describes the scripts that
+read them and the files those scripts write.
+
+## Conventions
+
+- Times are in UTC, five hours ahead of New York's standard time. They are 2019 timestamps (`DateTime`) whatever the
+  simulated year, because ACORN labels every input series with
+  2019 timestamps. The hourly files have one row per simulated hour of the year.
+- Power is in MW and energy in MWh unless a column's name says otherwise.
+- New York's zones are A to K. With modeled neighbors, the neighbor regions are ISONE, PJM_East, PJM_Rest and IESO.
+- With `overlap_days`, the run also simulates days of the previous and next years. The hourly files cover only the
+  year's hours, and `optimizer_stats.csv` only the year's steps.
+- Without `overlap_days`, a full year with the example's settings covers 364 days (8,736 hours) and ends on 30
+  December.
+- With `start_step` and `max_steps`, the files cover the part of the year that they select.
+- Each load bus has a `Shed_<bus>` unit, whose output is the bus's unserved load, unless the run sets
+  `zonal_shedding: false`. A run without them reports all its unserved load at the reference bus.
+- A fixed-price tie imports and exports at set prices. Modeled neighbors have their own load and generators
+  ([Neighbors](neighbors.md)). A link is an HVDC line between New York and a modeled neighbor.
+- The reference bus is the one bus where the model lets the whole system's supply and load differ, at a cost. The
+  files report that difference separately from the zones' unserved load.
+
+## The files
+
+| File | Written | One row per |
+|---|---|---|
+| [`zonal.nc`](zonal.md) | always | (hourly arrays by zone) |
+| `unit_summary.csv` | always | unit |
+| `branches.csv` | always | line |
+| `branch_flows.csv` | always | hour |
+| `zone_flows.csv` | always | hour |
+| `interfaces.csv` | always | hour and interface |
+| `ties.csv` | always | hour and fixed-price tie |
+| `unserved_by_zone.csv` | always | hour |
+| `unserved_by_bus.csv` | always | hour and shed unit, hours with shedding only |
+| `unserved_summary.csv` | always | New York zone, plus two rows for the reference bus |
+| `shed_units.csv` | always, unless `zonal_shedding: false` | shed unit |
+| `co2_by_unit.csv` | always | New York thermal or hydrogen unit |
+| `co2_hourly_by_zone.csv` | always | hour |
+| `curtailment_by_unit.csv` | always | unit |
+| `curtailment_hourly.csv` | always | hour, zone and type |
+| `curtailment_summary.csv` | always | zone and type |
+| `flexible_demand.csv` | flexible demand with a fraction above 0 (the default) | load bus and component |
+| `hydro_energy_periods.csv` | `hydro_energy_periods` | large hydro unit and period |
+| `neighbors.csv` | `neighbors: "nodes"` | hour and region |
+| `neighbor_ties.csv` | `neighbors: "nodes"` | hour and border line or link |
+| `unserved_summary_neighbors.csv` | `neighbors: "nodes"` | neighbor region |
+| `ptdf.csv`, `interface_branches.csv` | `price_duals` | line; interface and line |
+| `tie_branches.csv` | `price_duals` with `tie_hurdle` | neighbor and border line |
+| `commitment.nc`, `commitment_steps.csv` | `thermal_commitment` | (arrays); step |
+| `results.nc` | `results_detail: "full"` | (PowerSimulations' tables) |
+| `system.json` and two more | `save_system` | (the saved system) |
+| `timing.json`, `status.json` | always | (the run's settings, times and status) |
+| `optimizer_stats.csv`, `simulation.log` | always | step; (log) |
+
+## `unit_summary.csv`
+
+One row per unit that the model dispatches, with its totals over the simulated hours. The `Shed_` units, the
+fixed-price ties and flexible demand have no rows.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `unit` | | the unit's name |
+| `type` | | its generation or storage type |
+| `zone`, `bus` | | its bus, and that bus's zone |
+| `capacity_mw` | MW | `Pmax`, or a storage unit's power |
+| `generation_mwh` | MWh | output; for storage, its discharge |
+| `charge_mwh` | MWh | a storage unit's charging; 0 for the others |
+| `hours_running` | h | hours with output (for storage, discharge) above 0.001 MW |
+| `fuel_mmbtu` | MMBtu | fuel burned; 0 for a unit whose fuel is not counted |
+| `co2_t`, `co2_biogenic_t` | t | fossil and biogenic CO2; 0 for a unit whose fuel is not counted |
+| `available_mwh`, `curtailed_mwh` | MWh | empty except for the curtailable types ([`zonal.nc`](zonal.md)) |
+| `cost_usd` | $ | production cost; for storage, its discharge times `storage_discharge_cost` |
+
+Fuel is counted for:
+
+- New York's thermal and hydrogen units, as in `co2_by_unit.csv`;
+- a neighbor's thermal unit with a fuel that ACORN has a CO2 factor for (`CO2_KG_PER_MMBTU` in `src/post_process.jl`)
+  and either a `fuel_price_column` or a constant cost (`COST_1`) with a positive `HeatRateLM_1`.
+
+The run warns about units with a fuel price column and a fuel that ACORN has no CO2 factor for. For the neighbors' units
+that GenXTools writes:
+
+- gas and coal units have a fuel price column, so their fuel is counted;
+- hydrogen units and the turbines that burn renewable natural gas have a constant cost and a heat rate, so their fuel
+  is counted;
+- nuclear and biomass units also have a heat rate, but ACORN has no factor for Uranium or Biomass, so neither their
+  fuel nor their CO2 is counted.
+
+## The network files
+
+### `branches.csv`
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `branch` | | the line's or transformer's name |
+| `kind` | | `Line` or `Transformer2W` |
+| `from_bus`, `to_bus` | | its two buses |
+| `from_zone`, `to_zone` | | their zones |
+| `rating_mw` | MW | its rating in the network data, also when a `BR_` interface enforces it; empty if it has none |
+| `hourly_rating` | | whether it has an hourly rating |
+| `hours_at_limit` | h | hours within 0.1% of its rating; 0 for a line without one |
+
+### `branch_flows.csv` and `zone_flows.csv`
+
+| File | Columns after `DateTime` | Unit | Meaning |
 |---|---|---|---|
-| `zonal.nc` | always | | the hourly results by zone, below |
-| `unit_summary.csv` | always | unit | below |
-| `results.nc` | `results_detail: "full"` | | PowerSimulations' tables, below |
-| `timing.json` | always | | `schema_version`, `run_name`, `climate_scenario`, `year`, steps, horizon and interval, solver and MIP gap, build, execute and solve seconds, `objective_total`, `flexible_demand_shifted_mwh` (by component, the energy flexible demand moved out of its hour, earlier or later), `overlap` (below), `floors` (by region, `NY` for New York, the floor of each unit that has one as a fraction of its Pmax, from `output_floor` and `ny_output_floor`; null without `full_load_dispatch`), `peak_memory_gb` (the Julia process's peak resident memory, `Sys.maxrss()`, in GB of 2^30 bytes; results written before it was added lack it), `staging_gb` (the staging folder's size at its largest, just before `timing.json` is written, in GB of 2^30 bytes: PowerSimulations' results file, its serialized problems and the run's other outputs; with the folder in memory, it adds to `peak_memory_gb`), `stage_seconds` and `stage_peak_memory_gb` (for `packages`, `system`, `build`, `execute` and `post_process`: each stage's own seconds, the first starting at the script's first line, and the process's peak memory up to the stage's end), `julia_threads`, `solver_package_version` (HiGHS.jl's or Gurobi.jl's), and the run's options, including `output_floor`, `ny_output_floor`, `ny_load_multiplier`, `results_detail`, `warm_start`, `branch_flow_limits`, `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`), `branch_rating_interfaces` (the number of `BR_` interfaces in `interfaces.csv`), `monitored_branches` and `monitored_branch_count` (the number of monitored branches, counting each circuit of a parallel pair; every branch with `"all"`), `threads`, `results_cache_mib`, `time_limit`, `overlap_days`, `hydrogen_fuel`, `ny_gas_fuel`, `rng_fuel_price`, `save_system`, `thermal_commitment` and `commitment_parameters`; results written before these fields and options were added lack them |
-| `status.json` | always | | `run_status`, PowerSimulations' final status |
-| `simulation.log` | always | | PowerSimulations' log |
-| `optimizer_stats.csv` | always | step | PowerSimulations' optimizer statistics: objective, termination status, solve time, MIP gap |
-| `branches.csv` | always | branch | `branch`, `kind`, `from_bus`, `to_bus`, `from_zone`, `to_zone`, `rating_mw` (the rating in the network data, also for a branch whose flow a `BR_` interface limits), `hourly_rating`, `hours_at_limit` |
-| `branch_flows.csv` | always | hour | `DateTime`, then one column per branch: flow from its from-bus to its to-bus. With `monitored_branches: "limited"` (the default), the unmonitored branches' flows are computed from the PTDF and the buses' net injections; the run applies the same computation to the monitored branches and compares it with their built flows (`monitored_branches` in `docs/options.md`) |
-| `zone_flows.csv` | always | hour | `DateTime`, then one column per pair of zones or regions that a branch or link connects, `<from>-><to>`: net flow from the first to the second |
-| `ties.csv` | always | hour and `Source` | `DateTime`, `source`, `bus`, `zone`, `import_mw`, `export_mw`, `import_cap_mw`, `export_cap_mw` (for a Source with a schedule, the schedule's import and export) |
-| `interfaces.csv` | always | hour and interface | `DateTime`, `interface`, `flow_mw` (the directed sum of the interface's branch flows), `lb_mw`, `ub_mw`, `slack_up_mw` (flow below `lb_mw`), `slack_down_mw` (flow above `ub_mw`), `kind` (`branch` for a `BR_<branch>` interface, which limits one branch's flow to its rating in the network data, as `branch_flow_limits` in `docs/options.md` describes; `interface` for the others) |
-| `unserved_by_zone.csv` | always | hour | `DateTime`, one column per NY zone (then per neighbor region), `reference_bus_unserved_mw`, `reference_bus_excess_mw` |
-| `unserved_by_bus.csv` | always | hour and shed unit, hours with shedding only | `DateTime`, `unit`, `bus`, `zone`, `shed_mw` |
-| `unserved_summary.csv` | always | NY zone, plus one row for the reference-bus slack | `zone`, `unserved_mwh`, `hours`, `peak_mw`, `longest_run_h` |
-| `unserved_summary_neighbors.csv` | `neighbors: "nodes"` | neighbor region | as `unserved_summary.csv` |
-| `shed_units.csv` | `zonal_shedding` | shed unit | `unit`, `bus`, `zone`, `peak_load_mw` |
-| `co2_by_unit.csv` | always | New York's thermal or hydrogen unit | `unit`, `zone`, `fuel`, `generation_mwh`, `fuel_mmbtu`, `co2_t` (fossil CO2), `co2_biogenic_t` (biogenic CO2, from renewable natural gas: `hydrogen_fuel: "rng"` or `ny_gas_fuel: "rng"`) |
-| `co2_hourly_by_zone.csv` | always | hour | `DateTime`, then one column per zone: fossil CO2 in tonnes |
-| `curtailment_by_unit.csv` | always | unit | `unit`, `type`, `zone`, `bus`, `pmax_mw`, `available_mwh`, `dispatched_mwh`, `curtailed_mwh`, `hours_curtailed`, `curtailed_share` |
-| `curtailment_hourly.csv` | always | hour, zone and type | `DateTime`, `zone`, `type`, `available_mw`, `dispatched_mw`, `curtailed_mw` |
-| `curtailment_summary.csv` | always | zone and type | `zone`, `type`, `available_mwh`, `dispatched_mwh`, `curtailed_mwh`, `hours_curtailed`, `curtailed_share` |
-| `hydro_energy_periods.csv` | `hydro_energy_periods` | large hydro unit and period of the year | `unit`, `period`, `hours`, `energy_mwh`, `pmax_mw` |
-| `flexible_demand.csv` | `flexible_demand` with a fraction above 0 (the default) | flexible demand device (load bus and component) | `device`, `component`, `bus`, `zone`, `capacity_mw`, `fraction`, `max_advance_hours`, `max_delay_hours`, `deferred_mwh`, `added_mwh`, `backlog_end_mwh` |
-| `neighbors.csv` | `neighbors: "nodes"` | hour and region | `DateTime`, `region`, `load_mw`, `thermal_mw`, `wind_mw`, `solar_mw`, `hydro_mw`, `storage_discharge_mw`, `storage_charge_mw`, `shed_mw`, `net_export_to_ny_mw`, `net_export_to_neighbors_mw` (PJM_East's flow to PJM_Rest, and its negative for PJM_Rest) |
-| `neighbor_ties.csv` | `neighbors: "nodes"` | hour and border branch or link | `DateTime`, `region`, `tie`, `kind`, `ext_bus`, `ny_bus`, `rating_mw`, `flow_to_ny_mw` |
-| `ptdf.csv` | `price_duals` | branch | `branch`, then one column per bus number: the branch's PTDF |
-| `interface_branches.csv` | `price_duals` | interface and branch | `interface`, `branch`, `direction` |
-| `tie_branches.csv` | `price_duals` with `tie_hurdle` | neighbor and border branch | `neighbor`, `branch`, `direction` (1 when the branch's flow from its from-bus counts as flow into New York) |
-| `commitment.nc` | `thermal_commitment` | | which units are on, below |
-| `commitment_steps.csv` | `thermal_commitment` | step | `step`, `solve_seconds`, `price_solve_seconds` (the second solve, with the units on fixed), `mip_gap` (0 for a step without integer variables), `objective` (with the starts' cost) |
-| `system.json`, `system_metadata.json`, `system_time_series_storage.h5` | `save_system` | | the PowerSystems System the run built, below |
+| `branch_flows.csv` | one per line | MW | flow from its from-bus to its to-bus |
+| `zone_flows.csv` | one per pair of zones or regions, `<from>-><to>` | MW | net flow from the first to the second |
 
-After a run, `scripts/co2_attribution.jl` adds `co2_summary.csv`, `co2_hourly.csv` and `co2_accounting.csv` to the
-year's folder, `scripts/hydrogen_balance.jl` adds `hydrogen_balance.csv`, `scripts/transmission_security_margin.jl` adds
-`security_margin.csv`, or `security_margin_nyiso.csv` with `--nyiso`, and `scripts/price_summary.jl` adds
-`price_summary.csv` and, with `--hours`, `penalty_hours.csv` (below).
+`branch_flows.csv` has every line, whatever [`monitored_branches`](options.md#monitored_branches) is.
+`zone_flows.csv` sums the lines and, with modeled neighbors, the links between each pair.
 
-In `timing.json`, `steps` is the number of the year's steps (the window's), and `objective_total` and
-`flexible_demand_shifted_mwh` cover only those steps; `execute_seconds` and `solve_seconds_total` include the warm-up
-steps. Its `overlap` holds `days` (`overlap_days`), `previous_year` and `next_year` (the neighboring years whose series
-the run used, or null when it used none), `hours_before` and `hours_after` (the hours taken from them), `warmup_steps`
-and `warmup_solve_seconds` (the warm-up steps, simulated before the year or window, and their solve time),
-`output_start` and `output_hours` (the first hour of the outputs and their number of hours). With `overlap_days`, the
-year starts with the backlog that the warm-up steps leave, so in `flexible_demand.csv`, `deferred_mwh` - `added_mwh`
-equals `backlog_end_mwh` less that starting backlog (`export_flexible_demand`).
+### `interfaces.csv`
 
-With `save_system`, the year's folder holds the System as the run built it, before the script turned its time
-series into the forecasts that PowerSimulations reads: the network, units, interfaces and hourly series, with the
-options that set them applied. Options that set the formulation or the solver, such as `tie_hurdle` and
-`branch_formulation`, take effect only when PowerSimulations builds the problem, so the System doesn't hold them. The
-series cover the whole year whatever `start_step` and `max_steps` select, and with `overlap_days` they include the
-days of the neighboring years. `PowerSystems.System(path)` loads the System from the path of `system.json`; the three
-files must stay together. `ACORN.build_system` builds the same System without simulating. The save, a few seconds for a
-year, counts in `timing.json`'s `system` stage, and the three files count in `staging_gb`.
+| Column | Unit | Meaning |
+|---|---|---|
+| `DateTime`, `interface` | | the hour and the interface |
+| `flow_mw` | MW | the directed sum of the flows on the interface's lines |
+| `lb_mw`, `ub_mw` | MW | its lower and upper limits |
+| `slack_up_mw` | MW | flow below `lb_mw` |
+| `slack_down_mw` | MW | flow above `ub_mw` |
+| `kind` | | `branch` for a `BR_<branch>` interface, `interface` for the others |
 
-The docstrings of `export_network_flows` and `export_curtailment` (`src/post_process.jl`), `export_neighbors`
-(`src/neighbors.jl`), `write_price_inputs` (`src/network_options.jl`) and `export_flexible_demand`
-(`src/flexible_demand.jl`) define each column; `zonal.nc` and `unit_summary.csv` are described below.
+A `BR_<branch>` interface limits one line's flow to its rating
+([`branch_flow_limits`](options.md#branch_flow_limits)). To count or sum over the named interfaces only, select the
+rows whose `kind` is `interface`.
+
+With modeled neighbors, the file includes the tie limits (`IF_<name>_tie`) and `IF_14`.
+
+### `ties.csv`
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `DateTime`, `source` | | the hour, and the fixed-price tie as `Source_<tie>_<bus>`, such as `Source_HQ_J_81` |
+| `bus`, `zone` | | its New York bus and zone |
+| `import_mw`, `export_mw` | MW | its imports and exports |
+| `import_cap_mw`, `export_cap_mw` | MW | its caps; for a tie with a schedule, the schedule's import and export |
+
+With modeled neighbors, the file lists Hydro-Québec's ties only.
+
+### `ptdf.csv`, `interface_branches.csv` and `tie_branches.csv`
+
+A run with `price_duals` writes the tables that turn shadow prices into prices at buses.
+
+| File | Columns | Meaning |
+|---|---|---|
+| `ptdf.csv` | `branch`, then one per bus number | each line's power transfer distribution factors |
+| `interface_branches.csv` | `interface`, `branch`, `direction` | each interface's lines and their signs |
+| `tie_branches.csv` | `neighbor`, `branch`, `direction` | with `tie_hurdle`: each neighbor's border lines |
+
+In `tie_branches.csv`, `direction` is 1 when the line's flow from its from-bus counts as flow into New York.
+
+## Unserved load
+
+| File | Columns | Meaning |
+|---|---|---|
+| `unserved_by_zone.csv` | `DateTime`, one per New York zone, then one per neighbor region | load shed, in MW |
+| | `reference_bus_unserved_mw`, `reference_bus_excess_mw` | the shortfall and excess at the reference bus, in MW |
+| `unserved_by_bus.csv` | `DateTime`, `unit`, `bus`, `zone`, `shed_mw` | each `Shed_` unit's shedding, in hours with shedding |
+| `shed_units.csv` | `unit`, `bus`, `zone`, `peak_load_mw` | the `Shed_` units and their buses' peak load |
+
+`unserved_summary.csv` has one row per New York zone and two for the reference bus: `reference_bus_unserved_mw` (the
+shortfall) and `reference_bus_excess_mw` (excess generation). Leave out the last row when you add up unserved energy.
+`unserved_summary_neighbors.csv` has the same columns per neighbor region.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `zone` | | the zone, region or reference bus |
+| `unserved_mwh` | MWh | unserved energy |
+| `hours` | h | hours with unserved load |
+| `peak_mw` | MW | the largest hourly value |
+| `longest_run_h` | h | the longest run of consecutive hours with unserved load |
+
+## Emissions
+
+| File | Columns | Meaning |
+|---|---|---|
+| `co2_by_unit.csv` | `unit`, `zone`, `fuel` | the unit, its zone and its fuel |
+| | `generation_mwh`, `fuel_mmbtu` | its generation (MWh) and fuel (MMBtu) |
+| | `co2_t`, `co2_biogenic_t` | its fossil CO2 and biogenic CO2, in tonnes |
+| `co2_hourly_by_zone.csv` | `DateTime`, then one per zone | fossil CO2, in tonnes |
+
+Both files cover New York's units only. Biogenic CO2 comes from renewable natural gas (`hydrogen_fuel: "rng"` or
+`ny_gas_fuel: "rng"`).
+
+## Curtailment
 
 Curtailment is available energy that the model did not use. For wind, utility-scale solar and large hydro, available
-energy is the hourly capacity factor times Pmax, and curtailment is that minus dispatch. Distributed solar and small
-hydro are not dispatched: `FULL_SIMULATION.jl` subtracts them from the bus loads before the optimization. In hours
-when they exceed a zone's gross load, the zone's bus loads are set to 0 and the excess is lost. That loss appears
-with type `behind_meter` in `curtailment_hourly.csv` and `curtailment_summary.csv`.
+energy is the hourly capacity factor times `Pmax`, and curtailment is that minus dispatch.
 
-## zonal.nc
+Distributed solar and small hydro are not dispatched: ACORN subtracts them from the bus loads before the optimization.
+In hours when they exceed a zone's gross load, the zone's bus loads are set to 0 and the excess is lost. That loss has
+the type `behind_meter` in `curtailment_hourly.csv` and `curtailment_summary.csv`.
 
-`zonal.nc` holds hourly results by zone in one NetCDF file. `src/zonal_results.jl` sums PowerSimulations' results in
-64-bit floats and stores each array as 32-bit floats (about seven significant digits), compressed with zlib and the
-shuffle filter. It writes the file in every run. It has these dimensions:
+| File | Columns |
+|---|---|
+| `curtailment_by_unit.csv` | `unit`, `type`, `zone`, `bus`, `pmax_mw`, `available_mwh`, `dispatched_mwh`, `curtailed_mwh`, `hours_curtailed`, `curtailed_share` |
+| `curtailment_hourly.csv` | `DateTime`, `zone`, `type`, `available_mw`, `dispatched_mw`, `curtailed_mw` |
+| `curtailment_summary.csv` | `zone`, `type`, `available_mwh`, `dispatched_mwh`, `curtailed_mwh`, `hours_curtailed`, `curtailed_share` |
 
-- `time`: the simulated hours (2019 timestamps, as in the CSV files).
-- `zone`: New York's zones with load (A to K), then the other areas of the network's buses, each group sorted. With
-  `neighbors: "nodes"` the others are the neighbor regions (ISONE, PJM_East, PJM_Rest and IESO, or whatever regions
-  `config/neighbors/loads.csv` and `bus_config.csv` name); with `external_buses: true` they are the external areas,
-  which have no load or units. The coordinate `zone_in_new_york` is 1 for a New York zone and 0 for the others; an
-  area of New York with no load bus would count among the others. A unit belongs to the zone of its bus.
-- `type`: the generation types, below. `wind` and `solar` come last, and only in a run with
-  `neighbor_renewables: "bus"`.
-- `storage_type`: `battery` (`storage_config.csv` and the neighbors' storage) and `pumped_hydro`
-  (`pumped_config.csv`).
-- `fuel`: the `FuelType` labels of the units whose fuel is counted (see `unit_summary.csv`, below), as written in
-  `thermal_config.csv` (with NG counted as Natural Gas, and both counted as `rng` with `ny_gas_fuel: "rng"`), and the
-  hydrogen units' fuel: `hydrogen`, or `rng` with `hydrogen_fuel: "rng"`.
-- `reserve`: the reserve products (`Reg_Up`, `Flex_Up`).
-- `interface`: the transmission interfaces.
-- `zone_pair`: each pair of zones joined by a branch or link, named `<from>-><to>` as the columns of `zone_flows.csv`,
-  with the coordinates `zone_pair_from` and `zone_pair_to`.
+The types in these files are `wind` (onshore and offshore together), `solar_upv`, `hydro` and `behind_meter`.
+`zonal.nc` splits New York's wind into `wind_onshore` and `wind_offshore`.
 
-Each unit's generation type comes from the table that builds it. For a thermal unit (in New York's or a neighbor's
-`thermal_config.csv`), the first of the rules from `nuclear` to `other_thermal` that fits its `UnitType` and
-`FuelType` sets the type:
+With `hydro_energy_periods`, a large hydro unit's curtailment is the energy spilled at the end of each period. In a
+single hour it need not equal available less dispatched energy.
 
-- `nuclear`: `nuclear_config.csv`, and a neighbor's thermal unit with `FuelType` Nuclear or Uranium (as GenXTools
-  writes them) or `UnitType` Nuclear;
-- `hydrogen`: `hydrogen_config.csv`, and a neighbor's thermal unit with `FuelType` Hydrogen;
-- `coal`: `FuelType` Coal;
-- `gas_oil_steam`: `UnitType` Steam Turbine burning natural gas (`FuelType` Natural Gas or NG), renewable natural gas
-  (rng) or oil (Fuel Oil 2, Fuel Oil 6 or Kerosene);
-- `oil`: any other unit burning oil;
-- `gas_cc`: natural gas or renewable natural gas (`FuelType` rng), `UnitType` Combined Cycle;
-- `gas_ct`: natural gas or renewable natural gas, `UnitType` Combustion Turbine, Jet Engine or Internal Combustion;
-- `other_thermal`: any other thermal unit;
-- `hydro`: large hydro (the rows of `hydro_config.csv` that are not `is_small`), and the neighbors' hydro;
-- `wind_onshore` and `wind_offshore`: New York's wind (`wind_config.csv`) and the neighbors' (the `wind` rows of
-  `config/neighbors/renewable_config.csv`), by technology. A unit's `technology` sets its type: `onshore_wind` or
-  `offshore_wind`, as in `test_run`'s table and GenXTools' neighbor tables. A unit without a `technology` value gets
-  its type from the start of its name, as GenXTools names New York's wind after GenX's technologies: `offshorewind_`
-  for offshore wind, `landbasedwind_` or `onshore_wind_turbine_` for onshore wind. The run stops with an error, before
-  the simulation, if a unit's `technology` is any other value, or if it has none and its name starts with none of
-  these prefixes;
-- `solar_upv`: `solar_upv_config.csv`, and the neighbors' solar;
-- `wind` and `solar`: with `neighbor_renewables: "bus"`, the neighbors' merged wind and solar units, one of each at a
-  bus, which may mix onshore and offshore wind or utility and distributed solar (`docs/neighbors.md`). New York's
-  units keep the types above.
+`curtailed_share` is the curtailed share of the available energy. In the summary, `hours_curtailed` counts the hours
+in which more than 0.001 MW of the type was curtailed in the zone. The files cover New York's units only.
 
-Distributed solar and small hydro are not generation types: ACORN subtracts them from the load, and `zonal.nc` gives
-them as `dpv_mw` and `small_hydro_mw`.
+## Files that one option adds
 
-Each array holds one value per hour. The arrays, with their dimensions and units, are:
+### `flexible_demand.csv`
 
-- `generation_mw` (time, zone, type; MW): output of the zone's units of each type.
-- `available_mw` and `curtailed_mw` (time, zone, type; MW): power available to the curtailable types (`hydro`,
-  `wind_onshore`, `wind_offshore`, `solar_upv`, `wind` and `solar`) and the part not used, as in
-  `curtailment_hourly.csv`; NaN for the other types.
-- `storage_charge_mw` and `storage_discharge_mw` (time, zone, storage_type; MW): storage charging and discharging.
-- `storage_energy_mwh` (time, zone, storage_type; MWh): energy stored at the end of the hour.
-- `load_gross_mw` (time, zone; MW): the sum of the four load series (`base`, `res`, `com` and `ev`), each scaled by
-  `load_scaling`; for a neighbor region, its load.
-- `dpv_mw` and `small_hydro_mw` (time, zone; MW): distributed solar and small hydro, subtracted from the zone's load.
-- `behind_meter_curtailed_mw` (time, zone; MW): distributed solar and small hydro lost in hours when together they
-  exceed the zone's gross load and its bus loads are set to 0 (`behind_meter` in `curtailment_hourly.csv`).
-- `load_mw` (time, zone; MW): the load on the zone's buses, before flexible demand moves any: `load_gross_mw` -
-  `dpv_mw` - `small_hydro_mw` + `behind_meter_curtailed_mw`.
-- `flex_deferred_mw` (time, zone; MW): load that flexible demand takes out of the hour, to serve later or because it
-  was served earlier.
-- `flex_added_mw` (time, zone; MW): load that flexible demand adds in the hour.
-- `flex_backlog_mwh` (time, zone; MWh): flexible demand's backlog at the end of the hour; positive is load owed,
-  negative is load served early.
-- `load_after_flex_mw` (time, zone; MW): `load_mw` - `flex_deferred_mw` + `flex_added_mw`.
-- `unserved_mw` (time, zone; MW): load shed by the zone's `Shed_` units, as in `unserved_by_zone.csv`; at most
-  `load_after_flex_mw`, since each unit sheds at most its bus's load in the hour after flexible demand.
-- `reference_bus_unserved_mw` and `reference_bus_excess_mw` (time; MW): the system balance slack, unserved load and
-  excess generation, at the PTDF reference bus (the file's attribute `reference_buses`, in the zone `reference_zones`;
-  with several subnetworks, the sum over their reference buses).
-- `flow_mw` (time, zone_pair; MW): net flow over the branches and links between two zones, positive from
-  `zone_pair_from` to `zone_pair_to`, as in `zone_flows.csv`.
-- `import_mw` and `export_mw` (time, zone; MW): flow into and out of the zone. The net flow between the zone and each
-  zone or region it is joined to counts as an import or an export by its direction; the Sources' imports and exports
-  at the zone's buses are added.
-- `source_import_mw` and `source_export_mw` (time, zone; MW): imports from and exports to the Sources at the zone's
-  buses, as in `ties.csv`.
-- `co2_t` (time, zone; t): fossil CO2 emitted by the units whose fuel is counted (below); for New York's zones, as in
-  `co2_hourly_by_zone.csv`, which leaves out the neighbor regions. The neighbor regions' CO2 is available only with
-  `neighbors: "nodes"`. With `neighbors: "sources"`, ACORN counts no CO2 for the Sources' imports. Biomass CO2 is not
-  counted: New York's tables hold no biomass units, and `CO2_KG_PER_MMBTU` has no factor for the neighbors' biomass
-  units.
-- `co2_biogenic_t` (time, zone; t): the CO2 from renewable natural gas, which is biogenic and not in `co2_t`; 0 in zones
-  without such units. Renewable natural gas is the fuel of the neighbors' units with `FuelType` rng; with
-  `hydrogen_fuel: "rng"`, of the hydrogen units, New York's and the neighbors'; and with `ny_gas_fuel: "rng"`, of New
-  York's gas units. Its factor is 52.07 kg/MMBtu, the row "Biogas (captured methane)" of 40 CFR 98 subpart C, table C-1:
-  upgraded RNG is near-pure methane, which we assume this row fits better than pipeline natural gas's 53.06.
-- `fuel_mmbtu` (time, zone, fuel; MMBtu at the higher heating value, if `heat_rate_basis` gives the basis of the input
-  heat rates): fuel burned, the heat rate times output plus the no-load fuel in hours with output above 0.000001 MW.
-  Under `thermal_formulation: "full_load_dispatch"`, this variable, `co2_t`, `co2_biogenic_t`, `co2_by_unit.csv`,
-  `co2_hourly_by_zone.csv` and `unit_summary.csv` count fuel as the objective does: the heat rate at full output times
-  output, with no no-load fuel (`src/model/full_load_dispatch.jl`).
-- `production_cost_usd` (time, zone, type; $): PowerSimulations' production cost of the zone's units of each type
-  (`ProductionCostExpression`): the fuel cost of fuel-burning units and the variable cost of the others.
-- `storage_cost_usd` (time, zone, storage_type; $): storage's discharge times `storage_discharge_cost`. This is
-  storage's term in the objective, which StorageSystemsSimulations 0.15.1 does not record as a production cost.
-- `source_cost_usd` (time, zone; $): the import cost of the Sources at the zone's buses less their export revenue.
-- `unserved_cost_usd` (time, zone; $): the cost of the load shed by the zone's `Shed_` units, at `load_shed_penalty`.
-- `reserve_provision_mw` (time, zone, reserve; MW): reserve provided by the zone's units.
-- `reserve_requirement_mw` and `reserve_shortfall_mw` (time, reserve; MW): each reserve's requirement and the part
-  not met (PowerSimulations' requirement slack).
-- `interface_slack_up_mw` and `interface_slack_down_mw` (time, interface; MW): PowerSimulations' interface slacks, as
-  in `interfaces.csv`. `interface_slack_down_mw` is flow above the interface's upper limit and `interface_slack_up_mw`
-  flow below its lower limit (PowerSimulations 0.33.5 adds the up slack to the interface's flow and subtracts the down
-  slack before applying the limits).
-- `interface_kind` (interface): `branch` for a `BR_<branch>` interface (`interfaces.csv`'s `kind`), and `interface`
-  for the others.
-- `lmp_usd_per_mwh` (time, zone; $/MWh), with `price_duals` only: the mean of the LMPs of the zone's buses, weighted
-  by their load before flexible demand moves any (unweighted in an hour when the zone has no load).
-- `system_lambda_usd_per_mwh` (time; $/MWh), with `price_duals` only: the dual of the system balance.
+One row per flexible demand device: a load bus and a component.
 
-The file's attributes give `schema_version`, `run_name`, `year`, `reference_buses` and `reference_zones`.
+| Column | Unit | Meaning |
+|---|---|---|
+| `device`, `component` | | the device, and `ev` or `res` |
+| `bus`, `zone` | | its bus and zone |
+| `capacity_mw` | MW | its largest flexible load over the run |
+| `fraction`, `max_advance_hours`, `max_delay_hours` | | the settings the run used |
+| `deferred_mwh` | MWh | the energy it took out of its hours |
+| `added_mwh` | MWh | the energy it added |
+| `backlog_end_mwh` | MWh | the load still owed after the last output hour |
 
-In each hour, each zone's energy balance is:
+`deferred_mwh` - `added_mwh` equals `backlog_end_mwh`. With `overlap_days`, the year starts with the load still owed
+from the warm-up steps, and the difference equals `backlog_end_mwh` less that starting amount.
 
-```
-sum over types of generation_mw + sum over storage types of storage_discharge_mw + import_mw + unserved_mw
-    + flex_deferred_mw
-= load_mw + sum over storage types of storage_charge_mw + export_mw + flex_added_mw
-```
+### `hydro_energy_periods.csv`
 
-with `reference_bus_unserved_mw` added on the left and `reference_bus_excess_mw` on the right for the zone of the
-reference bus. The run prints the largest hourly residual of any zone, from its 64-bit sums, and warns if it is above
-0.1 MW. Summed from the file's 32-bit values, the balance holds to about seven significant digits of its largest
-term.
+One row per large hydro unit and period of the year.
 
-The LMP of bus b in hour t is the change in cost from serving one more MW at the bus. `bus_lmps` in
-`src/zonal_results.jl` and `scripts/nodal_prices.py` compute it the same way:
+| Column | Unit | Meaning |
+|---|---|---|
+| `unit`, `period` | | the unit and the period |
+| `hours` | h | the period's hours |
+| `energy_mwh` | MWh | the energy the unit can use in the period |
+| `pmax_mw` | MW | the unit's capacity |
 
-```
-LMP_b = (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l)
-         + sum_i (sum_(l in i) d_il PTDF_lb) (nu_ub_i + nu_lb_i)
-         - sum_g (sum_(l in g) d_gl PTDF_lb) eta_g) / base_power
-```
+### `neighbors.csv` and `neighbor_ties.csv`
 
-lambda is the dual of the system balance (`CopperPlateBalanceConstraint`), mu the duals of the branch limits
-(`FlowRateConstraint`, upper and lower; with `monitored_branches: "limited"`, the monitored branches' only, since an
-unmonitored branch gets no 99999 MW limit, whose dual would be 0), nu the duals of the interface limits
-(`InterfaceFlowLimit`), d_il the direction of branch l in interface i, and, with `tie_hurdle`, eta_g the dual of the
-cost's constraint for neighbor g (`TieNetFlowConstraint`) and d_gl the direction of g's border branch l into New York.
-PowerSimulations 0.33.5 minimizes cost, writes the balance as the sum of the injections equal to 0, and limits the flow
-of each branch it builds (its PTDF times the injections) and each interface's directed sum of flows, all in per unit of
-the system base. JuMP's dual of a constraint in a minimization is the derivative of the objective with respect to the
-constraint's right-hand side (JuMP 1.30.0, the docstring of `shadow_price`: for `MIN_SENSE`, the shadow price is `dual`
-for `<=` and `-dual` for `>=`), and PowerSimulations stores `JuMP.dual` unchanged. A MW of load at bus b lowers its
-injection, so it raises the cost by the expression in parentheses, in $ per unit of the system base for the hour;
-dividing by `base_power` gives $/MWh. The duals come from the linear problem with the binary variables that
-`storage_reservation`, `source_reservation` and `thermal_formulation: "basic_uc"` add fixed at their solution values.
-An interface's links have no PTDF and add nothing to a bus's price. The hurdle's constraint sets each neighbor's net
-flow into New York equal to m - x, so the flows enter it with the opposite sign of an interface limit's; while that net
-flow is not 0, |eta_g| / `base_power` is the hurdle, and the prices on either side of the border differ by it.
+`neighbors.csv` has one row per hour and region, in MW:
 
-Penalties enter the prices. While an interface's slack is in use, its dual divided by `base_power` is the slack's
-penalty (`interface_penalty`, or `load_shed_penalty` / `base_power` $/MWh when `interface_penalty` is unset), so the
-interface's term in the price of bus b is that penalty times the bus's sum_(l in i) d_il PTDF_lb, with the sign of
-the limit that binds. While a `Shed_` unit sheds part of its bus's load, the price at that bus is
-`load_shed_penalty`, and while the reference bus's slack is in use, lambda is PowerSimulations' cost of that slack.
-Negative prices occur when more load would lower the cost, for instance when a binding limit forces output that has
-nowhere else to go.
+| Column | Meaning |
+|---|---|
+| `DateTime`, `region` | the hour and the region |
+| `load_mw` | load |
+| `thermal_mw`, `wind_mw`, `solar_mw`, `hydro_mw` | generation by technology |
+| `storage_discharge_mw`, `storage_charge_mw` | storage |
+| `shed_mw` | unserved load |
+| `net_export_to_ny_mw` | the sum of the flows into New York on the region's border lines and links |
+| `net_export_to_neighbors_mw` | PJM_East's flow to PJM_Rest, and its negative for PJM_Rest |
 
-In Python:
+`neighbor_ties.csv` has one row per hour and border line or link:
 
-```python
-import xarray as xr
-ds = xr.open_dataset("zonal.nc")
-ds["generation_mw"].sel(zone="J").to_pandas()                # time x type
-ds["generation_mw"].sum("time").to_pandas() / 1e3            # GWh, zone x type
-ds["lmp_usd_per_mwh"].to_pandas()                            # time x zone
-```
+| Column | Meaning |
+|---|---|
+| `DateTime`, `region`, `tie` | the hour, the region and the line or link |
+| `kind` | `branch` or `link` |
+| `ext_bus`, `ny_bus` | its bus in the neighbor and its bus in New York |
+| `rating_mw` | its rating, in MW; empty for a border line, whose limits are the `IF_<name>_tie` interfaces |
+| `flow_to_ny_mw` | its flow into New York, in MW |
 
-## unit_summary.csv
+### `commitment.nc` and `commitment_steps.csv`
 
-`unit_summary.csv` has one row per unit that the model dispatches (not the `Shed_` units, the Sources or the flexible
-demand devices), with its totals over the simulated hours:
+With `thermal_commitment`, `commitment.nc` has one entry on its `unit` dimension for each row of the thermal tables
+that has commitment. A row is a group of identical units.
 
-- `unit`, `type` (a generation or storage type), `zone` (its bus's), `bus`;
-- `capacity_mw`: Pmax, or a storage unit's power;
-- `generation_mwh`: output; for storage, its discharge;
-- `charge_mwh`: a storage unit's charging; 0 for the others;
-- `hours_running`: hours with output (for storage, discharge) above 0.001 MW;
-- `fuel_mmbtu`, `co2_t` and `co2_biogenic_t` (fossil and biogenic CO2): 0 for a unit whose fuel is not counted;
-- `available_mwh` and `curtailed_mwh`: empty except for the curtailable types;
-- `cost_usd`: PowerSimulations' production cost; for storage, its discharge times `storage_discharge_cost`.
+| Variable | Dimensions | Meaning |
+|---|---|---|
+| `on_mw` | time, unit | the capacity of the group's units that are on in the hour, in MW |
+| `started_mw` | time, unit | the capacity of those that start in the hour, in MW |
+| `region`, `unit_type`, `fuel` | unit | `NY` or the neighbor region; the group's type and fuel |
+| `units`, `unit_mw` | unit | the number of units, and the size of each |
+| `whole` | unit | 1 if the model requires whole numbers of units on, started and stopped |
+| `min_output`, `hours_on`, `hours_off`, `ramp`, `quick_start`, `start_cost_per_mw`, `start_fuel_mmbtu_per_mw` | unit | the values the run used ([`commitment_parameters`](options.md#commitment_parameters)) |
 
-Fuel is counted for New York's thermal and hydrogen units, as in `co2_by_unit.csv`, and for the neighbors' thermal
-units with a fuel that `CO2_KG_PER_MMBTU` (`src/post_process.jl`) lists and either a `fuel_price_column` or, with a
-constant marginal cost (`COST_1`), a positive `HeatRateLM_1`; the run warns about priced units with other fuels.
-GenXTools gives the neighbors' gas and coal units a fuel price column. It gives its hydrogen units (`FuelType`
-Hydrogen, counted as `hydrogen`) and the turbines it adds to burn renewable natural gas (`FuelType` rng) a constant
-cost and a heat rate, so their fuel is counted. `hydrogen_fuel` sets the hydrogen units' fuel, New York's and the
-neighbors' alike, and `ny_gas_fuel` that of New York's gas units. The neighbors' other units with a constant cost,
-nuclear and biomass, also have a heat rate, but `CO2_KG_PER_MMBTU` lists neither Uranium nor Biomass, so neither
-`zonal.nc` nor `unit_summary.csv` counts fuel or CO2 for them.
+`on_mw` and `started_mw` divided by `unit_mw` are numbers of units. They count capacity before `thermal_derating` and
+`thermal_ratings` reduce it. `unit_mw` is the group's capacity divided by its number of units.
 
-## results.nc
+The starts burn `started_mw` times `start_fuel_mmbtu_per_mw` MMBtu, which the fuel and CO2 outputs leave out.
 
-With `results_detail: "full"`, PowerSimulations' own tables (its variables, auxiliary variables, parameters, duals and
-expressions) are in one NetCDF file, `results.nc`. Each table is one (time × component) array named `<key>_UC`, where
-`<key>` is PowerSimulations' name for the table, such as `ActivePowerVariable__ThermalStandard`. Characters in the name
-other than letters, digits and underscores become `_`. The array's components (units, branches or buses) are its
-coordinate `<name>_component`, and the array's attributes `key` and `kind` give PowerSimulations' key and the kind of
-table (`variable`, `aux_variable`, `parameter`, `dual` or `expression`). A component without a value in an hour is NaN.
-A table with no rows, or with columns other than `DateTime`, `name` and `value`, is written as `<key>_UC.csv` instead.
-With `monitored_branches: "limited"` (the default), `PTDFBranchFlow__Line_UC` and `PTDFBranchFlow__Transformer2W_UC`
-hold the flows of the monitored branches only, and with `price_duals` the `FlowRateConstraint` arrays hold their duals
-only; `branch_flows.csv` has every branch's flow. The file's attributes give `schema_version`, `run_name` and `year`.
-In Python, xarray reads each array as a (time × component) table:
+`commitment_steps.csv` has one row per step:
+
+| Column | Meaning |
+|---|---|
+| `step` | the step |
+| `solve_seconds` | the solve time |
+| `price_solve_seconds` | the time of the second solve, with the on/off decisions fixed |
+| `mip_gap` | the gap; 0 for a step without integer variables |
+| `objective` | the objective, with the cost of starts |
+
+With `thermal_commitment: "ny_whole"`, each step's row in `optimizer_stats.csv` describes only its second solve, so
+`solve_seconds_total` in `timing.json` leaves out the first. `commitment_steps.csv` has the times of both.
+
+### The saved system
+
+With `save_system`, the year's folder holds `system.json`, `system_metadata.json` and
+`system_time_series_storage.h5`. They hold the PowerSystems System as the run built it: the network, units, interfaces
+and hourly series, with the options that set them applied.
+
+- `PowerSystems.System(path)` loads the System from the path of `system.json`. The three files must stay together.
+- Options that set the formulation or the solver, such as `tie_hurdle`, take effect only when the optimization is
+  built, so the System doesn't hold them.
+- The series cover the whole year whatever `start_step` and `max_steps` select. With `overlap_days` they include the
+  days of the neighboring years.
+- `ACORN.build_system` builds the same System without simulating.
+- The save takes a few seconds for a year. It counts in `timing.json`'s `system` stage, and the three files count in
+  `staging_gb`.
+
+## The run's own records
+
+`status.json` holds `run_status`, PowerSimulations' final status. `simulation.log` is PowerSimulations' log.
+`optimizer_stats.csv` has PowerSimulations' statistics for each step: objective, termination status, solve time and
+gap.
+
+### `timing.json`
+
+| Field | Meaning |
+|---|---|
+| `schema_version`, `run_name`, `climate_scenario`, `year` | the results schema and the run |
+| `steps`, `start_step`, `horizon_h`, `interval_h` | the steps simulated and their length |
+| `solver`, `mip_gap`, `solver_package_version`, `julia_threads` | the solver, and the version of HiGHS.jl or Gurobi.jl |
+| `build_seconds`, `execute_seconds`, `solve_seconds_total` | the times to build, run and solve |
+| `stage_seconds` | each stage's own seconds: `packages`, `system`, `build`, `execute`, `post_process` |
+| `stage_peak_memory_gb` | the process's peak memory up to each stage's end |
+| `peak_memory_gb` | the Julia process's peak memory, in GB of 2^30 bytes |
+| `staging_gb` | the staging folder's size at its largest, in GB of 2^30 bytes |
+| `objective_total` | the sum of the steps' objectives |
+| `flexible_demand_shifted_mwh` | by component, the energy flexible demand moved out of its hour |
+| `overlap` | what `overlap_days` did, below |
+| `floors` | by region (`NY` for New York), each unit's floor as a share of its `Pmax`; null without `full_load_dispatch` |
+| `options` | most of the run's options, below |
+| `results_cache_mib` | the option of that name |
+
+Notes on the fields:
+
+- `steps` counts the year's steps, or those of the part simulated. `objective_total` and
+  `flexible_demand_shifted_mwh` cover only those steps; `execute_seconds` and `solve_seconds_total` include the
+  warm-up steps.
+- The first stage starts at the script's first line.
+- `staging_gb` is measured just before `timing.json` is written. It counts PowerSimulations' results file, its saved
+  problems and the run's other outputs. If the staging folder is in memory, it adds to `peak_memory_gb`.
+- `options` also holds values the run derived: `branch_formulation` (`StaticBranch` or `StaticBranchUnbounded`),
+  `branch_rating_interfaces` (the number of `BR_` interfaces) and `monitored_branch_count` (the number of monitored
+  lines, counting each circuit of a parallel pair).
+- `options` leaves out `base_power`, `fuel_price_file`, `load_scaling`, `load_shed_penalty`, `neighbor_ev` and
+  `neighbor_renewables`, so keep the run's `simulation.json` with its results. It adds `tie_table`, the tie table the
+  run used.
+- `objective_total` is not the year's cost. Each step's objective covers its whole horizon, so with `horizon` 48 and
+  `interval` 24 most hours count twice. The cost variables in `zonal.nc` count each hour once.
+- Results written before a field or option was added lack it.
+
+`overlap` holds:
+
+| Field | Meaning |
+|---|---|
+| `days` | `overlap_days` |
+| `previous_year`, `next_year` | the neighboring years whose series the run used, or null |
+| `hours_before`, `hours_after` | the hours taken from them |
+| `warmup_steps`, `warmup_solve_seconds` | the warm-up steps, and their solve time |
+| `output_start`, `output_hours` | the first hour of the outputs, and their number of hours |
+
+## `results.nc`
+
+With `results_detail: "full"`, PowerSimulations' own tables are in one NetCDF file: its variables, auxiliary
+variables, parameters, shadow prices and expressions.
 
 ```python
 import xarray as xr
@@ -330,535 +422,87 @@ ds = xr.open_dataset("results.nc")
 ds["ActivePowerVariable__ThermalStandard_UC"].to_pandas()        # time x component
 ```
 
-With flexible demand on, `results.nc` also holds five arrays whose components are the flexible demand devices,
-`flex_<component>_<bus>` (`src/flexible_demand.jl` gives the formulation):
+- Each table is one (time × component) array named `<key>_UC`, where `<key>` is PowerSimulations' name for the table.
+  Characters other than letters, digits and underscores become `_`.
+- The array's components (units, lines or buses) are its coordinate `<name>_component`.
+- The array's attributes `key` and `kind` give PowerSimulations' key and the kind of table: `variable`,
+  `aux_variable`, `parameter`, `dual` or `expression`.
+- A component without a value in an hour is NaN.
+- A table with no rows, or with columns other than `DateTime`, `name` and `value`, is written as `<key>_UC.csv`
+  instead.
+- The file's attributes give `schema_version`, `run_name` and `year`.
+
+With `monitored_branches: "limited"` (the default), `PTDFBranchFlow__Line_UC` and `PTDFBranchFlow__Transformer2W_UC`
+hold the flows of the monitored lines only. With `price_duals`, the `FlowRateConstraint` arrays hold their shadow
+prices only. `branch_flows.csv` has every line's flow.
+
+With flexible demand on, the file also holds five arrays whose components are the flexible demand devices,
+`flex_<component>_<bus>`:
 
 | Array | Unit | Value in each hour |
 |---|---|---|
-| `FlexLoadDeferred__ShiftablePowerLoad_UC` | MW | load taken out of the hour (served later, or already served earlier), d_t |
+| `FlexLoadDeferred__ShiftablePowerLoad_UC` | MW | load taken out of the hour, d_t |
 | `FlexLoadAdded__ShiftablePowerLoad_UC` | MW | load added in the hour, r_t |
-| `FlexLoadBacklog__ShiftablePowerLoad_UC` | MWh | backlog at the end of the hour, s_t: positive is load owed, negative is load served early |
-| `ActivePowerTimeSeriesParameter__ShiftablePowerLoad_UC` | MW | the device's flexible profile, f_t, the most it can take out of the hour |
-| `FlexBusLoadParameter__ShiftablePowerLoad_UC` | MW | the bus's load before shifting (net of distributed PV and small hydro, at least 0), L_t |
+| `FlexLoadBacklog__ShiftablePowerLoad_UC` | MWh | load still owed at the end of the hour, s_t; negative is load served early |
+| `ActivePowerTimeSeriesParameter__ShiftablePowerLoad_UC` | MW | the device's flexible load, f_t, the most it can take out of the hour |
+| `FlexBusLoadParameter__ShiftablePowerLoad_UC` | MW | the bus's load before shifting, L_t |
 
-A bus's load after shifting is L_t minus the sum of its devices' d_t plus the sum of their r_t.
+L_t is net of distributed solar and small hydro, and at least 0. A bus's load after shifting is L_t minus the sum of
+its devices' d_t plus the sum of their r_t. `src/flexible_demand.jl` gives the formulation.
 
-`scripts/psi_tables.py` reads a table in the long form PowerSimulations exports (`DateTime`, `name`, `value`), from
-`results.nc`, from a `<key>_UC.csv` beside it, or from the CSV files of version 1. In Julia,
-`ds = NCDataset("results.nc")` opens the file and `ds["ActivePowerVariable__ThermalStandard_UC"][:, :]` reads one
-array as (component × time), since NCDatasets reverses the file's dimension order.
+To read the tables elsewhere:
 
-A batch job also writes `job.json`, `log.txt.gz`, and `DONE` or `FAILED` to its folder (`batch/README.md`), gzips the
-CSV files larger than 5 MB, and with `PACK_FLOAT32=1` stores `results.nc`'s tables as float32.
+- `scripts/psi_tables.py` reads a table in the long form that PowerSimulations exports (`DateTime`, `name`, `value`),
+  from `results.nc`, from a `<key>_UC.csv` beside it, or from the CSV files that older results hold.
+- In Julia, `ds = NCDataset("results.nc")` opens the file, and `ds["ActivePowerVariable__ThermalStandard_UC"][:, :]`
+  reads one array as (component × time), since NCDatasets reverses the file's dimension order.
 
-## commitment.nc
+## Prices
 
-With `thermal_commitment`, the file has one entry on its `unit` dimension for each row of the thermal tables that has
-commitment, a group of identical units, and these variables:
-
-- `on_mw` and `started_mw` (time, unit; MW): the capacity of the group's units that are on in the hour and of those
-  that start in it. Divided by `unit_mw`, they are numbers of units. They count capacity before `thermal_derating` and
-  `thermal_ratings` reduce it.
-- `region` (`NY` or the neighbor region), `unit_type` and `fuel`.
-- `units` and `unit_mw`: the number of units, and the size of each, the group's capacity divided by that number. `whole`
-  is 1 if the model requires whole numbers of units on, started and stopped.
-- `min_output`, `hours_on`, `hours_off`, `ramp`, `quick_start`, `start_cost_per_mw` and `start_fuel_mmbtu_per_mw`: the
-  values the run used, as `commitment_parameters` in `docs/options.md` describes them.
-
-The starts burn `started_mw` times `start_fuel_mmbtu_per_mw` MMBtu, which the fuel and CO2 outputs leave out. With
-`"ny_whole"`, each step's row in `optimizer_stats.csv` describes only its second solve, so `solve_seconds_total` in
-`timing.json` leaves out the first; `commitment_steps.csv` has the times of both.
-
-## co2_summary.csv, co2_hourly.csv and co2_accounting.csv
-
-The run does not write these three files, so they do not change the results schema.
-`julia --project=. scripts/co2_attribution.jl <year folder> ...` reads a year's `zonal.nc` and writes them beside it.
-They split the emissions embodied in New York's consumption between those of New York's own units and those of its
-imports, follow what New York's exports carry away, and give New York's emissions under several accounting
-conventions. With `--upstream <csv>` the script takes upstream emission factors by fuel (below).
-
-### The attribution
-
-The attribution treats New York as one pool in each hour: every MWh that leaves the pool carries the pool's
-intensity, x(t), whatever unit, import or storage discharge supplied it. This is the proportional sharing of flow
-tracing (Bialek 1996) applied to New York as a whole rather than to each bus. The pool trades with partners: the zones
-and regions joined to it, and the Sources (below). Imports from a partner carry the partner's own production
-intensity in the hour; power that the partner itself imported is not followed further.
-
-The pool is New York's zones and the transit areas: the zones outside New York with no generation and no load in any
-hour, such as the external areas of a run with `external_buses`, which only pass power on. In each hour,
+With `price_duals`, the price (LMP) of bus b in an hour is the change in cost from serving one more MW at the bus:
 
 ```
-supply = generation + storage discharge + imports
-demand = served load + storage charging + exports + excess
+LMP_b = (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l)
+         + sum_i (sum_(l in i) d_il PTDF_lb) (nu_ub_i + nu_lb_i)
+         - sum_g (sum_(l in g) d_gl PTDF_lb) eta_g) / base_power
 ```
 
-where generation is `generation_mw` summed over types and served load is `load_after_flex_mw` - `unserved_mw`. When
-the reference zone is in New York, the reference bus's unserved slack comes off the served load and its excess slack
-leaves the pool as excess.
-
-Every other zone or region joined to the pool by a branch or link is a partner. A partner's net flow into the pool is
-`flow_mw` summed over the zone pairs that join it to the pool; the positive part is an import and the negative part an
-export. A partner's intensity in an hour is its units' emissions over their generation, without its storage.
-
-The Sources are one more partner, from `source_import_mw` and `source_export_mw` summed over the pool, at an
-intensity of 0. With `neighbors: "nodes"` (read from `timing.json`) this partner is Hydro-Québec, `HQ`. With
-`"sources"` it is `Sources`; the model has no units behind them, so their emissions are not modeled, and
-`co2_summary.csv` gives their MWh with `sources_emissions` "not modeled".
-
-The pool's intensity is
-
-```
-x(t) = (emissions of New York's units + emissions of storage discharge
-        + sum over partners of imports × partner intensity) / supply
-```
-
-and served load, exports, excess and storage charging each carry x(t). In an hour with no supply, the hour's emissions
-are counted as unattributed.
-
-New York's storage is one stock per storage type, holding energy and the emissions embodied in it. Charging adds its
-MWh times x(t). Discharge takes from the stock the same share of its emissions as of its energy:
-
-```
-share taken = (discharge / η) / energy stored at the start of the hour
-```
-
-with η 0.92 for batteries and 0.866 for pumped hydro, the efficiencies the model builds. The emissions of the energy
-lost in charging stay in the stock, and those of the energy lost in discharging enter the pool with the discharge, so
-emissions leave the stock only by discharge. The energy stored at the start of the first hour is assigned that hour's
-intensity of New York's units and imports:
-
-```
-(emissions of New York's units + sum over partners of imports × partner intensity) / (generation + imports)
-```
-
-The script stops with an error if a stock's energy differs from its charging and discharging at these efficiencies by
-more than 1 MWh in an hour, which most likely means the efficiencies are not the model's.
-
-The emissions are tagged by origin: New York's units (`NY`), each partner (by its name), and the storage stock at the
-start (`initial_storage`).
-
-The attribution is an average, not a marginal, measure: it says whose emissions New York's consumption embodies, not
-how a change in New York changes the neighbors' emissions. Comparing `production_<component>_<region>_t` between two
-runs with `neighbors: "nodes"` that differ only in New York gives that change. `ACORN.regional_co2`
-(`src/regional_co2.jl`) takes plain hourly arrays for one region and its partners, so it can be applied to other
-simulations' results that give these series; `ACORN.regional_co2_results` (`src/regional_co2_results.jl`) builds the
-arrays from `zonal.nc`.
-
-Bialek, J. (1996). Tracing the flow of electricity. *IEE Proceedings: Generation, Transmission and Distribution*
-143(4), 313-320.
-
-### Components and conventions
-
-The attribution carries six physical components, each in tonnes of its gas:
-
-| Component | Emissions |
+| Symbol | Meaning |
 |---|---|
-| `fossil_co2` | stack CO2, `co2_t` |
-| `biogenic_co2` | biogenic stack CO2, `co2_biogenic_t` (0 in results without it) |
-| `ch4`, `n2o` | stack CH4 and N2O: `fuel_mmbtu` times the factors of 40 CFR 98 subpart C, table C-2 |
-| `upstream_co2`, `upstream_ch4` | CO2 and CH4 emitted before the stack: `fuel_mmbtu` times the `--upstream` factors (0 without them) |
-
-Coal's stack CH4 is 1.0e-3 kg/MMBtu, the value that table C-2's note allows for coal burned in the IPCC "Energy
-Industry" category, to which power plants belong. Renewable natural gas (`rng`) takes the table's row for gaseous
-biomass fuels, 3.2e-3 kg CH4 and 6.3e-4 kg N2O per MMBtu: upgraded RNG is near-pure methane, which we assume EPA's
-biomass-gas rows fit better than those of pipeline natural gas. Hydrogen's CH4 and N2O are 0 for want of a factor; we
-assume none.
-
-An `--upstream` file has the columns `fuel`, `co2_kg_per_mmbtu` and `ch4_kg_per_mmbtu`, one row per fuel, with the
-factors per MMBtu at the higher heating value, as `fuel_mmbtu` is. Each fuel must be one that ACORN names (`Natural
-Gas`, `Fuel Oil 2`, `Fuel Oil 6`, `Kerosene`, `Coal`, `hydrogen`, `rng`), and each factor a number of at least 0; a fuel
-that the run does not burn gets a warning.
-
-The neighbors' fuel goes through the same factors, so each partner's imports carry its own CH4, N2O and upstream
-emissions. The components stay separate because every accounting convention is a weighted sum of them, so one pass of
-the attribution gives every convention's emissions, by origin.
-
-A convention gives a `scope`, `production` (New York's units only: source-based, as RGGI counts emissions) or
-`consumption` (New York's served load, imports included); a `gwp_horizon` of 20 or 100 years; and whether biogenic CO2
-(`biogenic_co2`), upstream emissions (`upstream`) and CH4 and N2O (`ch4_n2o`) count, as `true` or `false`. Its CO2e
-weights fossil CO2 by 1, biogenic and upstream CO2 by 1 or 0, and CH4 and N2O by their global warming potentials or 0.
-Upstream CH4 counts only when both `upstream` and `ch4_n2o` are true. The potentials are IPCC AR5's (table 8.7): CH4
-84 and N2O 264 over 20 years, and CH4 28 and N2O 265 over 100 years. 6 NYCRR Part 496 uses the 20-year values.
-
-The default conventions are:
-
-| Convention | Scope | GWP horizon | Biogenic CO2 | Upstream | CH4 and N2O |
-|---|---|---|---|---|---|
-| `study` | consumption | 100 | yes | no | yes |
-| `clcpa_2026` | consumption | 100 | no | no | yes |
-| `clcpa_2019` | consumption | 20 | yes | yes | yes |
-| `clcpa_2019_net` | consumption | 20 | no | yes | yes |
-| `co2_stack` | consumption | 100 | no | no | no |
-| `source_based` | production | 100 | no | no | no |
-
-Under the CLCPA of 2019, 6 NYCRR Part 496 and DEC's inventory count biogenic CO2 in the gross total, to which the
-2030 and 2050 limits apply, and leave it out of the net total: `clcpa_2019` is the gross total and `clcpa_2019_net`
-the net one, both with the 20-year GWP and with upstream emissions, which count only when `--upstream` gives factors.
-The 2026 amendments (signed 26 May 2026) moved New York to a 100-year GWP, left out the out-of-state upstream emissions
-of imported fossil fuels, and have biogenic CO2 reported separately (ECL 75-0105(2)(f)), so `clcpa_2026` leaves
-biogenic CO2 out. The model cannot split upstream emissions between New York and other states, so `clcpa_2026` counts
-none. Whether DEC counts the fuel cycle of imported electricity under ECL 75-0101(13) as amended is not settled here.
-`study` counts biogenic CO2 at the 100-year GWP.
-
-A new convention is one more line in `DEFAULT_CONVENTIONS` (`src/regional_co2_results.jl`), or a vector of
-`ACORN.Convention`s passed to `ACORN.co2_accounting` as `conventions`.
-
-### The files
-
-`co2_accounting.csv` has one row per convention, in the order of the conventions; the script prints the first,
-`study`:
-
-| Columns | Meaning |
-|---|---|
-| `convention`, `scope`, `gwp_horizon`, `biogenic_co2`, `upstream`, `ch4_n2o` | the convention |
-| `upstream_factors` | the upstream factors used, `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or "none", so that a convention with `upstream` true and no factors shows it |
-| `co2e_t` | its total over the hours, in t CO2e: New York's production with scope `production`, its consumption with `consumption` |
-| `external_co2e_t`, `external_share` | the partners' part of `co2e_t`, in tonnes and as a fraction of it (0 with scope `production`) |
-| `ny_production_co2e_t`, `ny_consumption_co2e_t`, `ny_consumption_co2e_from_<origin>_t` | New York's production, and its consumption in all and by origin, with the convention's weights whatever its scope |
-
-`co2_summary.csv` has one row, with totals over the hours in `zonal.nc`. Each `<c>` below is one of the six
-components, in tonnes of its gas:
-
-| Columns | Meaning |
-|---|---|
-| `hours` | the hours in `zonal.nc` |
-| `ny_generation_mwh`, `ny_served_load_mwh` | New York's generation (without storage) and served load |
-| `import_<partner>_mwh`, `export_<partner>_mwh` | each partner's imports and exports |
-| `sources_emissions` | "not modeled" with `neighbors: "sources"`; "0 (HQ)" with `"nodes"` |
-| `upstream` | the upstream factors, `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or "none" |
-| `ny_production_<c>_t`, `production_<c>_<region>_t` | emissions of New York's units and of each other zone's or region's units |
-| `imported_<c>_<partner>_t` | the emissions each partner's imports carry |
-| `ny_consumption_<c>_t`, `ny_consumption_<c>_from_<origin>_t` | emissions embodied in New York's served load, in all and by origin |
-| `ny_consumption_<c>_external_t`, `ny_consumption_<c>_external_share` | the partners' part of them, in tonnes and as a fraction of the total |
-| `ny_<c>_exported_t` | New York's own emissions in its exports to all partners |
-| `exported_<c>_to_<partner>_t` | emissions of every origin in the exports to each partner |
-| `storage_<c>_start_t`, `storage_<c>_end_t`, `storage_<c>_change_from_<origin>_t` | the storage stock's emissions at the start and end, and their change by origin |
-| `excess_<c>_t`, `unattributed_<c>_t` | emissions in the reference bus's excess slack (when the reference zone is in New York), and in hours with no supply |
-| `conservation_residual_<c>_t` | New York's emissions plus the imported emissions, less consumption, exports, excess, unattributed emissions and the change in the stock; close to 0 |
-| `max_balance_residual_mw`, `max_storage_energy_residual_mwh` | the largest hourly imbalance of New York's pool, and of a stock's energy against its charging and discharging |
-
-`co2_hourly.csv` has one row per hour. Its `<c>` columns cover `fossil_co2`, `ch4` and `n2o`, with `biogenic_co2`
-when `zonal.nc` has `co2_biogenic_t` and the upstream gases when `--upstream` gives them factors:
-
-| Columns | Meaning |
-|---|---|
-| `DateTime` | the hour |
-| `ny_served_load_mw` | New York's served load |
-| `ny_import_<partner>_mw`, `ny_export_<partner>_mw` | New York's imports from and exports to each partner |
-| `ny_intensity_<c>_t_per_mwh` | the pool's intensity, x(t) |
-| `ny_consumption_<c>_t`, `ny_consumption_<c>_from_<origin>_t` | emissions embodied in the hour's served load, in all and by origin |
-| `intensity_<c>_<partner>_t_per_mwh` | each partner's intensity |
-| `ny_storage_<c>_<type>_t` | each stock's emissions at the end of the hour |
-
-## hydrogen_balance.csv
-
-The run does not write this file, so it does not change the results schema either.
-`julia --project=. scripts/hydrogen_balance.jl <year folder> ...` reads a year's `zonal.nc` and writes
-`hydrogen_balance.csv` beside it, using `ACORN.hydrogen_balance` (`src/queries/hydrogen_balance.jl`). It compares the
-hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
-burned: the shortfall is the hydrogen New York would buy, and the surplus is what it could spare for other uses, such
-as heating or transport. The query does not rerun the model. It assumes that electrolyzers taking only energy the run
-curtailed would leave the run's dispatch and prices as they are, and that they could take curtailed energy anywhere in
-their zone.
-
-Each New York zone is a pool, and so is New York as a whole ("NY"), as if hydrogen made in one zone could be used in
-any other without cost or loss. In each hour and zone, electrolysis takes the zone's curtailed energy of the chosen
-types, up to the zone's electrolyzer capacity when `--electrolyzers` gives a table of them. The script takes these
-options:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--kwh-per-kg` | 55 | electricity per kg of hydrogen, in kWh: the 2022 status of a PEM (proton exchange membrane) electrolysis system's energy use in the U.S. Department of Energy's technical targets for PEM electrolysis; the 2026 target is 51 kWh/kg and the ultimate target 46 |
-| `--lhv` | off | count hydrogen at its lower heating value, 51,585 Btu/lb, instead of its higher heating value, 61,013 Btu/lb (both from the Department of Energy's Alternative Fuels Data Center) |
-| `--types` | `wind_onshore,wind_offshore,solar_upv` | the types whose curtailment counts: any of New York's curtailable types (`curtailed_mw` in `zonal.nc`, above) |
-| `--electrolyzers` | none | a CSV with columns `zone` and `mw`, each New York zone's electrolyzer capacity; a zone it leaves out has none, and without the file every curtailed MWh counts |
-
-`fuel_mmbtu` in `zonal.nc` comes from the units' heat rates (above). It is at the higher heating value if
-`heat_rate_basis` gives the basis of those heat rates (`docs/options.md`): `"hhv"` takes them as higher heating value
-rates, and `"lhv"` converts them from the lower heating value. The default counts hydrogen at its higher heating value
-to match. With `--lhv`, the same kilograms count as 15% fewer MMBtu, which suits a run made with `"hhv"` whose heat
-rates are in fact lower heating value rates. With the defaults, each MWh that electrolysis uses makes 18.2 kg of
-hydrogen, or 2.45 MMBtu at the higher heating value. To convert the MMBtu columns to kg, divide them by 0.1345 MMBtu/kg
-at the higher heating value or 0.1137 MMBtu/kg at the lower.
-
-The file has one row per pool (the zones in `zonal.nc`'s order, then "NY") and period (each month, by the timestamps
-in `zonal.nc`, then the year). Months the run did not simulate have rows of 0.
-
-| Columns | Meaning |
-|---|---|
-| `pool`, `period` | the zone or "NY"; the month ("Jan" to "Dec") or "year" |
-| `curtailed_mwh` | the curtailed energy of the chosen types |
-| `electrolysis_mwh`, `electrolysis_peak_mw` | the part of it electrolysis uses, which is the electrolyzers' electricity demand, and its largest hourly value. Without `--electrolyzers`, a zone's peak is the capacity that would use every curtailed MWh of the period; New York's is the largest hourly sum over its zones, which is less than the zones' peaks added together when they fall in different hours |
-| `production_mmbtu` | the hydrogen made |
-| `use_mmbtu` | the hydrogen the pool's units burned: `fuel_mmbtu` of the fuel "hydrogen", and 0 with `hydrogen_fuel: "rng"` |
-| `shortfall_no_storage_mmbtu`, `surplus_no_storage_mmbtu` | use beyond production and production beyond use, summed hour by hour, as if no hydrogen could be stored |
-| `shortfall_with_storage_mmbtu`, `surplus_with_storage_mmbtu` | the same over the period's totals, as if hydrogen made in any hour of the period could be stored without loss for any other hour of it |
-
-With any storage that holds hydrogen only within the period, the shortfall and surplus would fall between the two
-pairs. The script prints New York's row for the year.
-
-## security_margin.csv
-
-The run does not write this file, so it does not change the results schema either.
-
-`julia --project=. scripts/transmission_security_margin.jl <year folder> ...` reads a year's `zonal.nc`,
-`unit_summary.csv`, `ties.csv` and, with `neighbors: "nodes"`, `neighbor_ties.csv` and `branches.csv`, and writes
-`security_margin.csv` (or `security_margin_nyiso.csv`, below) beside them, using `ACORN.transmission_security_margin`
-and `ACORN.security_margin_summary` (`src/queries/transmission_security_margin.jl`). It gives New York City's hourly
-N-1-1-0 transmission security margin by the method NYISO uses in its Reliability Needs Assessments and Short-Term
-Assessments of Reliability. N-1-1-0 means two contingencies, one after the other, and a return to normal limits after
-the second; requirement R1 of rule G.1 of the New York State Reliability Council reads "Certain areas of the Con Edison
-system shall be designed and operated for the occurrence of a second contingency."
-
-The margin is the AC import limit into the city after the two losses, less the sources lost with them (NYISO's loss of
-source), plus the city's own resources and its imports from outside New York, less its load. A negative margin is a
-deficiency: after the two losses, the city would need that many more MW of resources, or would have to shed that much
-load. NYISO holds most of its margin's values at the peak hour's. The query does not rerun the model: it takes the
-run's load, its available wind, solar and hydro power, and, without `--nyiso`, its imports and its stored energy hour
-by hour, and counts the thermal units at their Pmax derated by a forced outage rate, whatever the run dispatched.
-
-In each hour, the margin is the smallest of the contingency pairs' margins, as NYISO uses the most limiting pair. The
-pairs for New York City (`ACORN.NYC_CONTINGENCIES`) come from NYISO's 2026 Reliability Needs Assessment, for its
-planned system of 2030 to 2036, and from its 2026 second-quarter Short-Term Assessment of Reliability, for the system
-without CHPE:
-
-| Pair | Import limit, summer / winter (MW) | Lost unit, summer / winter (MW) | Lost imports |
-|---|---|---|---|
-| CHPE, then Ravenswood 3 | 4,814 / 4,814 | 988 / 977 | the Source `HQ_J` (CHPE), at its hourly import |
-| Ravenswood 3, then Mott Haven-Rainey (Q12) in summer or Dunwoodie-Mott Haven (72) in winter | 3,889 / 3,864 | 988 / 977 | none |
-
-Each import limit is NYISO's "Total J AC Import": its "I+K to J" limit after the pair plus its line "ABC PARs to J",
--11 MW. NYISO gives no winter limit for the CHPE pair, since it schedules CHPE at 0 MW in winter; ACORN uses the summer
-limit in winter as well, which overstates this pair's winter margin if the winter limit is lower. The summer limit of
-the second pair is for the system without CHPE, and ACORN applies it in every summer hour, including the hours when
-CHPE imports. ACORN's units are GenX's clusters, and a cluster may hold several units, so the query cannot find the
-largest single unit in the city. It warns when a thermal cluster there has a Pmax above the pairs' smallest lost unit,
-since a single unit that large would be a larger loss than the pairs assume. The summer period is May to October,
-NYISO's summer capability period, and the winter period November to April.
-
-The imports from outside New York are the run's: CHPE (the Source `HQ_J`), HTP and VFT, the city's only such ties in
-ACORN's network. The ABC lines are not modeled, so their -11 MW enters only through the import limit. After a pair's
-lost imports, what remains counts as 0 if it is a net export, assuming that exports could be cut after the two losses,
-as NYISO allows HVDC and phase angle regulator control between contingencies. NYISO counts its net ICAP external
-imports instead, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter, when it schedules CHPE at 0 MW.
-
-Storage counts as in NYISO's method except for its starting energy: it does not discharge until the margin is
-negative, and through each run of negative hours it discharges the smaller of its power and the deficit until it is
-empty. NYISO starts storage full on the peak day; ACORN starts each run of negative hours with the energy the run had
-stored at the end of the hour before.
-
-With `--nyiso`, the script counts imports and storage as NYISO does, and writes `security_margin_nyiso.csv` (and,
-with `--hourly`, `security_margin_nyiso_hourly.csv`), so that both versions can sit in the year's folder. The imports
-are NYISO's in every hour of a season, and the CHPE pair loses CHPE's 1,250 MW in summer and nothing in winter.
-Storage is full at the start of each day and does not recharge during the day, as on NYISO's peak day; full is, for
-each storage type, the most energy the run stored in the city, which is that type's energy capacity if the run filled
-it at some hour. `--nyiso` works with the pairs for New York City only; for other pairs,
-`ACORN.transmission_security_margin` takes `imports`, `fixed_imports_mw`, `storage_start` and each pair's
-`fixed_lost_import_mw`.
-
-The script takes these options:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--zones` | `J` | the zones of the locality, the area whose margin is computed, separated by commas (NYISO's New York City locality is Zone J) |
-| `--contingencies` | the pairs for New York City | a CSV of pairs, with columns `name`, `import_limit_summer_mw`, `import_limit_winter_mw`, `lost_unit_summer_mw`, `lost_unit_winter_mw` and `lost_imports` (Source names as in `external_interconnects.csv`, or tie names as in `neighbor_ties.csv`, separated by semicolons, each landing in the zones); needed for zones other than J |
-| `--eford` | `0.07,0.06` | the thermal units' forced outage rate (EFORd) in summer and winter: NYISO's EFORd derate for Zone J in 2030 as a share of its line "J Generation" in the 2026 Reliability Needs Assessment, 647 of 9,015 MW in summer and 535 of 9,192 MW in winter. That line includes wind and solar capacity, so the thermal units' own rate is somewhat higher |
-| `--unavailable` | `0,0` | thermal capacity unavailable as well, in MW, in summer and winter, such as the gas-only units without a firm gas contract that NYISO counts as unavailable in winter (1,650 MW in Zone J from 2030 in the 2026 Reliability Needs Assessment) |
-| `--flexible-demand` | off | take the load after flexible demand moves it, `load_after_flex_mw`, in place of `load_mw` |
-| `--nyiso` | off | count NYISO's fixed imports into the city and start storage full each day (above), and write `security_margin_nyiso.csv` |
-| `--hourly` | off | also write the hourly margin as `security_margin_hourly.csv`, with the columns of `ACORN.transmission_security_margin` |
-| `--days` | 5 | the number of days with the lowest margin to print |
-
-The file has one row for each season and one for the year:
-
-| Columns | Meaning |
-|---|---|
-| `period` | "summer", "winter" or "year" |
-| `hours` | the number of the period's hours in the run |
-| `negative_hours_no_storage`, `negative_hours` | the number of hours with a negative margin, without and with storage |
-| `deficit_mwh` | the negative margin with storage, summed over the hours |
-| `longest_run_h` | the longest run of consecutive negative hours with storage |
-| `min_margin_no_storage_mw`, `min_margin_no_storage_time` | the smallest margin without storage, and its hour |
-| `min_margin_mw`, `min_margin_time`, `limiting_pair` | the smallest margin with storage, its hour, and the pair that sets it; when storage covers every deficit of the period, the smallest margin is 0, at the first hour it covers |
-
-The script prints the year's row and the days with the lowest margin, each with its lowest margin without storage.
-Days that tie, such as days when storage covers every deficit and the margin with storage is 0, are listed in order of
-their margin without storage.
-
-## Interface limits during shedding
-
-`ACORN.limits_in_shedding(<year folder>)` (`src/queries/limits_in_shedding.jl`) counts, for each interface and each of
-its two directions, the hours the flow is at the limit, and how many of those are hours in which New York sheds load.
-With `zones=["A", "B", "C"]`, it counts the shedding of those zones only. The run needs `zonal_shedding: true`: without
-it, unserved load falls to the PTDF reference bus, which the function does not count, and it warns when there is any.
-
-After the interfaces of `interfaces.csv`, the function lists limits on imports: each link to a modeled neighbor, and
-each line that has a rating, at the rating in `neighbor_ties.csv`; and each Source, at its import cap in `ties.csv`. The
-lines to modeled neighbors have no ratings of their own, and their limits are the `IF_<name>_tie` interfaces; only
-results from ACORN 1.3 or earlier can have rated lines. A line that `interfaces.csv` limits as `BR_<branch>` is listed
-under both names. A Source is at its cap in any hour when the cap is 0, and in every hour when it has a schedule
-(`source_schedules: "fixed"`). The columns are:
-
-| Column | Meaning |
-|---|---|
-| `interface` | the interface, line, link or Source |
-| `zone_pairs` | the zones its branches join, in its direction (`E-F+E-G`); empty for the interfaces of a run without `price_duals`. For a Source, its zone |
-| `side` | `upper` for flow in that direction, `lower` for flow against it. Imports are `upper` |
-| `mean_limit_mw` | the limit, averaged over the hours that have one; negative for `lower`. A side with no limit has no row, except with `transmission_ratings: "dynamic"`, whose hourly ratios scale the 9999 MW that stands for no limit |
-| `hours_at_limit` | hours the flow is within 1 MW of the limit, or past it |
-| `shedding_hours` | hours in which the zones shed more than 0.01 MW, the same in every row |
-| `shedding_hours_at_limit` | hours at the limit in which the zones shed load |
-| `shed_mwh_at_limit`, `share_of_shed_mwh` | the energy the zones shed in those hours, and its share of all the energy they shed (NaN when they shed none) |
-
-An interface can be at its limit during shedding without causing it: when all of New York is short, a higher limit may
-only move the shedding to another zone. In a run with `price_duals`, compare the prices (`lmp_usd_per_mwh` in
-`zonal.nc`) of the zones at the interface's two ends. Equal prices mean that a slightly higher limit would not have
-lowered the cost. Different prices mean that something separates the zones, but it may be another limit, such as that of
-an overlapping interface, or `tie_hurdle` at a border.
-
-## Comparing two runs
-
-`ACORN.compare_results(<year folder a>, <year folder b>)` compares two runs of the same hours. It returns a row for each
-`quantity` and `item`, with the runs' values in `a` and `b` and the difference, `b` less `a`, in `change`. The
-quantities are:
-
-- `unserved_mwh`: load shed in New York (`NY`), in each zone and in each modeled neighbor, and the unserved load at the
-  PTDF reference bus, which is where a run without `zonal_shedding` puts it;
-- `shedding_hours`: New York's hours with shedding, not counting the reference bus;
-- `net_import_mwh`: New York's net imports from each modeled neighbor, and from all the Sources together;
-- `generation_mwh`: New York's generation by type;
-- `co2_t`: New York's fossil CO2;
-- `limit_mw`, `hours_at_limit` and `shedding_hours_at_limit`: for each interface limit, as in the table above.
-
-For an item that only one run has, the other's generation and hours at a limit are 0, and any other value is NaN. A
-lower limit is negative, so a negative `change` in it means a looser limit. The function does not compare the runs'
-options or input tables, so check those before naming a cause. It warns when the two runs simulate different years,
-since every run's hours are stamped 2019.
-
-`julia --project=. scripts/compare_results.jl [--out <file.csv>] <results a> <results b>` prints this table without the
-items that are 0 in both runs. Given two folders that hold year folders, such as two batches, it compares the years that
-both have at the same path within them and prints the averages, each over the pairs of year folders in which either run
-has the item. If any year folder in a batch has a `DONE` file, the script uses only that batch's folders that have one,
-and it prints how many folders had no match. `--out` writes the table for every pair of year folders, before averaging,
-with the path in the column `run`.
-
-## price_summary.csv and penalty_hours.csv
-
-The run does not write these files, so they do not change the results schema either.
-`julia --project=. scripts/price_summary.jl <year folder> ...` reads a year's `zonal.nc`, from a run made with
-`price_duals`, and writes `price_summary.csv` beside it, using `ACORN.price_summary` (`src/queries/price_summary.jl`).
-With `--hours` it also writes `penalty_hours.csv`, using `ACORN.penalty_hours`. `price_summary.csv` gives each zone's
-prices by month and for the year without the hours in which a penalty may set them.
-
-A price set by shedding or a slack penalty is not a market price. While a `Shed_` unit sheds load, the price at its
-bus is `load_shed_penalty`, and through the system balance and the binding limits the penalty raises the prices of
-other buses too (above). It also raises prices in hours when no penalty is in use: storage's state of charge and
-flexible demand's backlog link the hours of one optimization, which looks `horizon` hours ahead, so a penalty in one
-hour enters the prices of the others. We ran ACORN 1.0.0 on weather year 1994 with the least-cost portfolios of four
-GenX cases, modeled neighbors, flexible demand, hard limits on the interfaces inside New York, and 5,000 $/MWh for
-`load_shed_penalty` and `interface_penalty` (the import corridors' slack). Flagging only the hours with a penalty in
-use left between 4 and 94 hours of the year, depending on the portfolio, in which a New York zone's price was above
-1,000 $/MWh and no reserve was short. All but 3 of those hours were within 24 hours before or after an hour with
-shedding, and in every one New York's flexible demand was moving load.
-
-An hour is flagged when either of these holds:
-
-- a penalty is in use: New York's shedding, the modeled neighbors' shedding, the interfaces' slack or the reference
-  bus's slack, each summed over its zones or interfaces where it has them, is above 0.01 MW;
-- a zone's price, in New York or a modeled neighbor, is above the threshold, 1,000 $/MWh by default.
-
-The threshold is PowerSimulations' penalty on a reserve shortfall with `base_power` 100, lower than the other
-penalties in those runs, and FERC Order No. 831's (2016) cap on offers whose costs are not verified. In those runs the
-costliest unit type was a modeled neighbor's hydrogen units, at 781 $/MWh averaged over a zone's units, so a price
-above the threshold came from a penalty or from congestion, which can raise a bus's price above every unit's cost. The
-test cannot tell the two apart, so it also flags an hour whose price congestion alone raised above the threshold. The
-script warns when a run has a unit type whose cost per MWh in some hour exceeds the threshold; the cost is an average
-over a zone's units of the type, so the warning can miss a costlier unit. The threshold and the cap act on high prices
-only, so a price that a penalty pushed below zero in an hour without a penalty in use is kept.
-
-A reserve shortfall is counted but is not a test of its own: an hour with one is flagged when a penalty is in use or
-its price passes the threshold. In those runs every hour with a reserve shortfall was flagged, so
-`--exclude-reserve-shortfall` changed nothing.
-
-The script takes these options:
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--threshold` | 1000 | the price, in $/MWh, above which an hour is flagged; `inf` flags by penalties alone |
-| `--cap` | 1000 | the price, in $/MWh, at which each zone's price is capped for `capped_load_weighted_usd_per_mwh`; `none` leaves that column NaN |
-| `--exclude-reserve-shortfall` | off | leave the hours with a reserve shortfall out of the prices too |
-| `--hours` | off | also write `penalty_hours.csv` |
-
-`price_summary.csv` has one row per zone (the zones in `zonal.nc`'s order, the modeled neighbors included, then "NY")
-and period (each month, by the 2019 timestamps in `zonal.nc`, which are UTC, then the year). The prices are
-`lmp_usd_per_mwh`, each zone's mean of its buses' prices weighted by their load before flexible demand moves any; the
-means over hours are weighted by `load_after_flex_mw`. New York's price in an hour is the mean of its zones' prices
-weighted by their loads (the unweighted mean in an hour when they have no load), and its weight is their summed load.
-The weights include load that is shed, so the means over all hours count shed load as if it were consumed. A mean is
-NaN when no hour is kept or the weights sum to 0, so months the run did not simulate have counts of 0 and NaN prices.
-
-| Columns | Meaning |
-|---|---|
-| `zone`, `period` | the zone or "NY"; the month ("Jan" to "Dec") or "year" |
-| `hours`, `flagged_hours`, `reserve_shortfall_hours` | the period's hours, and those flagged or with a reserve shortfall |
-| `mean_usd_per_mwh`, `load_weighted_usd_per_mwh`, `max_usd_per_mwh` | the mean, the load-weighted mean and the highest price over the hours that are kept: those not flagged, and with `--exclude-reserve-shortfall` those without a reserve shortfall |
-| `raw_load_weighted_usd_per_mwh` | the load-weighted mean over all the period's hours, with the prices as the run wrote them |
-| `capped_load_weighted_usd_per_mwh` | the same with each zone's price capped at `--cap`, for costs or revenues that need every hour |
-
-`penalty_hours.csv` has one row per hour:
-
-| Columns | Meaning |
-|---|---|
-| `time` | the hour, by the timestamps in `zonal.nc` |
-| `ny_unserved_mw`, `neighbor_unserved_mw` | load shed in New York's zones and in the modeled neighbors' |
-| `interface_slack_mw` | `interface_slack_up_mw` plus `interface_slack_down_mw`, summed over the interfaces |
-| `reference_slack_mw` | `reference_bus_unserved_mw` plus `reference_bus_excess_mw` |
-| `reserve_shortfall_mw` | `reserve_shortfall_mw` summed over the reserves |
-| `max_lmp_usd_per_mwh` | the highest zonal price |
-| `penalty_in_use`, `above_threshold`, `reserve_shortfall`, `flagged` | whether a penalty is in use, the highest price is above the threshold, a reserve is short, and the hour is flagged (the first or the second) |
-
-For each year folder, the script prints the number of flagged hours and New York's load-weighted price for the year
-three ways: without the flagged hours, over all hours as written, and capped.
-
-## Changes
-
-Version 5 adds the option `hydrogen_fuel`. `zonal.nc` gains `co2_biogenic_t`, and `co2_by_unit.csv` and
-`unit_summary.csv` gain a `co2_biogenic_t` column; `co2_t` and `co2_hourly_by_zone.csv` hold fossil CO2 only. With
-`hydrogen_fuel: "rng"`, New York's hydrogen units' fuel is `rng` and their CO2 is biogenic. With the default,
-`"hydrogen"`, the new variable and columns are 0 and the other outputs are as in version 4. `scripts/compare_runs.py`
-counts the units with fuel `rng` as hydrogen units, labels its CO2 row fossil CO2, and adds a biogenic CO2 row for
-results that have it.
-
-Version 4 moves the ratings in the network data from the branches to interfaces of their own when
-`transmission_ratings` is `"static"`, `branch_flow_limits` is `"auto"` and `price_duals` is false. `BR_<branch>`
-limits a rated branch's flow to plus or minus its rating, without slack, as the branch's own limits did. Parallel
-circuits rated in the network data (none in `test_run`) get one interface, named after the first circuit, that
-limits their summed flow to the lowest of their ratings, as PowerSimulations 0.33.5 limits their merged flow. The
-branches are built unrated, so none has flow limits (`StaticBranchUnbounded`). The `BR_` interfaces appear in
-`interfaces.csv` and in `zonal.nc`'s `interface` dimension like the others, and `interfaces.csv`'s new `kind` column
-and `zonal.nc`'s `interface_kind` mark them: a count or sum over all of `interfaces.csv`'s rows now includes them
-unless it selects the rows whose `kind` is `interface`. `branches.csv` keeps the ratings and their hours at the
-limit. `timing.json`'s options gain `branch_rating_interfaces`. A run with `transmission_ratings: "dynamic"`,
-`price_duals` or `branch_flow_limits: "always"` builds the branches' limits as before. Version 4 also adds
-`monitored_branches`: with `"limited"`, the default, `results.nc`'s branch flows cover the monitored branches only,
-`branch_flows.csv` still has every branch, and `timing.json`'s options gain `monitored_branches` and
-`monitored_branch_count`. The other files are unchanged.
-
-Version 3 adds `zonal.nc` and `unit_summary.csv` to every run and writes `results.nc` only with `results_detail:
-"full"`; version 2 wrote `results.nc` in every run. `timing.json`'s options gain `results_detail`. `interfaces.csv`'s
-`slack_up_mw` and `slack_down_mw`, which earlier versions wrote as 0 in every hour, now hold the slacks, and its
-`flow_mw` is the directed sum of the interface's branch flows: earlier versions wrote PowerSimulations'
-`InterfaceTotalFlow`, which adds the up slack and subtracts the down slack (the values version 3 writes in `slack_up_mw`
-and `slack_down_mw`), so it stayed within the limits even when the branch flows passed them. `zone_flows.csv` now counts
-merged parallel circuits between zones, which changes its values only for a network where such a circuit joins two zones
-(none in `test_run`). The other files are unchanged. `scripts/compare_runs.py` reads New York's hydrogen generation from
-`co2_by_unit.csv` and its peak from `zonal.nc`, and `scripts/plot_zone_flows.py` reads New York's load from `zonal.nc`;
-both still read the results of earlier versions. `scripts/nodal_prices.py` reads the duals from `results.nc`, so it
-needs a run with `results_detail: "full"`.
-
-Version 2 writes PowerSimulations' tables to `results.nc`. Version 1 wrote them as CSV files, `<key>_UC.csv`, in long
-form (`DateTime`, `name`, `value`), and a batch job packed them into `results.nc`.
-
-Version 1 replaced `runs/<run>/output/<year>/<run>_<year>/results/`, to which PowerSimulations added `-2`, `-3`, ...
-when a year was run again.
+| lambda | the shadow price of the system balance |
+| mu | the shadow prices of the line limits, upper and lower |
+| nu | the shadow prices of the interface limits |
+| d_il | the direction of line l in interface i |
+| eta_g | with `tie_hurdle`, the shadow price of the cost's constraint for neighbor g |
+| d_gl | the direction of g's border line l into New York |
+| PTDF_lb | the change in line l's flow when 1 MW is injected at bus b and taken out at the reference bus (`ptdf.csv`) |
+| base_power | the option `base_power` |
+
+`bus_lmps` in `src/zonal_results.jl` and `scripts/nodal_prices.py` compute it the same way.
+[The design note](design/outputs.md) derives the formula and its signs.
+
+Two things to know when you use the prices:
+
+- The shadow prices come from the linear problem with the integer variables fixed at their solution values.
+
+- With `tie_hurdle`, the prices on the two sides of a border differ by the hurdle while the net flow across it is
+  not 0.
+
+Penalties enter the prices:
+
+- While a flow exceeds an interface limit, the interface's term in a bus's price is the penalty for exceeding it
+  times the bus's sum_(l in i) d_il PTDF_lb, with the sign of the limit that binds. Only
+  [`internal_interface_slack: true`](options.md#internal_interface_slack) lets a flow exceed a limit. The penalty is
+  `interface_penalty`, or `load_shed_penalty` / `base_power` $/MWh without that key.
+- While a `Shed_` unit sheds part of its bus's load, the price at that bus is `load_shed_penalty`.
+- While there is a shortfall or an excess at the reference bus, lambda is PowerSimulations' cost of it.
+
+Negative prices occur when more load would lower the cost, for instance when a binding limit forces output that has
+nowhere else to go. `scripts/price_summary.jl` summarizes prices without the hours in which a penalty may set them
+([Analysis scripts](analysis.md)).
+
+## Batch jobs
+
+A batch job also writes `job.json`, `log.txt.gz`, and `DONE` or `FAILED` to its folder
+([Batch runs](../batch/README.md)). It gzips the CSV files larger than 5 MB, and with `PACK_FLOAT32=1` it stores
+`results.nc`'s tables as 32-bit floats.

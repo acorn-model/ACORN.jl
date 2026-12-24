@@ -1,6 +1,6 @@
 # Compares the hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen
 # New York's units burned, from a results folder's zonal.nc, by zone and statewide, by month and for the year
-# (hydrogen_balance). scripts/hydrogen_balance.jl writes the table as hydrogen_balance.csv (docs/outputs.md).
+# (hydrogen_balance). scripts/hydrogen_balance.jl writes the table as hydrogen_balance.csv (docs/analysis.md).
 
 const LB_PER_KG = 2.20462262
 
@@ -19,7 +19,7 @@ const ELECTROLYSIS_KWH_PER_KG = 55.0
 """The curtailable types whose curtailed energy hydrogen_balance counts by default: wind and utility-scale solar."""
 const HYDROGEN_SOURCE_TYPES = ("wind_onshore", "wind_offshore", "solar_upv")
 
-# New York's curtailable types, whose curtailed_mw in zonal.nc is not NaN (docs/outputs.md); the neighbors' wind and
+# New York's curtailable types, whose curtailed_mw in zonal.nc is not NaN (docs/zonal.md); the neighbors' wind and
 # solar types are not in New York's zones
 const CURTAILABLE_TYPES = ("hydro", "wind_onshore", "wind_offshore", "solar_upv")
 

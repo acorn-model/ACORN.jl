@@ -171,7 +171,7 @@ docstrings.
 - [docs/outputs.md](docs/outputs.md): the results files;
 - [docs/neighbors.md](docs/neighbors.md): the neighbors as load and generators, with the decisions behind them;
 - [batch/README.md](batch/README.md): batch runs on SLURM clusters and AWS Batch;
-- [docs/package.md](docs/package.md): design note on ACORN as a package that extends Sienna.
+- [docs/design/package.md](docs/design/package.md): design note on ACORN as a package that extends Sienna.
 
 ## Contribution Guidelines
 

@@ -1,7 +1,39 @@
 # Running ACORN
 
-This page covers the repository's layout, setting up and running a run, Windows, the analysis scripts and batch runs,
-and known issues.
+This page covers installation, setting up a run, running it from the shell or from Julia, Windows, and the analysis
+scripts. [Batch runs](../batch/README.md) covers many years on a cluster.
+
+## Install
+
+Install Julia 1.12. If you have a Gurobi license, save `gurobi.lic` in your home directory. Then:
+
+```
+git clone https://github.com/acorn-model/ACORN.jl.git
+cd ACORN.jl
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+uv sync   # only for the Python tools: preprocessing and analysis scripts
+```
+
+`Manifest.toml` locks every Julia package:
+
+| Package | Version |
+|---|---|
+| [PowerSystems.jl](https://github.com/Sienna-Platform/PowerSystems.jl) | 5.5.0 |
+| [PowerSimulations.jl](https://github.com/Sienna-Platform/PowerSimulations.jl) | 0.33.5 |
+| [HydroPowerSimulations.jl](https://github.com/Sienna-Platform/HydroPowerSimulations.jl) | 0.14.3 |
+| [StorageSystemsSimulations.jl](https://github.com/Sienna-Platform/StorageSystemsSimulations.jl) | 0.15.1 |
+| [Gurobi.jl](https://github.com/jump-dev/Gurobi.jl) (Gurobi 13.0.2) | 1.9.2 |
+| [HiGHS.jl](https://github.com/jump-dev/HiGHS.jl) | 1.22.2 |
+
+Gurobi needs a license; HiGHS needs none. The other tools:
+
+- The preprocessing and analysis scripts need Python 3.12 or later with [uv](https://docs.astral.sh/uv/). `uv.lock`
+  locks their packages.
+- The load model is the separate package [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl), installed on
+  its own. Its README shows how it writes ACORN's load files.
+
+The Julia tests are the scripts `tests/test_*.jl`, run one at a time (`julia --project=. tests/test_floors.jl`). The
+Python tests run with `uv run --with pytest pytest tests`.
 
 ## Repository layout
 
@@ -117,6 +149,9 @@ System needs them.
 model. They read the run's name and climate from `config.env`. The shell versions need `jq`, and the parallel one also
 needs GNU parallel. `scripts/run.jl` does the same work without these tools.
 
+The option `-GurobiThreads` of `run_simulation_parallel.ps1` has no effect: it sets the environment variable
+`GUROBI_THREADS`, which the model does not read.
+
 `ACORN.run_script(<simulation.json>, <year>)` runs the model script in the current session. It takes the folders from
 the environment variables that `config.env` sets.
 
@@ -125,28 +160,6 @@ the environment variables that `config.env` sets.
 `scripts/run.jl` needs only Julia, so the same commands apply. On Windows the model also needs the package
 `MbedTLS_jll`, which `Project.toml` lists and `instantiate` installs.
 
-## Analysis scripts and batch runs
+## Analysis scripts
 
-`scripts/plot_zone_flows.py` draws a week of zone-to-zone flows. For comparing results folders,
-`scripts/compare_runs.py` gives yearly totals side by side, `scripts/shed_compare.py` lists shedding events by zone
-and the interfaces at a limit during shedding, and `scripts/pockets.py` finds the groups of zones that binding limits
-(interfaces and branch ratings) cut off from each other. `scripts/compare_results.jl` compares two runs, or the runs
-that two batches share, with the change in each total and the hours each interface is at its limits (`docs/outputs.md`);
-it counts a flow as at its limit within 1 MW, and `shed_compare.py` within 0.1%. `scripts/co2_attribution.jl` splits
-the emissions embodied in New York's consumption, at average intensities, between New York's own units and its imports,
-gives New York's emissions under several accounting conventions, and writes `co2_summary.csv`, `co2_hourly.csv` and
-`co2_accounting.csv` beside a year's `zonal.nc` (`docs/outputs.md`). `scripts/hydrogen_balance.jl` compares the
-hydrogen that electrolysis of New York's curtailed wind and solar energy could make with the hydrogen New York's units
-burned, by zone and month, and writes `hydrogen_balance.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
-`scripts/transmission_security_margin.jl` computes New York City's hourly N-1-1-0 transmission security margin by
-NYISO's method, and writes its negative hours by season to `security_margin.csv` beside a year's `zonal.nc`
-(`docs/outputs.md`). `scripts/price_summary.jl` summarizes each zone's prices, by month and for the year, without the
-hours in which a penalty may set them, and writes `price_summary.csv` beside a year's `zonal.nc` (`docs/outputs.md`).
-Each script's docstring or header gives its usage.
-
-`batch/` runs sets of jobs on SLURM clusters and AWS Batch (see `batch/README.md`).
-
-## Known issues
-
-- The `-GurobiThreads` option of `run_simulation_parallel.ps1` sets the environment variable `GUROBI_THREADS`, which
-  `src/FULL_SIMULATION.jl` does not read, so it does not change Gurobi's threads.
+[Analysis scripts](analysis.md) lists the scripts that read the results.

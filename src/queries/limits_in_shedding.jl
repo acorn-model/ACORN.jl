@@ -1,6 +1,6 @@
 # Counts the hours each interface and import is at its limit while New York sheds load (limits_in_shedding), and sets
 # two runs' totals side by side (compare_results), from results folders. scripts/compare_results.jl runs
-# compare_results on two year folders or on those that two batches have in common (docs/outputs.md).
+# compare_results on two year folders or on those that two batches have in common (docs/analysis.md).
 
 """How close an interface's flow must be to its limit, in MW, to count as at the limit: 1, well above the solver's
 tolerance and small beside the interfaces' limits. A Source whose cap is 0 is at it in every such hour."""

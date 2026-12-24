@@ -5,7 +5,7 @@
 #     julia --project=. scripts/co2_attribution.jl [--upstream <csv>] <year folder> [...]
 #
 # Each year folder holds zonal.nc. --upstream gives upstream emission factors by fuel (none without it).
-# docs/outputs.md describes the files. The script prints the first convention, "study".
+# docs/analysis.md describes the files. The script prints the first convention, "study".
 import ACORN
 import CSV
 

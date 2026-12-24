@@ -9,7 +9,7 @@
 # Each year folder holds zonal.nc from a run made with price_duals. --threshold is the price above which an hour is
 # flagged (default 1000; inf flags by penalties alone); --cap is the price at which each zone's price is capped in
 # capped_load_weighted_usd_per_mwh (default 1000; none leaves that column NaN); --exclude-reserve-shortfall leaves the
-# hours with a reserve shortfall out of the prices too. docs/outputs.md describes both files.
+# hours with a reserve shortfall out of the prices too. docs/analysis.md describes both files.
 import ACORN
 import CSV
 

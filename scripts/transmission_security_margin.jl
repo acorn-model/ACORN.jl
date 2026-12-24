@@ -15,7 +15,7 @@
 # units' forced outage rate in summer and winter (default 0.07,0.06); --unavailable is the thermal capacity unavailable
 # as well, in MW (default 0,0); --flexible-demand takes the load after flexible demand moves it; --nyiso counts NYISO's
 # fixed imports into the city instead of the run's and starts storage full each day, as NYISO does on its peak day
-# (with the pairs for New York City only); --days is the number of days to print (default 5). docs/outputs.md
+# (with the pairs for New York City only); --days is the number of days to print (default 5). docs/analysis.md
 # describes the files.
 import ACORN
 import CSV

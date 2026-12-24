@@ -11,7 +11,7 @@ York City's hourly N-1-1-0 transmission security margin by NYISO's method (`tran
 each zone's prices without the hours in which a penalty may set them (`penalty_hours`, `price_summary`), count the
 hours each interface is at its limits while New York sheds load (`limits_in_shedding`), and set two runs' totals side
 by side (`compare_results`).
-docs/package.md sets the order in which the script's parts become the package's functions.
+docs/design/package.md sets the order in which the script's parts become the package's functions.
 """
 module ACORN
 
