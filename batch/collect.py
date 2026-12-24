@@ -8,8 +8,8 @@ Usage: python batch/collect.py --manifest <manifest.csv> --results <RESULTS_ROOT
 
 Prints the counts, the first error line of each failed job (the first 20), and the indices to resubmit, for
 batch/slurm/submit.sh <site> <manifest> --array=<ranges>. Run it after the batch has finished: jobs still running
-count as not finished. With --table, writes one row per finished job (objective, steps, unserved energy by zone,
-minutes).
+count as not finished. With --table, writes one row per finished job (objective, steps, minutes, unserved energy in
+total and by zone, and generation beyond load at the reference bus).
 """
 import argparse
 import csv
@@ -33,6 +33,17 @@ def ranges(indices):
     return ",".join(out)
 
 
+def split_unserved(unserved_mwh):
+    """The unserved energy by zone and the excess generation (MWh) of a DONE file's `unserved_mwh`.
+
+    unserved_summary.csv, which `unserved_mwh` comes from, also has a row for generation beyond load at the reference
+    bus. That is the opposite of unserved energy, so it is kept out of the total.
+    """
+    by_zone = dict(unserved_mwh)
+    excess = by_zone.pop("reference_bus_excess_mw", 0.0)
+    return by_zone, excess
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", required=True)
@@ -49,11 +60,12 @@ def main(argv=None):
         if fs.exists(f"{d}/DONE"):
             done.append(i)
             s = json.loads(fs.cat(f"{d}/DONE") or b"{}")
+            unserved, excess = split_unserved(s.get("unserved_mwh", {}))
             table.append(dict(index=i, run=r["run"], variant=r["variant"], climate=r["climate"], year=r["year"],
                               objective=s.get("objective"), steps=s.get("steps"),
                               steps_not_optimal=s.get("steps_not_optimal"), execute_min=s.get("execute_min"),
-                              unserved_mwh=sum(s.get("unserved_mwh", {}).values()),
-                              unserved_by_zone=json.dumps(s.get("unserved_mwh", {}))))
+                              unserved_mwh=sum(unserved.values()), unserved_by_zone=json.dumps(unserved),
+                              excess_mwh=excess))
         elif fs.exists(f"{d}/FAILED"):
             failed.append((i, fs.cat(f"{d}/FAILED").decode(errors="replace").splitlines()[:1]))
         else:

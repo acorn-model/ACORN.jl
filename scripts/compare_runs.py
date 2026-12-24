@@ -3,15 +3,15 @@
 Usage: uv run python scripts/compare_runs.py label=<results dir> [label=<results dir> ...]
 
 Rows: the number of steps, the objective summed over steps (each step's objective covers its whole horizon, so with a
-48 h horizon and a 24 h interval every hour is counted about twice), run time, steps not solved to optimality, shedding
-by zone, New York's hydrogen generation by zone (co2_by_unit.csv, the units whose type in unit_summary.csv is hydrogen)
-and its peak (zonal.nc, or for results written before schema version 3, the ThermalStandard units in results.nc whose
-names start with Hydrogen_), gas generation (New York's gas units, whichever fuel they burn), fossil CO2 and, for
-results with biogenic CO2 (schema version 5), biogenic CO2, imports and exports in total, imports per Source that
-imports, and the share curtailed by type. For a run with neighbors "nodes", the imports and exports include each
-region's hourly net flow into New York from neighbors.csv, and a row per region that imports; for PJM_East and PJM_Rest,
-a "PJM" row also gives the imports in their summed hourly net flow, which can be compared with the PJM row of a run from
-before PJM was split.
+48 h horizon and a 24 h interval every hour is counted about twice), run time, steps not solved to optimality,
+shedding by zone, generation beyond load at the reference bus (if there is any), New York's hydrogen generation by
+zone (co2_by_unit.csv, the units whose type in unit_summary.csv is hydrogen) and its peak (zonal.nc, or for results
+written before schema version 3, the ThermalStandard units in results.nc whose names start with Hydrogen_), gas
+generation (New York's gas units, whichever fuel they burn), fossil CO2 and, for results with biogenic CO2 (schema
+version 5), biogenic CO2, imports and exports in total, imports per Source that imports, and the share curtailed by
+type. For a run with neighbors "nodes", the imports and exports include each region's hourly net flow into New York
+from neighbors.csv, and a row per region that imports; for PJM_East and PJM_Rest, a "PJM" row also gives the imports
+in their summed hourly net flow, which can be compared with the PJM row of a run from before PJM was split.
 """
 import json
 import sys
@@ -47,9 +47,13 @@ def summary(R):
         s = st[term[0]].astype(str).str.strip()
         r["steps not optimal"] = int((~s.isin(["1", "OPTIMAL"])).sum())
     u = pd.read_csv(R / "unserved_summary.csv").set_index("zone")
+    excess = u.unserved_mwh.get("reference_bus_excess_mw", 0.0)     # the opposite of shedding, so not in its total
+    u = u.drop(index="reference_bus_excess_mw", errors="ignore")
     r["shed, MWh"] = u.unserved_mwh.sum()
     for z in u.index[u.unserved_mwh > 0]:
         r[f"shed {z}, MWh / h / peak MW"] = f"{u.unserved_mwh[z]:.0f} / {u.hours[z]} / {u.peak_mw[z]:.0f}"
+    if excess > 0:
+        r["excess generation, MWh"] = excess
     co2 = pd.read_csv(R / "co2_by_unit.csv")
     # The hydrogen units by their type, whatever they burn: with hydrogen_fuel "rng" their fuel is rng, as is that of
     # New York's gas units with ny_gas_fuel "rng"

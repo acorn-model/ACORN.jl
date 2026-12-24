@@ -109,6 +109,28 @@ def test_resubmit_ranges():
     assert collect.ranges([]) == ""
 
 
+def test_table_leaves_excess_generation_out_of_unserved_energy(tmp_path):
+    """In --table, generation beyond load at the reference bus is a column of its own, not unserved energy."""
+    import csv
+    collect = load("collect")
+    unserved = [{"J": 10.5, "reference_bus_unserved_mw": 2.0, "reference_bus_excess_mw": 100.0}, {"K": 3.0}, {}]
+    rows = [dict(run="r", variant="base", climate="h", year=y, out=f"r/{y}") for y in (1982, 1983, 1984)]
+    for row, by_zone in zip(rows, unserved):
+        (tmp_path / row["out"]).mkdir(parents=True)
+        (tmp_path / row["out"] / "DONE").write_text(json.dumps({"steps": 1, "unserved_mwh": by_zone}))
+    with open(tmp_path / "manifest.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    collect.main(["--manifest", str(tmp_path / "manifest.csv"), "--results", str(tmp_path),
+                  "--table", str(tmp_path / "table.csv")])
+    with open(tmp_path / "table.csv") as f:
+        table = list(csv.DictReader(f))
+    assert [float(r["unserved_mwh"]) for r in table] == [12.5, 3.0, 0.0]
+    assert [float(r["excess_mwh"]) for r in table] == [100.0, 0.0, 0.0]
+    assert json.loads(table[0]["unserved_by_zone"]) == {"J": 10.5, "reference_bus_unserved_mw": 2.0}
+
+
 def test_peak_memory_of_a_child_killed_by_sigkill():
     """child_peak_memory_gb still counts a child killed by SIGKILL, as Julia is when it exceeds its memory."""
     import subprocess
