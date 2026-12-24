@@ -83,16 +83,16 @@ The parts of Sienna that ACORN uses now or should adopt:
 Sienna does not do the following, so ACORN does:
 - Anything with weather or climate: capacity factors (through RenewableCF, which also reads TGW), load from
   temperature (through NYLoadModel), ratings from weather (where they are computed is an open decision), and thermal
-  units' forced outages and capacity from temperature (`thermal_derating` and `thermal_ratings`, in src/model/).
+  units' forced outages and capacity from temperature (`thermal_derating`, in src/model/).
 - Load at a bus as a sum of components, each scaled, net of distributed PV and small hydro by each bus's hourly share
   of its zone's load.
 - Thermal derating under dispatch. PowerSimulations limits a thermal unit's output by a `max_active_power` series only
   under fixed output and the unit commitment formulations. Its dispatch formulations (`ThermalStandardDispatch`,
   `ThermalCompactDispatch` and the generic dispatch constructors, which `basic_dispatch` uses) add no such limit, so a
   derating series would be ignored without an error.
-- For `thermal_derating` and `thermal_ratings`, which require it, `full_load_dispatch` adds the limit and a floor that
-  follows it. As in the commitment formulations, the limit applies to a unit's output plus its upward reserves, and
-  the floor to its output minus its downward reserves.
+- For `thermal_derating`, which requires it, `full_load_dispatch` adds the limit and a floor that follows it. As in the
+  commitment formulations, the limit applies to a unit's output plus its upward reserves, and the floor to its output
+  minus its downward reserves.
 - New York's rules: the map from zone and fuel to price column, the interconnect prices, CO2 factors, and the output
   files by zone, interface and tie.
 
@@ -156,8 +156,8 @@ or unit (capacity factors), as in the series files now. ACORN reads such tables 
 - HiGHS is a regular dependency too, as the default solver and the one the reference outputs use; Gurobi, which needs a
   license, is a weak dependency.
 - The line and interface ratings from weather are Python in `preprocessing/` now (`ratings.py`, `make_ratings.py`,
-  `weather/tgw.py`), checked by `tests/test_ratings.py`. Forced outages by temperature (`thermal_derating`) and the
-  loss of capacity in hot air (`thermal_ratings`) are in ACORN and share one `max_active_power` series.
+  `weather/tgw.py`), checked by `tests/test_ratings.py`. Forced outages by temperature and the loss of capacity in hot
+  air (`thermal_derating`) are in ACORN and share one `max_active_power` series.
   `preprocessing/thermal_derate.py`, an earlier design that also covers warm cooling water, isn't used.
 - Where the line and interface ratings will be computed is an open decision: in ACORN itself, or in a sibling climate
   package for interfaces, apart from RenewableCF and from the workflow that builds runs.
@@ -189,7 +189,7 @@ Steps 1 and 2 are done, and so is the thermal derating of step 10.
 9. Ratings from weather, in ACORN or in a sibling package (an open decision), checked against the Python code, which
    is then removed.
 10. Thermal derating, with a constraint for the dispatch formulations (off by default): forced outages by temperature
-    are written (`thermal_derating`), and so is capacity by temperature (`thermal_ratings`).
+    are written, and so is capacity by temperature (both in `thermal_derating`).
 11. The NYLoadModel extension and the RenewableCF calls. (The load model's submodule is already removed: it is the
     separate package NYLoadModel.jl. Releases up to v0.6.0 include it as the submodule `ny-load-model/`; to use one,
     run `git checkout v0.6.0 && git submodule update --init`.)

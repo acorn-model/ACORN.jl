@@ -208,9 +208,9 @@ A DataFrame with one row per hour:
 - `margin_mw`: the margin without storage (MW);
 - `storage_mw`, `margin_with_storage_mw`: the storage's discharge and the margin with it (MW).
 
-The query counts the thermal units at full capacity, ignoring the options `thermal_derating` and `thermal_ratings`,
-and warns when the run used either. It also warns when a thermal unit in the zones is larger than the pairs'
-smallest `lost_unit_mw`: a table row can stand for several units, so the query cannot find the largest single unit.
+The query counts the thermal units at full capacity, ignoring the option `thermal_derating`, and warns when the run
+used it. It also warns when a thermal unit in the zones is larger than the pairs' smallest `lost_unit_mw`: a table row
+can stand for several units, so the query cannot find the largest single unit.
 
 # Example
 ```julia
@@ -273,11 +273,11 @@ function transmission_security_margin(dir::AbstractString; zones=["J"], continge
     all(==(Dates.Hour(1)), diff(z.time)) || error("$path: the hours are not consecutive")
     season = _season.(z.time)
 
-    derating = _run_option(dir, "thermal_derating")
-    derating === nothing || derating === false ||
-        @warn "$dir was run with thermal_derating $(repr(derating)); the margin counts the thermal units at Pmax"
-    _run_option(dir, "thermal_ratings") == "temperature" &&
-        @warn "$dir was run with thermal_ratings \"temperature\"; the margin counts the thermal units at Pmax"
+    # Runs from before ACORN 1.6 recorded false or a number here, and capacity by temperature in thermal_ratings
+    derating, ratings = _run_option(dir, "thermal_derating"), _run_option(dir, "thermal_ratings")
+    derating in (nothing, false, "none") && ratings != "temperature" ||
+        @warn "$dir was run with less thermal capacity available than Pmax in some hours (thermal_derating); the " *
+              "margin counts the thermal units at Pmax"
 
     units_path = _csv_path(dir, "unit_summary.csv")
     units_path === nothing && error("$dir has no unit_summary.csv")

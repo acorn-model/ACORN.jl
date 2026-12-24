@@ -1,5 +1,5 @@
-# thermal_derating: each thermal unit's output limited, hour by hour, to the share of its capacity that the hour's
-# temperature leaves available, from temperature-dependent forced outage rates.
+# thermal_derating "outages" and "both": each thermal unit's output limited, hour by hour, to the share of its capacity
+# that forced outages leave available, from outage rates that depend on the temperature.
 
 """
 The forced outage rate of each generator type at -15, -10, ..., 35 °C (`OUTAGE_TEMPERATURES`): the capacity-weighted
@@ -38,19 +38,6 @@ const OUTAGE_TYPES = Dict("Combined Cycle" => "CC", "Combined Cycle CCS" => "CC"
 
 """The name of the series that holds a derated unit's available share of its capacity in each hour."""
 const DERATING_SERIES = "max_active_power"
-
-"""
-    check_thermal_derating(value)
-
-simulation.json's `thermal_derating`: `nothing` for a run without the key or with `false`, else a quantile in (0, 1)
-as a Float64. Stops for any other value.
-"""
-function check_thermal_derating(value)
-    (value === nothing || value === false) && return nothing
-    (value isa Real && !(value isa Bool) && 0 < value < 1) ||
-        error("thermal_derating must be false or a quantile between 0 and 1 (such as 0.5 or 0.9), not $(repr(value))")
-    return Float64(value)
-end
 
 """
     outage_rate(type, temperature)

@@ -4,7 +4,7 @@ using CSV, DataFrames, Dates, JSON, NCDatasets, Statistics, TimeSeries
 using InfrastructureSystems, PowerSystems, PowerSimulations
 using JuMP, StorageSystemsSimulations, HydroPowerSimulations   # the solver package is loaded below, from "solver"
 # the options and the input check (src/options.jl, src/inputs.jl), thermal_formulation "full_load_dispatch" and
-# thermal_derating and thermal_ratings (src/model/)
+# thermal_derating (src/model/)
 import ACORN
 
 const PSY = PowerSystems
@@ -123,8 +123,10 @@ thermal_formulation  = options["thermal_formulation"]
 output_floor         = options["output_floor"]
 ny_output_floor      = options["ny_output_floor"]
 floor_ramp           = options["floor_ramp"]
-thermal_derating     = options["thermal_derating"]       # nothing for false
-thermal_ratings      = options["thermal_ratings"]
+thermal_derating     = options["thermal_derating"]
+forced_outages       = thermal_derating in ("outages", "both")
+ambient_derating     = thermal_derating in ("ambient", "both")
+outage_severity      = options["outage_severity"]
 thermal_commitment   = options["thermal_commitment"]
 heat_rate_basis      = options["heat_rate_basis"]
 source_reservation   = options["source_reservation"]
@@ -178,8 +180,8 @@ fixed_price_caps = !neighbor_nodes && tie_rows !== nothing ? filter(r -> r.appli
                    nothing
 println("Options: ratings=$(transmission_ratings), ties=$(tie_limits_mode), internal interface slack=$(internal_slack), " *
         "zonal shedding=$(zonal_shedding), thermal=$(thermal_formulation), neighbors=$(neighbors_mode), " *
-        "thermal derating=$(thermal_derating === nothing ? "off" : "quantile $(thermal_derating)"), " *
-        "thermal ratings=$(thermal_ratings), commitment=$(thermal_commitment), " *
+        "thermal derating=$(thermal_derating)$(forced_outages ? " (outage severity $(outage_severity))" : ""), " *
+        "commitment=$(thermal_commitment), " *
         "heat rates=$(uppercase(heat_rate_basis)), " *
         "solver=$(solver_name), results=$(results_detail)")
 println("Flexible demand: " * join([s.fraction > 0 ?
@@ -989,13 +991,13 @@ if thermal_formulation == "full_load_dispatch"
     end
 end
 # thermal_derating: each thermal unit's available share of its capacity in each hour, from the hour's temperature in its
-# zone or region (temperature_<year>.csv) and the forced outage rates of src/model/thermal_derating.jl, at the quantile
-# thermal_derating of each fleet's capacity out. thermal_ratings "temperature": each unit's capacity in each hour, from
-# its summer and winter ratings (src/model/thermal_ratings.jl). Both limit the units through one series.
-limit_thermal = thermal_derating !== nothing || thermal_ratings == "temperature"
+# zone or region (temperature_<year>.csv). "outages": the forced outage rates of src/model/thermal_derating.jl, at the
+# quantile outage_severity of each fleet's capacity out. "ambient": the unit's capacity at that temperature, from its
+# summer and winter ratings (src/model/thermal_ratings.jl). Both limit the units through one series.
+limit_thermal = thermal_derating != "none"
 if limit_thermal
     isfile(series_path(year_series, "temperature")) ||
-        error("thermal_derating and thermal_ratings \"temperature\" need the series temperature_$(sim_year).csv " *
+        error("thermal_derating $(repr(thermal_derating)) needs the series temperature_$(sim_year).csv " *
               "(New York's zones and the neighbor regions, in °C), which is not in the series folder")
     # Each row's label in its own file: the previous year's last hours, the year's, the next year's first hours (a
     # Vector: an empty slice of the DateTime range fails)
@@ -1005,7 +1007,7 @@ if limit_thermal
     end
     derated_units = ACORN.derating_units(; thermal=df_thermal, nuclear=df_nuclear, hydrogen=df_hydrogen,
         neighbor_units=neighbors === nothing ? nothing : neighbors.units, neighbor_thermal)
-    rated = if thermal_ratings == "temperature"
+    rated = if ambient_derating
         ratings = ACORN.unit_ratings(derated_units; thermal=df_thermal, nuclear=df_nuclear, hydrogen=df_hydrogen,
                                      neighbor_thermal)
         rating_temperatures = ACORN.check_rating_temperatures(
@@ -1014,11 +1016,11 @@ if limit_thermal
     else
         ones(nrow(derating_temperature), nrow(derated_units))
     end
-    derating_available = thermal_derating === nothing ? rated :
-        rated .* ACORN.availability(derated_units, derating_temperature, thermal_derating; rated)
+    derating_available = forced_outages ?
+        rated .* ACORN.availability(derated_units, derating_temperature, outage_severity; rated) : rated
     ACORN.attach_derating!(sys, derated_units, derating_available, model_hours())
-    println("Thermal units' available capacity (ratings $(thermal_ratings), derating " *
-            "$(thermal_derating === nothing ? "off" : "at quantile $(thermal_derating)")): $(nrow(derated_units)) " *
+    println("Thermal units' available capacity (thermal_derating $(repr(thermal_derating))" *
+            "$(forced_outages ? ", outage_severity $(outage_severity)" : "")): $(nrow(derated_units)) " *
             "units; in the year's hours:")
     year_rows = (year_series.before + 1):(year_series.before + YEAR_HOURS)
     for r in eachrow(ACORN.derating_summary(derated_units, derating_available[year_rows, :], TIMESTAMPS_2019))
@@ -1466,7 +1468,8 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "output_floor" => thermal_formulation == "full_load_dispatch" ? output_floor : nothing,
                           "ny_output_floor" => thermal_formulation == "full_load_dispatch" ? ny_output_floor : nothing,
                           "floor_ramp" => thermal_formulation == "full_load_dispatch" ? floor_ramp : nothing,
-                          "thermal_derating" => thermal_derating, "thermal_ratings" => thermal_ratings,
+                          "thermal_derating" => thermal_derating,
+                          "outage_severity" => forced_outages ? outage_severity : nothing,
                           "thermal_commitment" => thermal_commitment,
                           "commitment_parameters" => options["commitment_parameters"],
                           "heat_rate_basis" => heat_rate_basis,

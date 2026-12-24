@@ -325,8 +325,8 @@ that has commitment. A row is a group of identical units.
 | `whole` | unit | 1 if the model requires whole numbers of units on, started and stopped |
 | `min_output`, `hours_on`, `hours_off`, `ramp`, `quick_start`, `start_cost_per_mw`, `start_fuel_mmbtu_per_mw` | unit | the values the run used ([`commitment_parameters`](options.md#commitment_parameters)) |
 
-`on_mw` and `started_mw` divided by `unit_mw` are numbers of units. They count capacity before `thermal_derating` and
-`thermal_ratings` reduce it. `unit_mw` is the group's capacity divided by its number of units.
+`on_mw` and `started_mw` divided by `unit_mw` are numbers of units. They count capacity before `thermal_derating`
+reduces it. `unit_mw` is the group's capacity divided by its number of units.
 
 The starts burn `started_mw` times `start_fuel_mmbtu_per_mw` MMBtu, which the fuel and CO2 outputs leave out.
 

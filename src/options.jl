@@ -41,6 +41,8 @@ option(name, default, section; summary, shown=nothing, values=String[], needs=""
        check=_as_is, inputs=_no_inputs) =
     (; name, default, section, summary, shown, values, needs, details, notes, check, inputs)
 
+# What the option thermal_derating takes out of thermal units' capacity
+const THERMAL_DERATINGS = ("none", "outages", "ambient", "both")
 const THERMAL_FORMULATION_NAMES = ("basic_dispatch", "dispatch_no_min", "basic_uc", "full_load_dispatch")
 # The fuel of the hydrogen units with each value of the option hydrogen_fuel
 const HYDROGEN_FUELS = ("hydrogen", "rng")
@@ -601,8 +603,8 @@ const OPTIONS = [
         ],
         notes=[
             """
-                Only `"full_load_dispatch"` has minimum outputs for nuclear units, `thermal_derating`,
-                `thermal_ratings` and `thermal_commitment`.""",
+                Only `"full_load_dispatch"` has minimum outputs for nuclear units, `thermal_derating` and
+                `thermal_commitment`.""",
             """
                 With `"basic_dispatch"`, no unit can turn off, which overstates the output of units kept for
                 reliability, such as a large gas fleet.""",
@@ -689,30 +691,34 @@ const OPTIONS = [
             "A unit with a floor whose type has no entry keeps the ramp limit of its table (`maxRamp10`).",
         ],
         check=(v, s) -> (v isa AbstractDict || error("floor_ramp must map unit types to {\"up\": u, \"down\": d}"); v)),
-    option("thermal_derating", false, "Thermal units";
-        summary="Takes thermal capacity out of service for forced outages, by the hour's temperature.",
+    option("thermal_derating", "none", "Thermal units";
+        summary="Whether forced outages, air temperature or both reduce thermal units' capacity.",
         values=[
-            "`false`: every unit's full capacity is available in every hour",
+            "`\"none\"`: every unit's full capacity (`Pmax`) is available in every hour",
             """
-                a number q between 0 and 1: how severe the outages are. At `0.5`, each unit loses its type's
-                average outage rate at the hour's temperature. At `0.9`, each fleet loses, in every hour, an
-                amount of capacity that would be exceeded one time in ten, which is a stress case and not an
-                expected year""",
+                `"outages"`: each unit loses a share of its capacity to forced (unplanned) outages. The
+                share depends on the hour's temperature""",
+            """
+                `"ambient"`: a unit's capacity is its winter rating in the cold, and usually falls as the
+                air in its zone or region warms""",
+            "`\"both\"`: the outage rates apply to the capacity at the hour's temperature",
         ],
         needs="""
-            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation), and the series
-            `temperature_<YEAR>.csv` ([Inputs](inputs.md)). With `overlap_days`, the previous and next
-            years' files too.""",
+            every value except `"none"` needs
+            [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation) and the series
+            `temperature_<YEAR>.csv`; with `overlap_days`, the previous and next years' files too. `"ambient"`
+            and `"both"` also need `config/gen/rating_temperatures.csv` and the columns `winter_mw` and
+            `summer_mw` in the thermal unit tables ([Inputs](inputs.md)).""",
         notes=[
             """
-                In each hour a unit produces at most its available share of its capacity, less its
-                upward reserves. A unit with a floor produces at least its floor times that share.""",
+                In each hour a unit produces at most its available capacity, less its upward reserves. A
+                unit with a floor produces at least its floor times the available share.""",
             """
                 It applies to the units of `thermal_config.csv`, `nuclear_config.csv` and
-                `hydrogen_config.csv` and, with modeled neighbors, to the neighbors' thermal units. The
-                fleets are New York, ISO-NE, IESO and PJM.""",
+                `hydrogen_config.csv` and, with modeled neighbors, to the neighbors' thermal units.""",
             """
-                The outage rates are those of PJM's generators in 1995 to 2018, by generator type and
+                With `"outages"` and `"both"`, [`outage_severity`](#outage_severity) sets how much capacity
+                is out. The outage rates are those of PJM's generators in 1995 to 2018, by generator type and
                 temperature from -15 to 35 °C (Murphy, Lavin and Apt 2020,
                 doi:10.1016/j.apenergy.2019.114424, Table 5).""",
             """
@@ -723,47 +729,52 @@ const OPTIONS = [
                 The rates include outages for lack of fuel, so a run that also limits the fuel supply
                 counts some shortages twice. They can understate outages in extreme cold.""",
             """
-                The rates leave out the routine loss of capacity in hot air, which
-                [`thermal_ratings`](#thermal_ratings) models.""",
+                The rates leave out the routine loss of capacity in hot air, so `"both"` does not count it
+                twice.""",
             """
-                A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or
-                with a value outside -60 to 60 °C, stops the run. The log prints each fleet's mean and
-                lowest available share.""",
-            "The [design note](design/options.md) explains how the rates and the quantile are computed.",
-        ],
-        check=(v, s) -> check_thermal_derating(v),
-        inputs=(v, o, run_dir) -> v === nothing ? Input[] : [series("temperature")]),
-    option("thermal_ratings", "static", "Thermal units";
-        summary="Whether thermal units' capacity changes with the air temperature.",
-        values=[
-            "`\"static\"`: a unit's capacity is its `Pmax` in every hour",
-            """
-                `"temperature"`: a unit's capacity follows the hour's temperature in its zone or region,
-                between its winter and summer ratings""",
-        ],
-        needs="""
-            With `"temperature"`: [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); the
-            series `temperature_<YEAR>.csv`; `config/gen/rating_temperatures.csv`; and the columns
-            `winter_mw` and `summer_mw` in the thermal unit tables ([Inputs](inputs.md)).""",
-        notes=[
-            "Neither rating may be above `Pmax`.",
-            """
-                At and below the winter temperature, capacity is the winter rating. Above it, capacity
-                follows the straight line through the two ratings, which continues past the summer
-                temperature.""",
+                With `"ambient"` and `"both"`, capacity is the winter rating at and below the winter
+                temperature, `winter_c` in `rating_temperatures.csv`. Above it, capacity follows the
+                straight line through the two ratings, which continues past the summer temperature,
+                `summer_c`. Neither rating may be above `Pmax`.""",
             """
                 If a unit's summer rating is above its winter rating, its capacity stays at the summer
                 rating in hours hotter than the summer temperature.""",
             """
-                This loss of capacity is separate from forced outages. With
-                [`thermal_derating`](#thermal_derating) too, the outage rates apply to the capacity at
-                the hour's temperature.""",
-            "`src/model/thermal_ratings.jl` gives the details.",
+                A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or
+                with a value outside -60 to 60 °C, stops the run. The log prints the mean and lowest
+                available share of each fleet (New York, ISO-NE, IESO and PJM).""",
+            """
+                Settings from before ACORN 1.6 (`false` or a number here, and a separate option
+                `thermal_ratings`) still work, with a warning that gives the new form.""",
+            """
+                The [design note](design/options.md) explains how the outage rates are used.
+                `src/model/thermal_ratings.jl` gives the details of capacity by temperature.""",
         ],
-        check=(v, s) -> (v in ("static", "temperature") ||
-                         error("thermal_ratings must be \"static\" or \"temperature\", not $(repr(v))"); v),
-        inputs=(v, o, run_dir) -> v == "static" ? Input[] :
+        check=(v, s) -> (v in THERMAL_DERATINGS ||
+                         error("thermal_derating must be one of $(join(repr.(THERMAL_DERATINGS), ", ")), not " *
+                               "$(repr(v)); the outages' severity goes in outage_severity"); v),
+        inputs=(v, o, run_dir) -> v == "none" ? Input[] :
+            v == "outages" ? [series("temperature")] :
             [series("temperature"), run_table("config", "gen", "rating_temperatures.csv")]),
+    option("outage_severity", 0.5, "Thermal units";
+        summary="How much thermal capacity is out of service, where the run models forced outages.",
+        values=[
+            """
+                a number above 0 and below 1; higher means more capacity out. At `0.5`, each unit loses the
+                average share for its type at the hour's temperature. At `0.9`, each fleet loses, in every
+                hour, an amount of capacity that would be exceeded one time in ten, which is a stress case
+                and not an expected year""",
+        ],
+        needs="""
+            [`thermal_derating`](#thermal_derating) `"outages"` or `"both"`; otherwise the run ignores the key,
+            with a warning.""",
+        notes=[
+            "The fleets are New York, ISO-NE, IESO and PJM.",
+            "The [design note](design/options.md) explains how the amount is computed.",
+        ],
+        check=(v, s) -> (v isa Real && !(v isa Bool) && 0 < v < 1 ||
+                         error("outage_severity must be a number between 0 and 1 (such as 0.5 or 0.9), not " *
+                               "$(repr(v))"); Float64(v))),
     option("thermal_commitment", "none", "Thermal units";
         summary="Whether the model decides which thermal units are on (unit commitment).",
         values=[
@@ -797,7 +808,7 @@ const OPTIONS = [
                 core, a year takes roughly 40 minutes without commitment, roughly 6 hours with `"fractional"`
                 and roughly 15 hours with `"ny_whole"`.""",
             """
-                With `thermal_derating` or `thermal_ratings: "temperature"`, the minimum and maximum
+                With [`thermal_derating`](#thermal_derating), the minimum and maximum
                 output of the units that are on shrink with the hour's available share of capacity.""",
             """
                 Each step starts from the units that the last step left on, started or stopped. For the first
@@ -1212,6 +1223,7 @@ options["neighbors"]   # "sources", the default
 ```
 """
 function read_options(config::AbstractDict)
+    config = _current_settings(config)
     unknown = sort([k for k in keys(config) if !startswith(k, "_") && !any(o -> o.name == k, OPTIONS)])
     isempty(unknown) ||
         error("simulation.json: unknown key$(length(unknown) > 1 ? "s" : "") " *
@@ -1228,6 +1240,38 @@ function read_options(config::AbstractDict)
     end
     _check_combinations(options, config)
     return options
+end
+
+"""
+    _current_settings(config)
+
+`config` with settings from before ACORN 1.6 in today's form, or `config` itself if it has none. `thermal_derating` was
+`false` or the severity of the outages, and `thermal_ratings`, which is now part of it, was "static" or "temperature".
+"""
+function _current_settings(config)
+    derating, ratings = get(config, "thermal_derating", nothing), get(config, "thermal_ratings", nothing)
+    severity = derating isa Real && !(derating isa Bool) && 0 < derating < 1 ? derating : nothing
+    old_derating = haskey(config, "thermal_derating") && (derating in (nothing, false) || severity !== nothing)
+    old_derating || haskey(config, "thermal_ratings") || return config
+    haskey(config, "thermal_ratings") && !(ratings in ("static", "temperature")) &&
+        error("thermal_ratings is now part of thermal_derating (\"ambient\" or \"both\"); its old values are " *
+              "\"static\" and \"temperature\", not $(repr(ratings))")
+    haskey(config, "thermal_ratings") && haskey(config, "thermal_derating") && !old_derating &&
+        error("thermal_ratings is now part of thermal_derating, which is set to $(repr(derating)): remove " *
+              "thermal_ratings, and use thermal_derating \"ambient\" or \"both\" for capacity by temperature")
+    severity !== nothing && haskey(config, "outage_severity") &&
+        error("thermal_derating $(derating) gives the outages' severity in the form before ACORN 1.6, and so does " *
+              "outage_severity: use thermal_derating \"outages\" or \"both\" with outage_severity")
+    ambient = ratings == "temperature"
+    new = Dict{String, Any}(config)
+    delete!(new, "thermal_ratings")
+    new["thermal_derating"] = severity === nothing ? (ambient ? "ambient" : "none") : (ambient ? "both" : "outages")
+    severity === nothing || (new["outage_severity"] = severity)
+    old = join(["\"$(k)\": $(JSON.json(config[k]))" for k in ("thermal_derating", "thermal_ratings")
+                if haskey(config, k)], ", ")
+    @warn "$(old) is the form before ACORN 1.6. This run reads it as \"thermal_derating\": " *
+          "\"$(new["thermal_derating"])\"" * (severity === nothing ? "" : ", \"outage_severity\": $(severity)") * "."
+    return new
 end
 
 # The checks and warnings that involve more than one option
@@ -1254,12 +1298,11 @@ function _check_combinations(o, config)
             error("cut_scheduled_exports needs \"zonal_shedding\": true, since a cut is weighed against the " *
                   "Shed_ units' cost, load_shed_penalty")
     end
-    o["thermal_derating"] !== nothing && o["thermal_formulation"] != "full_load_dispatch" &&
-        error("thermal_derating needs thermal_formulation \"full_load_dispatch\": PowerSimulations' other dispatch " *
-              "formulations ignore an availability series")
-    o["thermal_ratings"] == "temperature" && o["thermal_formulation"] != "full_load_dispatch" &&
-        error("thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\": PowerSimulations' " *
-              "other dispatch formulations ignore an availability series")
+    o["thermal_derating"] != "none" && o["thermal_formulation"] != "full_load_dispatch" &&
+        error("thermal_derating $(repr(o["thermal_derating"])) needs thermal_formulation \"full_load_dispatch\": " *
+              "PowerSimulations' other dispatch formulations ignore an availability series")
+    haskey(config, "outage_severity") && !(o["thermal_derating"] in ("outages", "both")) &&
+        @warn "outage_severity applies only with thermal_derating \"outages\" or \"both\"; this run ignores it"
     o["thermal_commitment"] != "none" && o["thermal_formulation"] != "full_load_dispatch" &&
         error("thermal_commitment $(repr(o["thermal_commitment"])) needs thermal_formulation \"full_load_dispatch\"")
     o["thermal_commitment"] == "none" && o["commitment_parameters"] !== nothing &&

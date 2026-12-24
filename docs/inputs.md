@@ -189,7 +189,7 @@ Some options read further series:
 | `tie_limits_<YEAR>.csv` | a [`tie_limits`](options.md#tie_limits) file name |
 | `tie_schedule_<YEAR>.csv` | [`source_schedules: "fixed"`](options.md#source_schedules) |
 | `hydro_periods_<YEAR>.csv` | [`hydro_energy_periods`](options.md#hydro_energy_periods) |
-| `temperature_<YEAR>.csv` | [`thermal_derating`](options.md#thermal_derating), [`thermal_ratings`](options.md#thermal_ratings) |
+| `temperature_<YEAR>.csv` | [`thermal_derating`](options.md#thermal_derating) |
 | `neighbor_*_<YEAR>.csv` | [`neighbors: "nodes"`](options.md#neighbors) |
 
 Each file starts with a `datetime` column, in UTC on the 2019 calendar. There is no leap day: every file has exactly
@@ -242,8 +242,8 @@ ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's `workflow/loa
 the corrected TGW zone temperatures that the load model reads. A region's temperature is the population-weighted mean
 of its zones'.
 
-[`thermal_ratings: "temperature"`](options.md#thermal_ratings) also needs two things in `config/gen/`, which GenXTools
-writes:
+[`thermal_derating`](options.md#thermal_derating) `"ambient"` and `"both"` also need two things in `config/gen/`,
+which GenXTools writes:
 
 - the columns `summer_mw` and `winter_mw` in the unit tables: a unit's capacity in MW at the summer and winter peaks;
 - `rating_temperatures.csv`, with the columns `region`, `summer_c` and `winter_c`: the temperatures in °C at which

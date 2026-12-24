@@ -103,7 +103,8 @@ question.
 - Investment. The portfolio is an input.
 - Voltage, reactive power and transmission losses. The network is a DC power flow on a reduced network.
 - Forecast errors. Each optimization is given the actual weather of its whole horizon.
-- Unit commitment and forced outages, unless you turn on the options `thermal_commitment` and `thermal_derating`.
+- Unit commitment, unless you turn on the option `thermal_commitment`.
+- Forced outages, unless the option `thermal_derating` is `"outages"` or `"both"`.
 - Refueling outages. New York's nuclear units run at full output all year, unless you set a lower minimum
   ([Nuclear output](docs/nuclear.md)).
 - Transmission limits inside the neighbors, except between PJM's two regions, and the generators behind

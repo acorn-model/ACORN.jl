@@ -1,6 +1,6 @@
-# Tests of thermal_ratings "temperature" (src/model/thermal_ratings.jl): the units' ratings and the temperatures at
-# which they hold, capacity by temperature, and its combination with thermal_derating. test_thermal_derating.jl tests
-# the series and constraint that both options use. From the repository root:
+# Tests of thermal_derating "ambient" and "both" (src/model/thermal_ratings.jl): the units' ratings and the temperatures
+# at which they hold, capacity by temperature, and its combination with forced outages. test_thermal_derating.jl tests
+# the outages, and the series and constraint that both parts use. From the repository root:
 #
 #     julia --project=. tests/test_thermal_ratings.jl
 using Test
@@ -65,7 +65,7 @@ end
     @test ACORN.rated_share(38, 1.0, 0.95, at) ≈ 1.0
 end
 
-@testset "rated_shares and thermal_derating" begin
+@testset "rated_shares and forced outages" begin
     ratings = ACORN.unit_ratings(units; thermal, nuclear, hydrogen, neighbor_thermal)
     at = ACORN.check_rating_temperatures(points, units.column)
     temps = DataFrame(A=[-20.0, 30.0], B=[-20.0, 29.0], J=[12.0, 36.0], PJM_East=[-6.0, 34.0])
