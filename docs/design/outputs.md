@@ -32,7 +32,7 @@ The terms are duals of PowerSimulations' constraints:
 | lambda | the system balance, `CopperPlateBalanceConstraint` |
 | mu | the branch limits, `FlowRateConstraint`, upper and lower |
 | nu | the interface limits, `InterfaceFlowLimit` |
-| eta_g | with `tie_hurdle`, the cost's constraint for neighbor g, `TieNetFlowConstraint` |
+| `eta_g` | with `tie_hurdle`, the cost's constraint for neighbor g, `TieNetFlowConstraint` |
 
 With `monitored_branches: "limited"`, mu covers the monitored branches only. An unmonitored branch gets no 99999 MW
 limit, whose dual would be 0.
@@ -53,7 +53,7 @@ variables that `one_way_storage`, `one_way_trade` and `thermal_formulation: "bas
 links have no PTDF and add nothing to a bus's price.
 
 The hurdle's constraint sets each neighbor's net flow into New York equal to m - x, so the flows enter it with the
-opposite sign of an interface limit's. While that net flow is not 0, |eta_g| / `base_power` is the hurdle, and the
+opposite sign of an interface limit's. While that net flow is not 0, `|eta_g| / base_power` is the hurdle, and the
 prices on either side of the border differ by it.
 
 While an interface's slack is in use, its dual divided by `base_power` is the slack's penalty:

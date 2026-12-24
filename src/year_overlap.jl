@@ -39,7 +39,7 @@ is_year_period(p) = 0 < p < HYDRO_PERIOD_OFFSET
 """
     plan_overlap(dir, year, days)
 
-The overlap of a run of `year` with `days` days of overlap (the overlap_days option), given the series that `dir`
+The overlap of a run of `year` with `days` days of overlap (the `overlap_days` option), given the series that `dir`
 holds for `year - 1` and `year + 1`. Returns a SeriesYears and a Dict for timing.json's `overlap`: `days`,
 `previous_year` and `next_year` (the neighboring years used, or nothing), `hours_before` and `hours_after`.
 """
@@ -70,7 +70,7 @@ end
 """
     set_model_hours!(s::SeriesYears)
 
-Set MODEL_HOURS to the year's hours with `s.before` hours before them and `s.after` after them.
+Set `MODEL_HOURS` to the year's hours with `s.before` hours before them and `s.after` after them.
 """
 function set_model_hours!(s::SeriesYears)
     MODEL_HOURS[] = (first(TIMESTAMPS_2019) - Hour(s.before)):Hour(1):(last(TIMESTAMPS_2019) + Hour(s.after))

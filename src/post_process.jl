@@ -5,7 +5,7 @@ Write PowerSimulations' realized tables (variables, auxiliary variables, paramet
 `<path>/results.nc`, as docs/outputs.md describes. Each table in long form (DateTime, name, value) becomes one
 (time x component) array named `<key>_<stage>`, with characters other than letters, digits and underscores replaced by
 "_". Its components' names are the coordinate `<name>_component`, where `<name>` is the array's name; names that are
-all integers (buses) sort as numbers. batch/pack_results.py gives the same names to the tables it packs from CSV. A
+all integers (buses) sort as numbers. `batch/pack_results.py` gives the same names to the tables it packs from CSV. A
 component missing in an hour is NaN. A table with no rows, or with columns other than DateTime, name and value, is
 written as `<key>_<stage>.csv` instead. `attrib` sets the file's attributes. Returns the number of arrays written.
 """
@@ -90,8 +90,8 @@ const BIOGENIC_CO2_KG_PER_MMBTU = Dict("rng" => 52.07)
 """
     unit_co2(fuel, mmbtu) -> (fossil=, biogenic=)
 
-The fossil and the biogenic CO2 (t) of burning `mmbtu` MMBtu of `fuel`, from CO2_KG_PER_MMBTU and
-BIOGENIC_CO2_KG_PER_MMBTU.
+The fossil and the biogenic CO2 (t) of burning `mmbtu` MMBtu of `fuel`, from `CO2_KG_PER_MMBTU` and
+`BIOGENIC_CO2_KG_PER_MMBTU`.
 """
 unit_co2(fuel, mmbtu) = (fossil=mmbtu * CO2_KG_PER_MMBTU[fuel] / 1000,
                          biogenic=mmbtu * get(BIOGENIC_CO2_KG_PER_MMBTU, fuel, 0.0) / 1000)
@@ -129,7 +129,7 @@ end
 The flows of `branches` (names), which the model did not build, in long form (DateTime, name, value; MW, positive from
 the from-bus to the to-bus). PowerSimulations builds a branch's flow (PTDFBranchFlow) as the sum over the buses of
 its PTDF row times the bus's ActivePowerBalance expression, the bus's net injection; this is the same sum over the
-stored injections (ActivePowerBalance__ACBus, in per unit of `base_power`).
+stored injections (`ActivePowerBalance__ACBus`, in per unit of `base_power`).
 """
 function _unmonitored_flows(res, branches, ptdf, base_power)
     balance = _read_psi_long(res, "ActivePowerBalance__ACBus")
@@ -218,22 +218,22 @@ end
 Write the network, shedding and CO2 outputs for the simulated hours (MW unless stated):
 - `branches.csv`: every Line and Transformer2W with its buses, zones/areas, static rating, whether it has an hourly
   rating, and hours at its limit;
-- `branch_flows.csv`: hourly flow on every branch, positive from its from-bus to its to-bus; with monitored_branches
+- `branch_flows.csv`: hourly flow on every branch, positive from its from-bus to its to-bus; with `monitored_branches`
   "limited", the flows of the branches the model did not build come from the PTDF and the buses' injections
   (`_unmonitored_flows`);
 - `zone_flows.csv`: hourly net flow between each pair of zones/areas joined by a branch or, with neighbors "modeled", a
-  link (NY zones and the ISONE, IESO, PJM_East and PJM_Rest areas), positive from the first-named to the second,
+  link (NY zones and the ISONE, IESO, `PJM_East` and `PJM_Rest` areas), positive from the first-named to the second,
   summed over the branches and links between them;
 - `ties.csv`: hourly import and export per Source with its zone and caps (for a Source with a schedule, the
   schedule's import and export);
-- `interfaces.csv`: hourly flow, limits and slack per TransmissionInterface (with neighbors "modeled", the IF_<name>_tie
-  interfaces hold the ties to ISO-NE, PJM and IESO within a tie table's limits; with the external buses, IF_14 is the
-  interface between PJM_East and PJM_Rest). flow_mw is the directed sum of the interface's branch flows;
-  slack_down_mw is its flow above ub_mw and slack_up_mw its flow below lb_mw;
-- `unserved_by_zone.csv`: hourly load shed per NY load zone (sum of its Shed_<bus> units), then, with neighbors
-  "modeled", per neighbor region (ISONE, PJM_East, PJM_Rest, IESO), and the PTDF reference-bus slack (unserved:
+- `interfaces.csv`: hourly flow, limits and slack per TransmissionInterface (with neighbors "modeled", the `IF_<name>_tie`
+  interfaces hold the ties to ISO-NE, PJM and IESO within a tie table's limits; with the external buses, `IF_14` is the
+  interface between `PJM_East` and `PJM_Rest`). `flow_mw` is the directed sum of the interface's branch flows;
+  `slack_down_mw` is its flow above `ub_mw` and `slack_up_mw` its flow below `lb_mw`;
+- `unserved_by_zone.csv`: hourly load shed per NY load zone (sum of its `Shed_<bus>` units), then, with neighbors
+  "modeled", per neighbor region (ISONE, `PJM_East`, `PJM_Rest`, IESO), and the PTDF reference-bus slack (unserved:
   SystemBalanceSlackUp; excess: SystemBalanceSlackDown), kept apart from the zones;
-- `unserved_by_bus.csv`: hourly MW of each Shed_<bus> unit with its bus and zone, rows with shedding only;
+- `unserved_by_bus.csv`: hourly MW of each `Shed_<bus>` unit with its bus and zone, rows with shedding only;
 - `unserved_summary.csv`: per NY zone and for the reference-bus slack, MWh, hours, peak MW and longest run of hours;
   `unserved_summary_neighbors.csv` (neighbors "modeled" only): the same per neighbor region;
 - `co2_by_unit.csv`: generation (MWh), fuel (MMBtu), fossil CO2 and biogenic CO2 (t) per New York thermal or hydrogen
@@ -241,10 +241,10 @@ Write the network, shedding and CO2 outputs for the simulated hours (MW unless s
 - `co2_hourly_by_zone.csv`: hourly fossil CO2 (t) per zone.
 
 Keywords: `interface_ratio`, `line_ratio` (hourly rating ratios, as attached), `tie_caps` (hourly MW import/export
-caps), `tie_static` (source, import_mw, export_mw: the caps ties.csv shows when `tie_caps` is nothing), `shed_units`
-(from add_shed_units!), `load_zones` (NY zones with load), `thermal_units` (unit, zone, fuel, heat_rate, no_load;
+caps), `tie_static` (source, `import_mw`, `export_mw`: the caps ties.csv shows when `tie_caps` is nothing), `shed_units`
+(from `add_shed_units!`), `load_zones` (NY zones with load), `thermal_units` (unit, zone, fuel, `heat_rate`, `no_load`;
 MMBtu/MWh and MMBtu/h), `neighbor_regions` (with neighbors "modeled", the regions with load at external buses),
-`schedules` (hourly MW schedules of the scheduled Sources, one column each, from attach_source_schedules!).
+`schedules` (hourly MW schedules of the scheduled Sources, one column each, from `attach_source_schedules!`).
 """
 function export_network_flows(res, sys, path; interface_ratio=nothing, line_ratio=nothing, tie_caps=nothing,
                               tie_static=nothing, shed_units=nothing, load_zones=String[], thermal_units=nothing,
@@ -479,10 +479,10 @@ Write the curtailment files for the simulated hours. Curtailment is available en
 
 Wind, utility-scale solar (RenewableDispatch) and large hydro (HydroDispatch, run of river) are available up to the
 hourly capacity factor times Pmax (PSI's ActivePowerTimeSeriesParameter); their curtailment is that minus their
-dispatch. Distributed solar and small hydro are not dispatched: FULL_SIMULATION.jl subtracts them from the bus loads
+dispatch. Distributed solar and small hydro are not dispatched: `FULL_SIMULATION.jl` subtracts them from the bus loads
 before the optimization. In hours when they exceed a zone's gross load, every bus load in the zone is clamped at 0
 and the excess is lost. `behind_meter` maps each zone to two hourly MW vectors, `available` (the zone's distributed
-solar and small hydro) and `dropped` (the part lost to the clamp); the rows built from it have type "behind_meter",
+solar and small hydro) and `dropped` (the part lost to the clamp); the rows built from it have type `"behind_meter"`,
 with dispatched = available - dropped. A large hydro unit on energy periods (a HydroTurbine; `hydro_available` maps
 its name to its hourly MW share of its periods' energy) has that share as its available energy, and its curtailment
 is what its reservoir spills (`base_power` converts the spill from per unit), at the end of each period. Its reservoir
@@ -491,12 +491,12 @@ reservoir's level; over a period they agree.
 
 - `curtailment_by_unit.csv`: per unit, type, zone, bus, Pmax (MW), available, dispatched and curtailed MWh, hours with
   curtailment and the curtailed share of available energy;
-- `curtailment_hourly.csv`: hourly available, dispatched and curtailed MW per zone and type (wind, solar_upv, hydro,
-  behind_meter);
-- `curtailment_summary.csv`: per zone and type, totals of `curtailment_hourly.csv` (including behind_meter);
+- `curtailment_hourly.csv`: hourly available, dispatched and curtailed MW per zone and type (wind, `solar_upv`, hydro,
+  `behind_meter`);
+- `curtailment_summary.csv`: per zone and type, totals of `curtailment_hourly.csv` (including `behind_meter`);
   `hours_curtailed` counts the hours in which more than 0.001 MW of that type was curtailed in the zone.
 
-`renewable_units`: unit, type, zone, bus, pmax_mw for the wind, utility-scale solar and large hydro units.
+`renewable_units`: unit, type, zone, bus, `pmax_mw` for the wind, utility-scale solar and large hydro units.
 """
 function export_curtailment(res, path; renewable_units, behind_meter=nothing,
                             hydro_available=Dict{String, Vector{Float64}}(), base_power=100.0)

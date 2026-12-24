@@ -17,9 +17,9 @@ model_hours() = MODEL_HOURS[]
     subtract_from_load!(bus_load, gen_ts, gen_config)
 
 Subtract generator output from bus-level load in place.
-- bus_load: Dict{Int, Vector{Float64}}, keys are bus_ids, values are MW vectors over the model's hours.
-- gen_ts: DataFrame with `datetime` + one column per gen Name (normalized [0,1]).
-- gen_config: DataFrame with `Name`, `bus_id`, `Pmax`.
+- `bus_load`: Dict{Int, Vector{Float64}}, keys are `bus_ids`, values are MW vectors over the model's hours.
+- `gen_ts`: DataFrame with `datetime` + one column per gen Name (normalized [0,1]).
+- `gen_config`: DataFrame with `Name`, `bus_id`, `Pmax`.
 """
 function subtract_from_load!(bus_load, gen_ts, gen_config)
     for g in eachrow(gen_config)
@@ -211,8 +211,8 @@ end
 """
     burn_rng!(thermal)
 
-With ny_gas_fuel "rng", New York's gas units burn renewable natural gas: each row of `thermal` (thermal_config.csv)
-whose `FuelType` is "Natural Gas" or "NG" gets the `FuelType` "rng", which prices the unit at rng_fuel_price in every
+With `ny_gas_fuel` "rng", New York's gas units burn renewable natural gas: each row of `thermal` (`thermal_config.csv`)
+whose `FuelType` is "Natural Gas" or "NG" gets the `FuelType` "rng", which prices the unit at `rng_fuel_price` in every
 hour (`_add_fuel_cost`) and counts its stack CO2 as biogenic in the outputs. Returns a Bool vector of the rows changed.
 """
 function burn_rng!(thermal)
@@ -309,7 +309,7 @@ end
 """
     _add_hydro_reservoir(sys, bus; name, pmax, cost, storage_max)
 
-A large hydro unit on energy periods (hydro_energy_periods): a HydroTurbine `name` of `pmax` MW on `bus`, fed by a
+A large hydro unit on energy periods (`hydro_energy_periods`): a HydroTurbine `name` of `pmax` MW on `bus`, fed by a
 HydroReservoir of the same name whose level is energy (MWh), between 0 and `storage_max`, starting empty. Spilling has
 no cost. The reservoir's inflow and level limit series are added once the inflow is known.
 """

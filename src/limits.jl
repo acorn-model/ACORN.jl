@@ -12,7 +12,7 @@ limits_path(kind, name) = joinpath(@__DIR__, "data", "$(kind)_limits_$(name).csv
 """
     check_interface_limits(value)
 
-The value of the option interface_limits: one of LIMIT_TABLES or the name of a CSV file in the run's config/grid.
+The value of the option `interface_limits`: one of `LIMIT_TABLES` or the name of a CSV file in the run's config/grid.
 """
 function check_interface_limits(value)
     value isa AbstractString && (value in LIMIT_TABLES || endswith(value, ".csv")) ||
@@ -24,7 +24,7 @@ end
 """
     check_tie_limits(value)
 
-The value of the option tie_limits: one of LIMIT_TABLES, or the name of a file of hourly caps that ends in
+The value of the option `tie_limits`: one of `LIMIT_TABLES`, or the name of a file of hourly caps that ends in
 `_{year}.csv`.
 """
 function check_tie_limits(value)
@@ -35,17 +35,17 @@ function check_tie_limits(value)
     return String(value)
 end
 
-"""Whether a tie_limits value (as check_tie_limits returns it) names a file of hourly caps."""
+"""Whether a `tie_limits` value (as `check_tie_limits` returns it) names a file of hourly caps."""
 is_tie_file(value) = endswith(value, YEAR_SUFFIX)
 
-"""The series name of a tie_limits file: the run reads `<name>_<year>.csv` where it reads its other series."""
+"""The series name of a `tie_limits` file: the run reads `<name>_<year>.csv` where it reads its other series."""
 tie_series(value) = value[1:end - length(YEAR_SUFFIX)]
 
 """
     interface_table(name)
 
-The interface limits of the named table (LIMIT_TABLES): columns index, rating_lb, rating_ub and zones, the columns of
-a run's interfaceflow_limits.csv, for New York's interfaces only.
+The interface limits of the named table (`LIMIT_TABLES`): columns index, `rating_lb`, `rating_ub` and zones, the columns of
+a run's `interfaceflow_limits.csv`, for New York's interfaces only.
 """
 function interface_table(name)
     name in LIMIT_TABLES || error("no interface table $(repr(name))")
@@ -55,9 +55,9 @@ end
 """
     interface_limits(run_table, value, grid_dir)
 
-The interface limits a run uses, from `run_table` (the run's interfaceflow_limits.csv) and the option
-interface_limits (`value`). A named table sets the limits of the interfaces it lists, matched by `zones`; the others,
-such as the one between PJM_East and PJM_Rest, keep the run's limits. A file in `grid_dir` replaces the run's table
+The interface limits a run uses, from `run_table` (the run's `interfaceflow_limits.csv`) and the option
+`interface_limits` (`value`). A named table sets the limits of the interfaces it lists, matched by `zones`; the others,
+such as the one between `PJM_East` and `PJM_Rest`, keep the run's limits. A file in `grid_dir` replaces the run's table
 and must list the same interfaces (index and zones). Prints where the limits come from, and warns if a named table
 replaces limits that differ from the run's or lists interfaces that the run's network lacks.
 """
@@ -115,12 +115,12 @@ end
 """
     tie_table(name)
 
-The tie limits of the named table (LIMIT_TABLES), in MW into and out of New York. Each row has `applies_to`
-("modeled" or "fixed_price"), `name`, `ties`, `import_mw`, `export_mw` and `nyiso`, the limit in NYISO's topology. A
+The tie limits of the named table (`LIMIT_TABLES`), in MW into and out of New York. Each row has `applies_to`
+(`"modeled"` or `"fixed_price"`), `name`, `ties`, `import_mw`, `export_mw` and `nyiso`, the limit in NYISO's topology. A
 "modeled" row, for neighbors "modeled", limits the total flow into and out of New York over `ties`: ACORN's border
-branches (from-to, separated by ";") or one link (its name in hvdc_config.csv). A "fixed_price" row, for fixed-price
+branches (from-to, separated by ";") or one link (its name in `hvdc_config.csv`). A `"fixed_price"` row, for fixed-price
 trade, caps the Source that `ties` names. Hydro-Québec's ties have no rows: their Sources keep the caps of
-external_interconnects.csv.
+`external_interconnects.csv`.
 """
 function tie_table(name)
     name in LIMIT_TABLES || error("no tie table $(repr(name))")

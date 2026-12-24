@@ -591,8 +591,13 @@ axislegend(ax; position=:rt, framevisible=false)
 fig
 
 # Neither data center causes unserved load. The hydrogen units, which made 0.1 GWh in the week without a data
-# center, make none with either. CO2 is zero in all three runs: no unit in the example burns a fossil fuel, and
-# the model does not represent the emissions of imported power. What differs is where the 168 GWh comes from.
+# center, make none with either. CO2 is zero in all three runs, because no unit in the example burns a fossil fuel.
+# Imports are bought at a fixed price here, with no generators behind them, so their emissions are not counted. With
+# [modeled neighbors](neighbors.md), `scripts/co2_attribution.jl` counts them, except Hydro-Québec's. Each hour's
+# imports carry the average emissions per MWh of the neighbor's own generators, as [Analysis scripts](analysis.md)
+# explains.
+#
+# What differs between the runs is where the 168 GWh comes from.
 #
 # - Upstate, wind, solar and hydro produce 70 GWh more, energy that was curtailed before. Another 55 GWh is
 #   imported, and 47 GWh is energy that New York no longer exports.

@@ -15,14 +15,14 @@ PowerSimulations' dispatch formulations (as ThermalDispatchNoMin is):
 - A unit whose `must_run` is set produces at least its `active_power_limits.min` in every hour, and its output changes
   from one hour to the next by at most its `ramp_limits`, starting from its `active_power` before the first step
   (`set_floors!` sets the three). Any other unit runs from 0 to its `active_power_limits.max`.
-- With thermal_derating, a unit with a `max_active_power` series (`DERATING_SERIES`), its available share of its
+- With `thermal_derating`, a unit with a `max_active_power` series (`DERATING_SERIES`), its available share of its
   capacity in each hour, produces at most its capacity times the series less its upward reserves and, if it has a
-  floor, at least its floor times the series plus its downward reserves (src/model/thermal_derating.jl). The device
+  floor, at least its floor times the series plus its downward reserves (`src/model/thermal_derating.jl`). The device
   model names the series for PowerSimulations' `ActivePowerTimeSeriesParameter`; `attach_derating!` moves a derated
   unit's floor out of `active_power_limits.min`.
 
 It supports the active-power network models (PTDF, copper plate, area balance), and units that burn fuel on a linear
-curve (`FuelCurve{LinearCurve}`, ACORN's fuel-burning units) or burn none (such as the Shed_ units, whose cost is a
+curve (`FuelCurve{LinearCurve}`, ACORN's fuel-burning units) or burn none (such as the `Shed_` units, whose cost is a
 `CostCurve`).
 """
 struct ThermalFullLoadDispatch <: PSI.AbstractThermalDispatchFormulation end
@@ -189,9 +189,9 @@ const NY_NUCLEAR_FLOOR = Dict("practice" => 1.0, "engineering" => 0.5)
 
 Each unit's floor, the smallest fraction of its Pmax that it produces in any hour, from simulation.json's
 `output_floor` (`set`: "practice", "engineering" or "none") and `ny_nuclear_floor` (`ny_floor`: a number in [0, 1], or
-`nothing`). New York's units, the rows of `nuclear` (nuclear_config.csv), are at `ny_floor` when it is a number,
+`nothing`). New York's units, the rows of `nuclear` (`nuclear_config.csv`), are at `ny_floor` when it is a number,
 otherwise at their value in the column `floor_<set>`, and without one at `NY_NUCLEAR_FLOOR[set]`. The neighbors'
-units, the rows of `neighbor_thermal` (their thermal_config.csv, or `nothing`), are at their value in that column
+units, the rows of `neighbor_thermal` (their `thermal_config.csv`, or `nothing`), are at their value in that column
 whatever `ny_floor` is, and without one they have no floor. A floor of 0 and `set` "none" give no floor. Returns a
 table with the columns `unit`, `region` ("NY", or the neighbor row's `region`) and `floor`, one row per unit with a
 floor.
@@ -228,7 +228,7 @@ end
     set_floors!(sys, floors, unit_types; ramp=Dict())
 
 Hold each thermal unit in `floors` (the table `read_floors` returns) at or above its fraction of Pmax in every hour
-under full_load_dispatch: set it `must_run`, its `active_power_limits.min` to the fraction times Pmax, and its output
+under `full_load_dispatch`: set it `must_run`, its `active_power_limits.min` to the fraction times Pmax, and its output
 before the first step (`active_power`) to Pmax. A unit with a floor of 1 then produces its Pmax in every hour, the
 first included. `ramp` (simulation.json's `floor_ramp`) maps a unit type, as `unit_types` gives it (such as "nuclear"),
 to `Dict("up" => u, "down" => d)`: the most a unit of that type with a floor raises or lowers its output in an hour, as
@@ -268,7 +268,7 @@ end
 
 Set the `heat_rate` (MMBtu/MWh) of each row that burns fuel to its heat rate at full output, given its `no_load`
 (MMBtu/h) and `pmax` (MW, one per row), and its `no_load` to 0, so that the outputs count each MWh's fuel and CO2 at
-the rate that full_load_dispatch prices it at. `units` is `unit_catalog`'s table (src/zonal_results.jl) or the script's
+the rate that `full_load_dispatch` prices it at. `units` is `unit_catalog`'s table (`src/zonal_results.jl`) or the script's
 `thermal_units`; a row with `heat_rate` and `no_load` both 0 burns no fuel and stays as it is.
 """
 function price_at_full_load!(units, pmax)

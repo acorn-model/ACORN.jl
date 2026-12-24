@@ -31,7 +31,7 @@ generator if the unit is smaller.
 const UNIT_SIZE_MW = Dict("CC" => 53_400 / 224, "CT" => 44_900 / 663, "DS" => 800 / 236, "NU" => 37_200 / 35,
                           "ST" => 119_500 / 443)
 
-"""The generator type of OUTAGE_RATES for each `UnitType` of the thermal tables."""
+"""The generator type of `OUTAGE_RATES` for each `UnitType` of the thermal tables."""
 const OUTAGE_TYPES = Dict("Combined Cycle" => "CC", "Combined Cycle CCS" => "CC", "Combustion Turbine" => "CT",
                           "Jet Engine" => "CT", "Internal Combustion" => "DS", "Steam Turbine" => "ST",
                           "Nuclear" => "NU")
@@ -42,7 +42,7 @@ const DERATING_SERIES = "max_active_power"
 """
     outage_rate(type, temperature)
 
-The forced outage rate of generator type `type` (a key of OUTAGE_RATES) at `temperature` (°C), interpolated linearly
+The forced outage rate of generator type `type` (a key of `OUTAGE_RATES`) at `temperature` (°C), interpolated linearly
 between the table's temperatures; below -15 °C the rate is the one at -15 °C, and above 35 °C the one at 35 °C.
 """
 function outage_rate(type::AbstractString, temperature::Real)
@@ -57,12 +57,12 @@ end
 """
     derating_units(; thermal, nuclear, hydrogen, neighbor_units=nothing, neighbor_thermal=nothing)
 
-One row per thermal unit to derate: `unit`, `type` (a key of OUTAGE_RATES), `column` (the column of the temperature
-series that sets its rate: its New York zone or its neighbor region), `fleet` ("NY", "ISONE", "IESO" or "PJM", PJM_East
-and PJM_Rest together), `capacity_mw` and `unit_mw`, the size of one of its generators: its type's UNIT_SIZE_MW, or
-its capacity if that is smaller. `type` is CC for a hydrogen unit. `neighbor_units` is build_neighbors!'s table of
-units, and `neighbor_thermal` config/neighbors' thermal_config.csv. Stops if a unit's `UnitType` is not in
-OUTAGE_TYPES.
+One row per thermal unit to derate: `unit`, `type` (a key of `OUTAGE_RATES`), `column` (the column of the temperature
+series that sets its rate: its New York zone or its neighbor region), `fleet` ("NY", "ISONE", "IESO" or "PJM", `PJM_East`
+and `PJM_Rest` together), `capacity_mw` and `unit_mw`, the size of one of its generators: its type's `UNIT_SIZE_MW`, or
+its capacity if that is smaller. `type` is CC for a hydrogen unit. `neighbor_units` is `build_neighbors!`'s table of
+units, and `neighbor_thermal` config/neighbors' `thermal_config.csv`. Stops if a unit's `UnitType` is not in
+`OUTAGE_TYPES`.
 """
 function derating_units(; thermal, nuclear, hydrogen, neighbor_units=nothing, neighbor_thermal=nothing)
     out = DataFrame(unit=String[], type=String[], column=String[], fleet=String[], capacity_mw=Float64[],
@@ -101,15 +101,15 @@ end
     availability(units, temperature, q; rated=nothing)
 
 Each unit's available share of its capacity in each hour, a matrix of hours (the rows of `temperature`, a table with a
-column for each of `units.column`) by `units` (from derating_units). As Murphy, Lavin and Apt (2020) do, each generator
+column for each of `units.column`) by `units` (from `derating_units`). As Murphy, Lavin and Apt (2020) do, each generator
 is out in an hour with the probability `outage_rate` of its type at the hour's temperature, independently of the others
 given the temperatures. A fleet's capacity out in an hour is then a sum of independent terms, with mean m = Σ c p and
 variance v = Σ c s p (1 - p) over its units (capacity c, generator size s, outage rate p); its quantile `q` is taken
-from the normal distribution with that mean and variance, Q = m + z_q √v, between 0 and the fleet's capacity. Each
+from the normal distribution with that mean and variance, Q = m + `z_q` √v, between 0 and the fleet's capacity. Each
 unit's share out is its rate times Q / m, at most 1, so that each unit's share keeps its rate's proportion to the
-others' and the fleet's capacity out is Q unless the cap of 1 binds, when it is less. At q = 0.5, z_q is 0 and each
+others' and the fleet's capacity out is Q unless the cap of 1 binds, when it is less. At q = 0.5, `z_q` is 0 and each
 unit's share out is its rate. `rated`, a matrix like the result, gives each unit's capacity in each hour as a share
-of `capacity_mw` (rated_shares); the fleet's capacity then changes from hour to hour.
+of `capacity_mw` (`rated_shares`); the fleet's capacity then changes from hour to hour.
 
 Murphy, Sowell and Apt (2019) count a generator's failures at their average size (78% of nameplate capacity on average,
 96% at the median). Counting each as a full outage with probability p overstates v, by about 4% for failures of 96% and
@@ -175,16 +175,16 @@ end
 # upward reserves (ActivePowerRangeExpressionUB), the floor to output minus downward reserves
 # (ActivePowerRangeExpressionLB).
 
-"""The key of a derated unit's `ext` that holds its floor as a share of its capacity (attach_derating!)."""
+"""The key of a derated unit's `ext` that holds its floor as a share of its capacity (`attach_derating!`)."""
 const FLOOR_SHARE = "derated_floor_share"
 
 """
     attach_derating!(sys, units, available, hours)
 
-Gives each unit of `units` (from derating_units) its column of `available` (from availability) as the series
-DERATING_SERIES over `hours`. A must_run unit's floor moves from its `active_power_limits.min`, which becomes 0, to its
-`ext` (FLOOR_SHARE, the floor over its capacity), and DeratedFloorConstraint applies it to the unit's available capacity
-in each hour: after each step PowerSimulations checks a must_run unit's last output against `active_power_limits`, and
+Gives each unit of `units` (from `derating_units`) its column of `available` (from availability) as the series
+`DERATING_SERIES` over `hours`. A `must_run` unit's floor moves from its `active_power_limits.min`, which becomes 0, to its
+`ext` (`FLOOR_SHARE`, the floor over its capacity), and DeratedFloorConstraint applies it to the unit's available capacity
+in each hour: after each step PowerSimulations checks a `must_run` unit's last output against `active_power_limits`, and
 a derated unit runs below its static floor when part of it is out.
 """
 function attach_derating!(sys::PSY.System, units::DataFrame, available::AbstractMatrix, hours)
@@ -204,7 +204,7 @@ function attach_derating!(sys::PSY.System, units::DataFrame, available::Abstract
     return sys
 end
 
-"""Whether unit `d` has an availability series (thermal_derating)."""
+"""Whether unit `d` has an availability series (`thermal_derating`)."""
 is_derated(d::PSY.Component) = PSY.has_time_series(d, PSY.SingleTimeSeries, DERATING_SERIES)
 
 """A derated unit's floor: its output at least its floor's share of its capacity times its availability."""
