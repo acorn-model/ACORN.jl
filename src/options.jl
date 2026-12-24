@@ -558,6 +558,39 @@ const OPTIONS = [
                 error("ny_load_multiplier must be a number of at least 0, not $(repr(v))")
             Float64(v)
         end),
+    option("added_loads", Any[], "Load and shedding";
+        summary="Adds loads at single buses, such as a data center.",
+        values=[
+            "`name`: the load's name, which no other added load has",
+            "`bus`: its bus, a `busIdx` of `config/grid/bus_config.csv` in New York",
+            """
+                `mw`: its load in every hour. Leave it out for a load that changes from hour to hour, whose
+                MW are then read from a file""",
+        ],
+        needs="""
+            For a load without `mw`: the series `load_added_<YEAR>.csv`, in MW, with a column named after the
+            load.""",
+        details="""
+            The value is a list with one object per load:
+
+            ```json
+            "added_loads": [
+              {"name": "data center", "bus": 80, "mw": 1000},
+              {"name": "chip factory", "bus": 51}
+            ]
+            ```""",
+        notes=[
+            """
+                New York's own load series are by zone, and ACORN spreads them over each zone's buses by fixed
+                shares. A load added to one of those series is spread in the same way.""",
+            "[`load_scaling`](#load_scaling) and [`ny_load_multiplier`](#ny_load_multiplier) don't change added loads.",
+            "An added load counts as part of its zone's load in the results, and it can go unserved like any other.",
+            """
+                No line inside New York has a limit of its own. A load's bus matters because it decides how the load's
+                power splits over the interfaces between zones.""",
+        ],
+        check=(v, s) -> added_load_settings(v),
+        inputs=(v, o, run_dir) -> any(l -> l.mw === nothing, v) ? [series("load_added")] : Input[]),
     option("flexible_demand", nothing, "Load and shedding";
         summary="The share of EV and residential heat-pump load that the model can serve earlier or later.",
         shown="on, with the values below",
@@ -1441,6 +1474,37 @@ const FLEX_DEFAULTS = Dict(
     "res" => (fraction=0.10, max_advance_hours=4, max_delay_hours=4),
 )
 const FLEX_FIELDS = ("fraction", "max_advance_hours", "max_delay_hours")
+
+const ADDED_LOAD_FIELDS = ("name", "bus", "mw")
+
+"""
+    added_load_settings(spec)
+
+The loads of simulation.json's `added_loads`, a list of objects with `name`, `bus` and, for a constant load, `mw`.
+Returns a vector of `(name, bus, mw)`, where `mw` is nothing for a load whose MW come from the series `load_added`.
+"""
+function added_load_settings(spec)
+    spec = JSON.parse(JSON.json(spec))      # a keyword's named tuples, as simulation.json would give them
+    spec isa AbstractVector && all(l -> l isa AbstractDict, spec) ||
+        error("added_loads must be a list of objects such as {\"name\": \"data center\", \"bus\": 80, \"mw\": 1000}")
+    loads = NamedTuple{(:name, :bus, :mw), Tuple{String, Int, Union{Nothing, Float64}}}[]
+    for l in spec
+        name = get(l, "name", nothing)
+        name isa AbstractString && !isempty(strip(name)) || error("added_loads: every load needs a name, in quotes")
+        bad = setdiff(collect(keys(l)), collect(ADDED_LOAD_FIELDS))
+        isempty(bad) ||
+            error("added_loads, $(name): unknown key(s) $(join(bad, ", ")); the keys are " *
+                  "$(join(ADDED_LOAD_FIELDS, ", "))")
+        any(x -> x.name == name, loads) && error("added_loads: two loads have the name $(name)")
+        bus, mw = get(l, "bus", nothing), get(l, "mw", nothing)
+        bus isa Integer && !(bus isa Bool) ||
+            error("added_loads, $(name): bus must be the number of a bus, not $(repr(bus))")
+        mw === nothing || (mw isa Real && !(mw isa Bool) && isfinite(mw) && mw >= 0) ||
+            error("added_loads, $(name): mw must be a number of at least 0, not $(repr(mw))")
+        push!(loads, (name=String(name), bus=Int(bus), mw=mw === nothing ? nothing : Float64(mw)))
+    end
+    return loads
+end
 
 """
     flexible_demand_settings(spec, horizon)

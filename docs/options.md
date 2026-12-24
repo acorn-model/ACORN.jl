@@ -540,6 +540,7 @@ Whether a fixed-price tie is kept from importing and exporting in the same hour.
 | Option | Default | What it sets |
 |---|---|---|
 | [`ny_load_multiplier`](#ny_load_multiplier) | `1.0` | Multiplies New York's load after `load_scaling`. |
+| [`added_loads`](#added_loads) | `[]` | Adds loads at single buses, such as a data center. |
 | [`flexible_demand`](#flexible_demand) | on, with the values below | The share of EV and residential heat-pump load that the model can serve earlier or later. |
 | [`shedding`](#shedding) | `"every_bus"` | Where load can go unserved. |
 
@@ -555,6 +556,36 @@ Notes:
 
 - Use it in a sensitivity run to change the load by a share without restating the run's `load_scaling`.
 - Distributed solar, small hydro and the neighbors' load are unchanged.
+
+### `added_loads`
+
+Adds loads at single buses, such as a data center.
+
+- Default: `[]`
+- Values:
+  - `name`: the load's name, which no other added load has
+  - `bus`: its bus, a `busIdx` of `config/grid/bus_config.csv` in New York
+  - `mw`: its load in every hour. Leave it out for a load that changes from hour to hour, whose MW are then read from a
+    file
+- Needs: For a load without `mw`: the series `load_added_<YEAR>.csv`, in MW, with a column named after the load.
+
+The value is a list with one object per load:
+
+```json
+"added_loads": [
+  {"name": "data center", "bus": 80, "mw": 1000},
+  {"name": "chip factory", "bus": 51}
+]
+```
+
+Notes:
+
+- New York's own load series are by zone, and ACORN spreads them over each zone's buses by fixed shares. A load added to
+  one of those series is spread in the same way.
+- [`load_scaling`](#load_scaling) and [`ny_load_multiplier`](#ny_load_multiplier) don't change added loads.
+- An added load counts as part of its zone's load in the results, and it can go unserved like any other.
+- No line inside New York has a limit of its own. A load's bus matters because it decides how the load's power splits
+  over the interfaces between zones.
 
 ### `flexible_demand`
 

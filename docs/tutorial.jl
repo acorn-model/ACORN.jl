@@ -8,10 +8,10 @@
 # - look at the example system and its weather;
 # - set the options and check the run;
 # - run a week, and read the generation, storage, flows, imports, curtailment and prices;
-# - add a new load, a data center, upstate and then in New York City, and compare.
+# - add a new load, a data center, upstate and then on Long Island, and compare.
 #
-# The tutorial simulates the week three times. The first run takes two to three minutes on a laptop, most of it
-# Julia compiling the model, and the other two about half a minute each.
+# The tutorial simulates the week five times. The first run takes two to three minutes on a laptop, most of it
+# Julia compiling the model, and the other four about half a minute each.
 #
 #md # You can [download this page as a notebook](tutorial.ipynb) and run it yourself.
 #
@@ -236,15 +236,15 @@ base = ACORN.run_year(run_dir, year; output_dir=joinpath(work, "base"), new_proc
 readdir(base)
 
 # By default `run_year` runs the model in a separate Julia process, which compiles the model again on every call.
-# With `new_process=false` the model runs in this session, so the two later runs take half a minute each and not
-# two to three. The drawback is that the model's own variables stay in `Main`, where they replace any of yours with
+# With `new_process=false` the model runs in this session, so the later runs take half a minute each and not two
+# to three. The drawback is that the model's own variables stay in `Main`, where they replace any of yours with
 # the same name, such as `options` and `results`. This tutorial uses none of those names.
 #
 # The model writes what it prints to `logs/1983.log` in `output_dir`. The log has a few hundred lines, most of them
 # notes from the packages that build the model. These are the lines worth reading.
 
 function useful_lines(dir)
-    starts = ("Options:", "  Import prices", "Building simulation", "  Executed in",
+    starts = ("Options:", "  Import prices", "  Added load", "Building simulation", "  Executed in",
               "Curtailment (", "Total simulation objective")
     log = joinpath(dirname(dir), "logs", "$(year).log")
     foreach(println, filter(l -> any(s -> startswith(l, s), starts), readlines(log)))
@@ -413,8 +413,6 @@ at_limit[at_limit.hours_at_upper_limit .> 0, :]
 # `ties.csv` has the hourly import and export of each tie to a neighbor, with its limits.
 
 tie_flows = CSV.read(joinpath(base, "ties.csv"), DataFrame)
-neighbor = Dict("Source_$(r.name)_$(r.bus_id)" => r.interface for r in eachrow(ties))
-tie_flows.neighbor = [neighbor[s] for s in tie_flows.source]
 trade = combine(groupby(tie_flows, [:neighbor, :DateTime]),
                 [:import_mw, :export_mw] => ((i, e) -> sum(i) - sum(e)) => :net_import_mw,
                 :import_cap_mw => sum => :import_cap_mw, :export_cap_mw => sum => :export_cap_mw)
@@ -530,33 +528,25 @@ prices[prices.period .== "year", [:zone, :hours, :flagged_hours, :mean_usd_per_m
 #
 # ## Add a new load: a data center
 #
-# A new load needs no new kind of input. This section adds a data center that draws a steady 1,000 MW, first
-# upstate in zone C and then in New York City, zone J, and compares each week with the one above.
-#
-# The data center goes into the baseline load series, which has one column per zone. The function copies the
-# example's series to a new folder and adds the load to one zone's column. The example's `load_scaling` for the
-# baseline is 1.0, so 1,000 MW added to the series is 1,000 MW of load.
+# This section adds a data center that draws a steady 1,000 MW, first upstate and then on Long Island, and compares
+# each week with the one above. The option [`added_loads`](options.md#added_loads) adds a load at one bus of the
+# network. Here the buses are 50 (Clay, in zone C) and 80 (Northport, in zone K).
 
-function series_with_load(zone, mw)
-    folder = joinpath(work, "series_$(zone)")
-    cp(series_dir, folder)
-    file = joinpath(folder, "load_baseline_$(year).csv")
-    load = CSV.read(file, DataFrame; types=Dict(1 => String))
-    load[!, zone] .+= mw
-    CSV.write(file, load)
-    return folder
-end
+data_center(bus) = [(name="data center", bus=bus, mw=1000)]
 
-upstate = ACORN.run_year(run_dir, year; series_dir=series_with_load("C", 1000),
-                         output_dir=joinpath(work, "center_C"), new_process=false, week...)
-city = ACORN.run_year(run_dir, year; series_dir=series_with_load("J", 1000),
-                      output_dir=joinpath(work, "center_J"), new_process=false, week...)
-runs = ["No data center" => base, "1,000 MW in C" => upstate, "1,000 MW in J" => city]
-first.(runs)
+upstate = ACORN.run_year(run_dir, year; added_loads=data_center(50), output_dir=joinpath(work, "center_50"),
+                         new_process=false, week...)
+island = ACORN.run_year(run_dir, year; added_loads=data_center(80), output_dir=joinpath(work, "center_80"),
+                        new_process=false, week...)
+runs = ["No data center" => base, "1,000 MW at bus 50 (C)" => upstate, "1,000 MW at bus 80 (K)" => island];
 
-# ACORN spreads a zone's baseline load over the zone's buses by fixed shares
-# (`config/load/load_baseline_config.csv`). The data center is therefore spread over the zone's buses too, not
-# placed at one of them.
+# The log of the run with the data center on Long Island names the added load.
+
+useful_lines(island)
+
+# In a run's `simulation.json`, the same load is
+# `"added_loads": [{"name": "data center", "bus": 80, "mw": 1000}]`. `config/grid/bus_config.csv` lists the buses with
+# their names and zones.
 #
 # Over the week the data center uses 168 GWh. This table shows where each run's energy comes from, in GWh.
 
@@ -592,30 +582,30 @@ fig
 
 # Neither data center causes unserved load. The hydrogen units, which made 0.1 GWh in the week without a data
 # center, make none with either. CO2 is zero in all three runs, because no unit in the example burns a fossil fuel.
-# Imports are bought at a fixed price here, with no generators behind them, so their emissions are not counted. With
-# [modeled neighbors](neighbors.md), `scripts/co2_attribution.jl` counts them, except Hydro-Québec's. Each hour's
-# imports carry the average emissions per MWh of the neighbor's own generators, as [Analysis scripts](analysis.md)
-# explains.
+# Imports are bought at a fixed price here, with no generators behind them, so their emissions are not counted. The
+# option [`import_co2_rates`](options.md#import_co2_rates) can give them an emission rate, which
+# `scripts/co2_attribution.jl` then counts ([Analysis scripts](analysis.md#emissions-of-new-yorks-consumption)).
 #
 # What differs between the runs is where the 168 GWh comes from.
 #
-# - Upstate, wind, solar and hydro produce 70 GWh more, energy that was curtailed before. Another 55 GWh is
-#   imported, and 47 GWh is energy that New York no longer exports.
-# - In New York City, wind, solar and hydro produce 6 GWh less. Imports rise by 114 GWh, twice as much as
-#   upstate, and 57 GWh is no longer exported.
+# - Upstate, wind, solar and hydro produce 69.4 GWh more, energy that was curtailed before. Another 53.4 GWh is
+#   imported, and 47.1 GWh is energy that New York no longer exports.
+# - On Long Island, wind, solar and hydro produce only 4.7 GWh more. Imports rise by 115.8 GWh, more than twice as
+#   much as upstate, and 45.3 GWh is no longer exported.
 #
-# The three sources add up to 172 GWh upstate and 164 GWh in the city, not 168, because the storage losses change
-# too. Since exporting and curtailing are worth almost the same to the model, they are best compared together:
-# the data center upstate uses 117 GWh that was exported or curtailed before, and the one in the city about 50.
+# The three sources add up to 169.9 GWh upstate and 165.8 GWh on Long Island, not 168, because the storage losses
+# change too. Since exporting and curtailing are worth almost the same to the model, they are best compared
+# together: the data center upstate uses 116.5 GWh that was exported or curtailed before, and the one on Long Island
+# 50.0 GWh.
 #
 # The surplus is upstate, and the E to G interface limits how much of it can go south. A load upstate can use it
-# at midday. A load in the city can use less of it, so more of its energy is imported.
+# at midday. A load on Long Island can use less of it, so more of its energy is imported.
 #
 # `ACORN.compare_results` sets the totals of two runs of the same hours side by side: unserved energy, net
 # imports, generation by type, CO2 and the hours each limit is reached. These are the limits between zones whose
-# hours changed when the data center went into New York City.
+# hours changed when the data center went to Long Island.
 
-comparison = ACORN.compare_results(base, city)
+comparison = ACORN.compare_results(base, island)
 limits = filter(r -> r.quantity == "hours_at_limit" && startswith(r.item, "IF_") && r.change != 0, comparison)
 limits[:, [:item, :a, :b, :change]]
 
@@ -625,10 +615,10 @@ comparison = ACORN.compare_results(base, upstate)
 limits = filter(r -> r.quantity == "hours_at_limit" && startswith(r.item, "IF_") && r.change != 0, comparison)
 limits[:, [:item, :a, :b, :change]]
 
-# The first table is for the data center in New York City and the second for the one upstate. With the load in
-# the city, the E to G interface is at its limit in 127 hours, up from 107, and the interface from Long Island
-# into the city (K to J) in 16 hours, up from 1. With the load upstate, E to G is at its limit in 96 hours:
-# less of the surplus has to leave.
+# The first table is for the data center on Long Island and the second for the one upstate. With the load on Long
+# Island, the interface that brings power to it from the north (I to K) is at its limit in 67 hours, up from 5, and
+# the E to G interface in 120 hours, up from 107. With the load upstate, E to G is at its limit in 93 hours: less of
+# the surplus has to leave.
 #
 # The prices show the same difference between the two places.
 
@@ -640,13 +630,45 @@ for (name, dir) in runs
 end
 price_by_run
 
-# These are load-weighted prices over the week, in \$/MWh. Either data center raises prices everywhere, and most
-# on its own side of the E to G interface: by 8 to 10 \$/MWh upstate for the one in zone C, and by about 10
-# \$/MWh downstate for the one in zone J. On the other side the rise is 4 to 6 \$/MWh.
+# These are load-weighted prices over the week, in \$/MWh. Either data center raises prices everywhere, and most in its
+# own part of the state: by 8 to 10 \$/MWh in zones A to F for the one upstate, and by 11 \$/MWh in zone K for the one
+# on Long Island. When the I to K interface is at its limit, Long Island's price can rise above the prices north of
+# it, which go up less: by 7 to 8 \$/MWh in zones G to J and by 4 to 5 \$/MWh in zones A to F.
 #
-# An electrolyzer that runs steadily is added in the same way, as a constant load in its zone. ACORN has no
-# option for a load that runs only when power is cheap. What it can move in time is part of the electric vehicle
-# and heat pump load, by a few hours (`flexible_demand`).
+# ### Why the bus matters
+#
+# Two buses of one zone can load the network differently. Leeds (bus 39) and Ramapo (bus 76) are both in the Hudson
+# Valley, zone G. For each MW of load moved from Leeds to Ramapo, about half a MW more flows from zone E to zone G,
+# across the interface that is most often full. These two runs put the data center at each bus.
+
+leeds = ACORN.run_year(run_dir, year; added_loads=data_center(39), output_dir=joinpath(work, "center_39"),
+                       new_process=false, week...)
+ramapo = ACORN.run_year(run_dir, year; added_loads=data_center(76), output_dir=joinpath(work, "center_76"),
+                        new_process=false, week...)
+
+function against_base(dir)
+    a, b, p = week_totals(base), week_totals(dir), ACORN.price_summary(dir)
+    hours = ACORN.compare_results(base, dir)
+    return (wind_solar_hydro=round(b.wind + b.solar + b.hydro - a.wind - a.solar - a.hydro; digits=1),
+            imports=round(b.imports - a.imports; digits=1),
+            hours_E_to_G_full=only(hours.b[(hours.quantity .== "hours_at_limit") .&
+                                           (hours.item .== "IF_6 upper (E-G)")]),
+            price_zone_G=round(only(p.load_weighted_usd_per_mwh[(p.period .== "year") .& (p.zone .== "G")]); digits=1))
+end
+DataFrame([merge((bus=name,), against_base(dir)) for (name, dir) in ("Leeds" => leeds, "Ramapo" => ramapo)])
+
+# The first two columns are changes from the week without a data center, in GWh. At Leeds, the data center uses
+# 50.9 GWh of wind, solar and hydro that was curtailed before. At Ramapo, E to G is at its limit in 128 hours instead
+# of 104. Less of the surplus reaches the load, and imports rise by 123.9 GWh instead of 69.1 GWh. Zone G's price is
+# 41.1 \$/MWh with the data center at Ramapo and 30.3 \$/MWh with it at Leeds.
+#
+# ### Other new loads
+#
+# - A load that changes from hour to hour, such as a factory with shifts, leaves out `mw`. Its hourly values go into
+#   `load_added_<YEAR>.csv`, in the folder with the other series.
+# - An electrolyzer that runs steadily is a constant load at its bus. ACORN has no option for a load that runs only
+#   when power is cheap. What it can move in time is part of the electric vehicle and heat pump load, by a few
+#   hours (`flexible_demand`).
 #
 # ## Where to go next
 #

@@ -161,6 +161,14 @@ years = 1983
 #   - a number of at least 0: 1.05 raises the load of every New York bus by 5% in every hour
 # ny_load_multiplier = 1.0
 
+# Adds loads at single buses, such as a data center.
+#   - name: the load's name, which no other added load has
+#   - bus: its bus, a busIdx of config/grid/bus_config.csv in New York
+#   - mw: its load in every hour. Leave it out for a load that changes from hour to hour, whose MW are then read from a
+#     file
+# Example: added_loads = [{ bus = 80, mw = 1000, name = "data center" }, { bus = 51, name = "chip factory" }]
+# added_loads = []
+
 # The share of EV and residential heat-pump load that the model can serve earlier or later.
 #   - ev and res: the EV load and the residential load, which is the load that heat pumps add
 #   - fraction: the flexible share of the component's load, from 0 to 1; 0 turns the component off

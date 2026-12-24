@@ -39,7 +39,7 @@ const TEXT_SIZE = ("COLUMNS" => "120", "LINES" => "60")
 if "notebook" in ARGS
     # The tutorial links to the site's pages; from notebooks/ the same pages are files in docs/
     in_repository(text) = replace(text, "[API reference](api.md)" => "API reference on the documentation site",
-                                  r"\]\(([a-z_]+\.md)\)" => s"](../docs/\1)")
+                                  r"\]\(([a-z_]+\.md(#[^)]*)?)\)" => s"](../docs/\1)")
     path = withenv(TEXT_SIZE...) do
         Literate.notebook(TUTORIAL, joinpath(ROOT, "notebooks"); name="tutorial", execute=true, credit=false,
                           preprocess=in_repository)

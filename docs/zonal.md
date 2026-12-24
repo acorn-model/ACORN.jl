@@ -94,10 +94,10 @@ The curtailable types are `hydro`, `wind_onshore`, `wind_offshore`, `solar_upv`,
 
 | Variable | Dimensions | Unit | Meaning |
 |---|---|---|---|
-| `load_gross_mw` | time, zone | MW | the sum of the baseline, residential, commercial and EV load, each scaled by `load_scaling`; for a neighbor region, its load |
+| `load_gross_mw` | time, zone | MW | the sum of the baseline, residential, commercial and EV load, each scaled by `load_scaling`, and any `added_loads`; for a neighbor region, its load |
 | `dpv_mw` | time, zone | MW | distributed solar, subtracted from the zone's load |
 | `small_hydro_mw` | time, zone | MW | small hydro, subtracted from the zone's load |
-| `behind_meter_curtailed_mw` | time, zone | MW | distributed solar and small hydro lost when they exceed the zone's gross load |
+| `behind_meter_curtailed_mw` | time, zone | MW | distributed solar and small hydro lost when they exceed the zone's gross load without `added_loads` |
 | `load_mw` | time, zone | MW | the load on the zone's buses, before flexible demand moves any |
 | `flex_deferred_mw` | time, zone | MW | load that flexible demand takes out of the hour |
 | `flex_added_mw` | time, zone | MW | load that flexible demand adds in the hour |
