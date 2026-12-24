@@ -148,48 +148,64 @@ function _neighbors_option(dir)
     return n isa AbstractString ? String(n) : nothing
 end
 
+# The pool's storage is one stock per storage type, and the function stops with an error if a stock's energy differs
+# from its charging and discharging at `storage_efficiency` by more than STORAGE_ENERGY_TOLERANCE (1 MWh) in an hour.
+# When the reference zone is in the pool, the reference bus's unserved load is taken from the served load and its
+# excess generation leaves the pool as excess. The option `neighbors` comes from timing.json beside zonal.nc; without
+# it, a run with load outside the pool is taken to have neighbors "nodes".
 """
     regional_co2_results(dir; storage_efficiency=STORAGE_EFFICIENCY, upstream=Dict()) -> NamedTuple
 
-Attribute the emissions embodied in New York's consumption in the ACORN results in `dir`, from `<dir>/zonal.nc`, with
-[`regional_co2`](@ref), once for each of `COMPONENTS`, in tonnes of each gas:
+Attribute the emissions embodied in New York's electricity consumption in a results folder to New York's units and
+to its imports.
 
-- `fossil_co2`: the units' stack CO2, `co2_t`;
-- `biogenic_co2`: their biogenic stack CO2, `co2_biogenic_t` (0 if the file has no such variable);
-- `ch4`, `n2o`: their stack CH4 and N2O, `fuel_mmbtu` times STACK_CH4_N2O_KG_PER_MMBTU (kg per MMBtu);
-- `upstream_co2`, `upstream_ch4`: the CO2 and CH4 emitted before the stack, `fuel_mmbtu` times `upstream[fuel]`
-  (a NamedTuple `(co2=, ch4=)`, kg per MMBtu, which [`check_upstream`](@ref) checks); 0 for a fuel without factors.
+It reads `<dir>/zonal.nc` and applies [`regional_co2`](@ref) once for each of six components. Pass the result to
+[`co2_accounting`](@ref) for totals in CO2e, or to `ACORN.co2_summary` and `ACORN.co2_hourly` for tables in tonnes of
+each gas. `scripts/co2_attribution.jl` writes all three tables as CSV files.
 
-The neighbors' fuel goes through the same factors, so each partner's imports carry its own CH4, N2O and upstream
-emissions.
+# Arguments
+- `dir`: a year's results folder.
+- `storage_efficiency`: charging and discharging efficiencies by storage type. The default holds the model's own:
+  0.92 each way for batteries and 0.866 for pumped hydro.
+- `upstream`: emissions from producing and delivering the fuel, by fuel: a dictionary from fuel to `(co2=, ch4=)`
+  in kg per MMBtu burned, as `ACORN.read_upstream` reads from a CSV file. A fuel without factors has none.
 
-The pool is New York's zones (`zone_in_new_york` 1) and the transit areas: the zones outside New York with no
-generation and no load in any hour, such as the external areas of a run with `external_buses`, which only pass power
-on. Its generation, emissions, storage and Sources are its zones' sums, and its served load their `load_after_flex_mw`
-less `unserved_mw`.
+# What is attributed
+Six components, each in tonnes of its gas:
 
-Every other zone or region joined to the pool by a branch or link is a partner. Its net flow into the pool is
-`flow_mw` summed over the zone pairs that join it to the pool; the positive part is an import, the negative part an
-export. For each component, a partner's imports carry its units' emissions over their generation in the hour (0 in
-an hour with no generation); storage is in neither.
+| Component | From |
+|:---|:---|
+| `fossil_co2` | the units' stack CO2, `co2_t` |
+| `biogenic_co2` | their stack CO2 from renewable natural gas, `co2_biogenic_t` |
+| `ch4`, `n2o` | fuel burned (`fuel_mmbtu`) times EPA's stack factors by fuel |
+| `upstream_co2`, `upstream_ch4` | fuel burned times `upstream` |
 
-The Sources are one more partner, from `source_import_mw` and `source_export_mw` summed over the pool, at an
-intensity of 0 in every component: "HQ" in a run with `neighbors: "nodes"` (Hydro-Québec is the only Source left),
-and "Sources" otherwise, whose emissions the model does not represent. The option comes from `timing.json` beside
-`zonal.nc`; without it, a run with load outside the pool is taken to have `neighbors: "nodes"`.
+New York is one pool: its zones, plus any area outside New York that has no generation and no load and only passes
+power on. Every other zone or region joined to the pool is a partner. Imports from a partner carry its units'
+emissions per MWh of its generation in the hour; its storage is left out.
 
-The pool's storage is one stock per storage type, with the efficiencies in `storage_efficiency`. The function stops
-with an error if a stock's energy differs from its charging and discharging at those efficiencies by more than
-`STORAGE_ENERGY_TOLERANCE` (1 MWh) in an hour. When the reference zone is in the pool, the reference bus's unserved
-slack is taken from the served load and its excess slack leaves the pool as excess.
+Fixed-price trade is one more partner, with an intensity of 0. It is named `"Sources"` in a run with
+`neighbors: "sources"`, where the model does not represent the neighbors' generators, so imports are counted with
+no emissions. In a run with `"nodes"` it is `"HQ"`, since only Hydro-Québec is still a fixed-price import.
 
-Returns a NamedTuple: `time`, `zones`, `in_ny`, `transit` (the transit areas), `regions_outside` (the zones that are
-neither), `partners`, `mode` ("nodes" or "sources"), `storage_types`, `upstream`, `components` (those written hourly:
-`fossil_co2`, `ch4` and `n2o`, with `biogenic_co2` if the file has `co2_biogenic_t` and the upstream gases with a
-factor above 0), `ny_generation_mw`, `served_load_mw`, the partners' `import_mw` and `export_mw`, and `by_component`:
-for each of `COMPONENTS`, `regional_co2`'s result with `ny_production_t` (hours), `region_production_t` (hours ×
-`regions_outside`) and `partner_intensity`. `checks` holds the largest balance residual of the pool (MW) and the
-largest storage energy residual (MWh).
+# Returns
+A named tuple. The fields most often used:
+- `time`: the hours;
+- `partners`: the partners' names, and `mode`: `"nodes"` or `"sources"`;
+- `ny_generation_mw`, `served_load_mw` (hours; MW) and the partners' `import_mw` and `export_mw` (hours × partners;
+  MW);
+- `by_component`: for each component, the result of `regional_co2`, with `ny_production_t` (hours; t),
+  `region_production_t` (hours × regions outside the pool; t) and `partner_intensity` (hours × partners; t/MWh);
+- `checks`: the largest residual of the pool's hourly balance (MW) and of the storage energy (MWh).
+
+It also holds `zones`, `in_ny`, `transit` (the areas that only pass power on), `regions_outside`, `storage_types`,
+`upstream` and `components` (the components that `co2_hourly` writes).
+
+# Example
+```julia
+res = ACORN.regional_co2_results("runs/test_run/output/historical/1983")
+sum(res.by_component["fossil_co2"].consumption_co2_t)   # t of fossil CO2 in New York's consumption
+```
 """
 function regional_co2_results(dir::AbstractString; storage_efficiency=STORAGE_EFFICIENCY,
                               upstream::AbstractDict=Dict{String, Any}())
@@ -335,8 +351,8 @@ _upstream_text(upstream) = isempty(upstream) ? "none" :
 """
     co2_summary(res) -> DataFrame
 
-One row of totals over the hours of [`regional_co2_results`](@ref)'s result `res`. For each component `c` of
-`COMPONENTS`, in tonnes of its gas:
+One row of totals over the hours of [`regional_co2_results`](@ref)'s result `res`. For each of the six components
+`c` (`fossil_co2`, `biogenic_co2`, `ch4`, `n2o`, `upstream_co2` and `upstream_ch4`), in tonnes of its gas:
 
 - `ny_production_<c>_t` and `production_<c>_<region>_t` for each zone or region outside the pool;
 - `imported_<c>_<partner>_t` for each partner;
@@ -432,16 +448,48 @@ end
 """
     co2_accounting(res; conventions=DEFAULT_CONVENTIONS) -> DataFrame
 
-New York's emissions in [`regional_co2_results`](@ref)'s result `res` under each [`Convention`](@ref), one row per
-convention, in t CO2e over the hours. Each convention's CO2e is a weighted sum of `COMPONENTS`: weight 1 on fossil
-CO2; 1 or 0 on biogenic CO2 and on upstream CO2; the GWPs (`GWP`) or 0 on CH4 and N2O.
+Add up New York's emissions over a run under each of several accounting conventions, in tonnes of CO2e.
 
-Columns: the convention's `convention`, `scope`, `gwp_horizon`, `biogenic_co2`, `upstream` and `ch4_n2o`;
-`upstream_factors`, the upstream factors of `res` (`<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or "none"); `co2e_t`,
-the convention's total (New York's production with scope "production", its consumption with "consumption");
-`external_co2e_t`, the part from partners (0 with scope "production"), and `external_share`, as a fraction of
-`co2e_t`; then `ny_production_co2e_t`, `ny_consumption_co2e_t` and `ny_consumption_co2e_from_<origin>_t` for each
-origin, under the convention's weights whatever its scope.
+The conventions differ in whose emissions count (New York's units, or New York's consumption with its imports), in
+the time horizon of the warming potentials of CH4 and N2O, and in whether biogenic CO2 and upstream emissions count.
+
+# Arguments
+- `res`: the result of [`regional_co2_results`](@ref).
+- `conventions`: a vector of [`Convention`](@ref)s. The default has six:
+
+| Name | Whose emissions | CH4 and N2O | Biogenic CO2 | Upstream |
+|:---|:---|:---|:---|:---|
+| `study` | consumption | 100-year potentials | yes | no |
+| `clcpa_2026` | consumption | 100-year potentials | no | no |
+| `clcpa_2019` | consumption | 20-year potentials | yes | yes |
+| `clcpa_2019_net` | consumption | 20-year potentials | no | yes |
+| `co2_stack` | consumption | not counted | no | no |
+| `source_based` | New York's units | not counted | no | no |
+
+`study` is this project's own convention. The CLCPA is New York's Climate Leadership and Community Protection Act:
+`clcpa_2019` follows the 2019 act and `clcpa_2026` the act as amended in 2026. Upstream emissions count only if
+`regional_co2_results` was given upstream factors.
+
+# Returns
+A DataFrame with one row per convention:
+- `convention`, `scope`, `gwp_horizon`, `biogenic_co2`, `upstream`, `ch4_n2o`: the convention;
+- `upstream_factors`: the upstream factors of `res`, as `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or `"none"`;
+- `co2e_t`: the convention's total (t CO2e): New York's production with scope `"production"`, its consumption with
+  `"consumption"`;
+- `external_co2e_t` (t CO2e): the part from partners (0 with scope `"production"`), and `external_share`, its
+  fraction of `co2e_t`;
+- `ny_production_co2e_t`, `ny_consumption_co2e_t` and `ny_consumption_co2e_from_<origin>_t` (t CO2e): New York's
+  production and its consumption, in total and by origin, under the convention's weights whatever its scope.
+
+The weights are 1 on fossil CO2, 1 or 0 on biogenic and upstream CO2, and the warming potential or 0 on CH4 and N2O
+(IPCC AR5: CH4 84 and N2O 264 over 20 years, 28 and 265 over 100).
+
+# Example
+```julia
+res = ACORN.regional_co2_results("runs/test_run/output/historical/1983")
+acc = ACORN.co2_accounting(res)
+acc[acc.convention .== "study", [:co2e_t, :external_share]]
+```
 """
 function co2_accounting(res; conventions::AbstractVector{Convention}=DEFAULT_CONVENTIONS)
     names_ = [c.name for c in conventions]

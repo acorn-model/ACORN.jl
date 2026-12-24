@@ -25,44 +25,57 @@ const CURTAILABLE_TYPES = ("hydro", "wind_onshore", "wind_offshore", "solar_upv"
 
 const HYDROGEN_PERIODS = vcat(Dates.monthabbr.(1:12), "year")
 
+# fuel_mmbtu is at the higher heating value if heat_rate_basis gives the basis of the units' heat rates: "hhv" takes
+# them as higher heating value rates, and "lhv" converts them from the lower heating value
+# (src/model/heat_rate_basis.jl). The default mmbtu_per_kg counts hydrogen at its higher heating value to match.
 """
     hydrogen_balance(dir; kwh_per_kg=ELECTROLYSIS_KWH_PER_KG, mmbtu_per_kg=HYDROGEN_HHV_MMBTU_PER_KG,
-                     types=HYDROGEN_SOURCE_TYPES, electrolyzer_mw=nothing)
+                     types=HYDROGEN_SOURCE_TYPES, electrolyzer_mw=nothing) -> DataFrame
 
-The hydrogen that electrolysis of New York's curtailed wind and solar energy could make, compared with the hydrogen
-New York's units burned, from `zonal.nc` in the results folder `dir`. Each New York zone is a pool, and so is New York
-as a whole ("NY"), as if hydrogen made in one zone could be used in any other without cost or loss.
+Compare the hydrogen that New York's curtailed wind and solar energy could make by electrolysis with the hydrogen
+its units burned.
 
-In each hour and zone, electrolysis uses the zone's `curtailed_mw` summed over `types` (wind and utility-scale solar by
-default; any of `CURTAILABLE_TYPES`), up to the zone's electrolyzer capacity when `electrolyzer_mw` gives one (a
-dictionary from zone to MW; a zone it leaves out has none). Without `electrolyzer_mw`, every curtailed MWh counts.
-Each MWh of electrolysis makes `1000 / kwh_per_kg` kg of hydrogen, and each kg holds `mmbtu_per_kg` MMBtu. Hydrogen use
-is `fuel_mmbtu` of the fuel "hydrogen": none in a run whose hydrogen units burn renewable natural gas
-(`hydrogen_fuel: "rng"`).
+It answers whether a run's surplus energy could supply its own hydrogen units, by month and for the year. Each
+New York zone is counted on its own, and New York as a whole (`"NY"`) as if hydrogen made in one zone could be used in
+any other without cost or loss. It reads `zonal.nc` in `dir`.
 
-`fuel_mmbtu` is at the higher heating value if `heat_rate_basis` gives the basis of the units' heat rates: "hhv" takes
-them as higher heating value rates, and "lhv" converts them from the lower heating value (src/model/heat_rate_basis.jl).
-The default counts hydrogen at its higher heating value to match. `mmbtu_per_kg=HYDROGEN_LHV_MMBTU_PER_KG` counts it at
-its lower heating value instead, which suits a run made with "hhv" whose heat rates are in fact lower heating value
-rates.
+# Arguments
+- `dir`: a year's results folder.
+- `kwh_per_kg`: the electricity an electrolyzer uses per kg of hydrogen. The default is 55 kWh/kg, the U.S.
+  Department of Energy's 2022 status for electrolysis with a proton exchange membrane (PEM).
+- `mmbtu_per_kg`: the energy in a kg of hydrogen. The default is the higher heating value, 0.1345 MMBtu/kg.
+  Use `ACORN.HYDROGEN_LHV_MMBTU_PER_KG`, the lower heating value, for a run made with `heat_rate_basis: "hhv"` whose
+  hydrogen heat rates are in fact lower heating value rates.
+- `types`: the generation types whose curtailed energy counts. The default is wind and utility-scale solar; large
+  hydro (`"hydro"`) can be added.
+- `electrolyzer_mw`: electrolyzer capacity by zone, a dictionary from zone to MW; a zone it leaves out has none.
+  Without it, every curtailed MWh counts.
 
-Returns a DataFrame with one row per pool (the zones in `zonal.nc`'s order, then "NY") and period (each month, by
-`zonal.nc`'s 2019 timestamps, then "year"), with:
-
+# Returns
+A DataFrame with one row per pool (each zone, then `"NY"`) and period (`"Jan"` to `"Dec"`, then `"year"`). A month
+the run did not simulate has rows of 0. The columns are:
+- `pool`, `period`;
 - `curtailed_mwh`: the curtailed energy of `types`;
-- `electrolysis_mwh`: the part electrolysis uses, the electrolyzers' electricity demand;
-- `electrolysis_peak_mw`: its largest hourly value. Without `electrolyzer_mw`, a zone's peak is the capacity that would
-  use every curtailed MWh of the period; New York's is the largest hourly sum over its zones, which is less than the
-  zones' peaks added together when they fall in different hours;
-- `production_mmbtu`: the hydrogen it makes;
-- `use_mmbtu`: the hydrogen the pool's units burned;
-- `shortfall_no_storage_mmbtu` and `surplus_no_storage_mmbtu`: use beyond production, and production beyond use,
+- `electrolysis_mwh`: the part electrolysis uses;
+- `electrolysis_peak_mw`: its largest hourly value. Without `electrolyzer_mw`, this is the capacity that would use
+  every curtailed MWh of the period;
+- `production_mmbtu`: the hydrogen made;
+- `use_mmbtu`: the hydrogen the units burned. It is 0 in a run with `hydrogen_fuel: "rng"`, where the hydrogen units
+  burn renewable natural gas;
+- `shortfall_no_storage_mmbtu`, `surplus_no_storage_mmbtu`: use beyond production, and production beyond use,
   summed hour by hour, as if no hydrogen could be stored;
-- `shortfall_with_storage_mmbtu` and `surplus_with_storage_mmbtu`: the same over the period's totals, as if hydrogen
-  made in any hour of the period could be stored without loss for any later or earlier hour of it.
+- `shortfall_with_storage_mmbtu`, `surplus_with_storage_mmbtu`: the same from the period's totals, as if hydrogen
+  could be stored without loss within the period.
 
-The shortfall is the hydrogen to buy, and the surplus what is left for other uses, such as heating or transport.
-Months the run did not simulate have rows of 0.
+The shortfall is the hydrogen to buy, and the surplus what is left for other uses. New York's `electrolysis_peak_mw`
+is the largest hourly sum over its zones, which is less than the zones' peaks added together when they fall in
+different hours.
+
+# Example
+```julia
+h = ACORN.hydrogen_balance("runs/test_run/output/historical/1983")
+h[(h.pool .== "NY") .& (h.period .== "year"), [:production_mmbtu, :use_mmbtu, :shortfall_with_storage_mmbtu]]
+```
 """
 function hydrogen_balance(dir::AbstractString; kwh_per_kg::Real=ELECTROLYSIS_KWH_PER_KG,
                           mmbtu_per_kg::Real=HYDROGEN_HHV_MMBTU_PER_KG, types=HYDROGEN_SOURCE_TYPES,

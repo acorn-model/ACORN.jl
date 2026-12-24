@@ -58,37 +58,50 @@ function _interface_zones(dir, branches)
     return Dict(k => join(sort!(unique(v)), "+") for (k, v) in pairs)
 end
 
+# Rows beyond the interfaces: a tie table's limits on the lines are the IF_<name>_tie interfaces. A fixed-price
+# import is at its cap in any hour when the cap is 0, and in every hour when it has a schedule. With
+# transmission_ratings "dynamic", a side without a limit has a row too, since the hourly ratios scale the 9999 MW that
+# stands for no limit.
 """
-    limits_in_shedding(dir; zones=nothing, tol=AT_LIMIT_TOL_MW)
+    limits_in_shedding(dir; zones=nothing, tol=AT_LIMIT_TOL_MW) -> DataFrame
 
-How often each interface is at its limits, over the run and while `zones` shed load, in the results folder `dir`.
-`zones` are the zones whose shedding counts, New York's by default; `zones=["A", "B", "C"]` counts the hours in which
-Zones A to C shed load. An interface is at a limit in an hour when its flow is within `tol` MW of it (1 by default) or
-beyond it. An hour counts as shedding when `zones` together shed more than $(PENALTY_TOL_MW) MW. The run needs
-`zonal_shedding: true`: without it, unserved load falls to the PTDF reference bus, which the function does not count,
+Count the hours each transmission limit is reached, over the run and while load is shed.
+
+Use it to see which limits are reached when New York, or a part of it, cannot serve its load. The run needs
+`zonal_shedding: true`. Without it the model does not place unserved load in a zone, the function does not count it,
 and it warns when there is any.
 
-A flow at its limit does not by itself show that the limit causes the shedding: with several limits reached in the same
-hour, or with the whole system short, raising one may change nothing. With `price_duals`, equal prices in the zones at
-the interface's two ends mean that raising its limit slightly would not lower the cost; different prices may come from
-another limit.
+A flow at its limit does not by itself show that the limit causes the shedding. With several limits reached in the
+same hour, or with the whole system short, raising one may change nothing. In a run with `price_duals`, equal prices
+in the zones at the two ends of an interface mean that raising its limit slightly would not lower the cost.
 
-Returns a DataFrame with a row for each interface and side that has a limit in some hour, then limits on imports: a row
-for each link to a modeled neighbor and each line that has a rating (`neighbor_ties.csv`), and one for each Source, at
-its import cap (`ties.csv`). A tie table's limits on the lines are the `IF_<name>_tie` interfaces. A Source is at its
-cap in any hour when the cap is 0, and in every hour when it has a schedule. With `transmission_ratings: "dynamic"`, a
-side without a limit has a row too, since the hourly ratios scale the 9999 MW that stands for no limit. The columns are:
+# Arguments
+- `dir`: a year's results folder.
+- `zones`: the zones whose shedding counts, New York's by default; `zones=["A", "B", "C"]` counts the hours in which
+  zones A to C shed load. An hour counts when the zones together shed more than $(PENALTY_TOL_MW) MW.
+- `tol`: a flow within `tol` MW of a limit, or beyond it, is at the limit (1 MW by default).
 
-- `interface`: the interface, line, link or Source;
-- `zone_pairs`: the zones its branches join, in the interface's direction (empty for the interfaces of a run without
-  `price_duals`, which does not write `interface_branches.csv`); for a Source, its zone;
-- `side`: "upper", flow in that direction, or "lower", flow against it; imports are "upper";
-- `mean_limit_mw`: the limit, averaged over the hours that have one (negative for "lower");
+# Returns
+A DataFrame with one row for each interface and side that has a limit in some hour. Rows follow for the limits on
+imports: each link to a modeled neighbor, each border line with a rating, and each fixed-price import at its import
+cap. A fixed-price import whose cap is 0, or that follows a schedule, counts as at its cap in every hour. The columns
+are:
+- `interface`: the interface, line, link or fixed-price import;
+- `zone_pairs`: the zones its branches join, in the interface's direction, such as `"E-F+E-G"` (empty in a run
+  without `price_duals`); for a fixed-price import, its zone;
+- `side`: `"upper"`, flow in the interface's direction, or `"lower"`, flow against it; imports are `"upper"`;
+- `mean_limit_mw`: the limit (MW), averaged over the hours that have one; negative for `"lower"`;
 - `hours_at_limit`: the hours at the limit in the run;
 - `shedding_hours`: the hours in which `zones` shed load, the same in every row;
-- `shedding_hours_at_limit`: those at the limit;
-- `shed_mwh_at_limit`, and `share_of_shed_mwh`, the energy `zones` shed in those hours, and its share of all they shed
-  (NaN when they shed none).
+- `shedding_hours_at_limit`: the shedding hours at the limit;
+- `shed_mwh_at_limit`: the energy `zones` shed in those hours (MWh);
+- `share_of_shed_mwh`: its fraction of all they shed (NaN when they shed none).
+
+# Example
+```julia
+lim = ACORN.limits_in_shedding("runs/my_run/output/historical/1983"; zones=["J", "K"])
+sort(lim, :shedding_hours_at_limit; rev=true)[1:5, [:interface, :side, :hours_at_limit, :shedding_hours_at_limit]]
+```
 """
 function limits_in_shedding(dir::AbstractString; zones=nothing, tol::Real=AT_LIMIT_TOL_MW)
     tol >= 0 || error("tol must not be negative")
@@ -176,24 +189,39 @@ function _run_totals(dir)
 end
 
 """
-    compare_results(a, b)
+    compare_results(a, b) -> DataFrame
 
-The totals of two results folders of the same hours, side by side, such as one weather year and portfolio run with two
-sets of interface limits. Returns a DataFrame with a row per quantity and item, and the columns `a`, `b` and `change`
-(`b` less `a`). For an item that only one run has, the other's generation and hours at a limit are 0, and any other
-value, such as the limit itself or a modeled neighbor's shedding, is NaN. The quantities are:
+Set the totals of two runs of the same hours side by side, with the difference between them.
 
-- `unserved_mwh`: load shed in New York ("NY"), in each zone and in each modeled neighbor, and the unserved load at the
-  PTDF reference bus, which is where a run without `zonal_shedding` puts it;
-- `shedding_hours`: the hours New York sheds more than $(PENALTY_TOL_MW) MW;
-- `net_import_mwh`: New York's net imports from each modeled neighbor, and from the Sources (fixed-price trade);
-- `generation_mwh`: New York's generation by type;
-- `co2_t`: New York's fossil CO2;
-- `limit_mw`, `hours_at_limit` and `shedding_hours_at_limit`: each interface limit, by side, from `limits_in_shedding`
-  with its defaults. A lower limit is negative, so a negative change in it is a looser limit.
+Use it to see what one change did, such as one weather year simulated with two sets of interface limits. The runs'
+options and input tables are not compared: check them before giving a cause for a difference.
 
-The runs' options and input tables are not compared: check them before giving a cause for a difference. Every run's
-hours are stamped 2019, so two different simulated years do compare, with a warning.
+# Arguments
+- `a`, `b`: two results folders with the same hours. Two different weather years compare too, with a warning, since
+  every run's hours carry 2019 timestamps.
+
+# Returns
+A DataFrame with one row per quantity and item, and the columns `quantity`, `item`, `a`, `b` and `change` (`b` minus
+`a`). The quantities are:
+
+| `quantity` | Items |
+|:---|:---|
+| `unserved_mwh` | load shed in New York (`"NY"`), each zone and each modeled neighbor; `"reference bus"` |
+| `shedding_hours` | the hours New York sheds more than $(PENALTY_TOL_MW) MW |
+| `net_import_mwh` | New York's net imports from each modeled neighbor, and from fixed-price trade (`"Sources"`) |
+| `generation_mwh` | New York's generation by type |
+| `co2_t` | New York's fossil CO2 (t) |
+| `limit_mw`, `hours_at_limit`, `shedding_hours_at_limit` | each transmission limit, by side, from [`limits_in_shedding`](@ref) with its defaults |
+
+A lower limit is negative, so a negative change in it is a looser limit. For an item that only one run has, the
+other's generation and hours at a limit are 0, and any other value is NaN. The item `"reference bus"` is unserved
+load that the model did not place in a zone, which is all of it in a run without `zonal_shedding`.
+
+# Example
+```julia
+cmp = ACORN.compare_results("out_a/1983", "out_b/1983")
+cmp[cmp.quantity .== "generation_mwh", :]
+```
 """
 function compare_results(a::AbstractString, b::AbstractString)
     ra, rb = _run_totals(a), _run_totals(b)

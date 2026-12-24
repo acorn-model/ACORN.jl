@@ -24,50 +24,71 @@ const INITIAL_STOCK_ORIGIN = "initial_storage"
 # Charging or discharging below minus this (MW) is an error; solvers leave smaller negatives
 const NEGATIVE_TOLERANCE = 1e-6
 
+# The sharing rule is the proportional sharing of flow tracing (Bialek 1996, IEE Proc. Gener. Transm. Distrib.
+# 143(4):313-320), applied to the region as a whole. Storage: charging adds its MWh times x(t) to the stock, and
+# discharge takes from the stock the same share of its CO2 as of its energy, (discharge / eta_discharge) / stored
+# energy, the stored energy being that at the start of the hour, before the hour's charging. The CO2 of the energy
+# lost in charging stays in the stock, and that of the energy lost in discharging enters the pool with the discharge,
+# so CO2 leaves the stock only by discharge.
 """
     regional_co2(generation_mw, co2_t, served_load_mw; partners, import_mw, export_mw, partner_intensity,
                  region="region", storage=StorageStock[], excess_mw=nothing, tol=1e-9) -> NamedTuple
 
-Attribute the CO2 embodied in a region's consumption, hour by hour, from average intensities. The region is one pool
-in each hour: every MWh that leaves the pool carries the pool's intensity
+Attribute the CO2 embodied in a region's electricity consumption, hour by hour, to where it was emitted.
+
+This is the general method, on plain hourly arrays, for results of any model. For an ACORN results folder,
+[`regional_co2_results`](@ref) prepares the arrays and calls it.
+
+The region is one pool in each hour. Every MWh that leaves the pool, to load, storage or a partner, carries the
+pool's average intensity
 
     x(t) = (CO2 of the region's units + CO2 of storage discharge + sum over partners of imports × partner intensity)
            / (generation + storage discharge + imports)
 
-whatever unit, import or storage discharge supplied it: the proportional sharing of flow tracing (Bialek 1996, IEE
-Proc. Gener. Transm. Distrib. 143(4):313-320), applied to the region as a whole. Imports from a partner carry the
-partner's intensity in that hour, as given; power that the partner itself imported is not followed further. The CO2
-is tagged by origin: the region's own units (`region`), each partner, and the storage stock at the start
-(`"$(INITIAL_STOCK_ORIGIN)"`). The function is linear in the CO2 and the intensities, so other emissions of the units
-(CH4, N2O or upstream emissions) can be attributed by calling it again with those in place of `co2_t` and
-`partner_intensity`.
+Imports carry the partner's intensity in that hour, as given; power that the partner itself imported is not followed
+further. The CO2 is tagged by origin: the region's own units, each partner, and the energy in storage at the start
+(`"$(INITIAL_STOCK_ORIGIN)"`).
 
-Arguments, for T hours and K partners:
-- `generation_mw`, `co2_t`, `served_load_mw` (T): the region's generation (without storage), its units' CO2 and its
-  served load.
-- `partners` (K labels); `import_mw`, `export_mw` (T × K, MW, not negative): the imports from and exports to each
-  partner; `partner_intensity` (T × K, t/MWh): the intensity of each partner's imports.
-- `storage`: [`StorageStock`](@ref)s, such as one per type of storage. Charging adds its MWh times x(t) to the stock.
-  Discharge takes from the stock the same share of its CO2 as of its energy: `(discharge / eta_discharge) / stored
-  energy`, the stored energy being that at the start of the hour, before the hour's charging. The CO2 of the energy
-  lost in charging stays in the stock, and that of the energy lost in discharging enters the pool with the discharge,
-  so CO2 leaves the stock only by discharge. The energy stored at the start is assigned the first hour's intensity of
-  the region's units and imports, `(co2_t + imports × partner intensity) / (generation + imports)`.
-- `excess_mw` (T): other power that leaves the region without a consumer, such as a balance slack's excess.
-- `tol`: in an hour whose supply is at most `tol` MW (1e-9 by default), the intensity is 0 and the hour's CO2 is
-  reported as unattributed.
+The function is linear in the CO2 and the intensities. Other emissions of the units (CH4, N2O or upstream emissions)
+can therefore be attributed by calling it again with those in place of `co2_t` and `partner_intensity`.
 
-Returns a NamedTuple, with R origins and S stocks:
+# Arguments
+For T hours and K partners:
+- `generation_mw` (T; MW): the region's generation, without storage.
+- `co2_t` (T; t): its units' CO2.
+- `served_load_mw` (T; MW): its served load.
+- `partners` (K): the partners' labels.
+- `import_mw`, `export_mw` (T × K; MW, not negative): imports from and exports to each partner.
+- `partner_intensity` (T × K; t/MWh): the intensity of each partner's exports to the region.
+- `region`: the label of the region's own units among the origins.
+- `storage`: [`StorageStock`](@ref)s, such as one per type of storage. The energy stored at the start is assigned the
+  first hour's intensity of the region's units and imports.
+- `excess_mw` (T; MW): other power that leaves the region without a consumer, such as generation in excess of load.
+- `tol`: in an hour whose supply is at most `tol` MW, the intensity is 0 and the hour's CO2 is reported as
+  unattributed.
+
+# Returns
+A named tuple, with R origins and S storage stocks. CO2 is in tonnes:
 - `origins` (R): `region`, the partners, then `"$(INITIAL_STOCK_ORIGIN)"` if there is storage;
-- `intensity` (T × R, t/MWh): x(t) by origin;
+- `intensity` (T × R; t/MWh): x(t) by origin;
 - `consumption_co2_t` (T × R): the CO2 embodied in served load;
 - `imported_co2_t` (T × K): each partner's imports times its intensity;
 - `export_co2_t` (T × K × R): the CO2 embodied in the exports to each partner;
-- `storage_charge_co2_t`, `storage_discharge_co2_t`, `storage_co2_t` (T × S × R): CO2 into and out of each stock,
-  and the stock at the end of the hour; `storage_initial_co2_t` (S × R): the stock at the start;
-- `excess_co2_t` (T × R), `unattributed_co2_t` (T);
-- `balance_residual_mw` (T): supply less demand (served load, storage charging, exports, excess), as the inputs give
-  them.
+- `storage_charge_co2_t`, `storage_discharge_co2_t`, `storage_co2_t` (T × S × R): CO2 into and out of each stock, and
+  the stock at the end of the hour;
+- `storage_initial_co2_t` (S × R): the stock at the start;
+- `excess_co2_t` (T × R) and `unattributed_co2_t` (T);
+- `balance_residual_mw` (T; MW): supply less demand (served load, storage charging, exports and excess), as the
+  inputs give them.
+
+# Example
+Two hours of a region with one partner whose power emits 0.4 t/MWh:
+```julia
+r = ACORN.regional_co2([80.0, 100.0], [20.0, 30.0], [100.0, 90.0]; partners=["PJM"],
+                       import_mw=[20.0; 0.0;;], export_mw=[0.0; 10.0;;], partner_intensity=[0.4; 0.4;;])
+r.intensity[1, :]            # 0.2 t/MWh from the region's units and 0.08 from PJM
+sum(r.consumption_co2_t)     # 55.0 t
+```
 """
 function regional_co2(generation_mw::AbstractVector, co2_t::AbstractVector, served_load_mw::AbstractVector;
                       partners::AbstractVector{<:AbstractString}, import_mw::AbstractMatrix,

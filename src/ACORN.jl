@@ -1,17 +1,19 @@
 """
-ACORN: an hourly production-cost model of New York's grid, built on Sienna (PowerSystems and PowerSimulations).
+ACORN simulates the hourly operation of New York's power grid for one weather year and reads the results.
 
-For now the package runs the model script `src/FULL_SIMULATION.jl` for a run folder (`run_year`, `run_years`) or only
-as far as building its PowerSystems System (`build_system`), checks a run's options and input files (`check_run`,
-`read_options`, `required_inputs`), holds the thermal formulation `ThermalFullLoadDispatch`, and attributes the
-emissions of New York's consumption in a run's results under several accounting conventions (`regional_co2`,
-`regional_co2_results`, `co2_accounting`). The queries in `src/queries/` compare the hydrogen that electrolysis of
-curtailed wind and solar energy could make with the hydrogen New York's units burned (`hydrogen_balance`), compute New
-York City's hourly N-1-1-0 transmission security margin by NYISO's method (`transmission_security_margin`), summarize
-each zone's prices without the hours in which a penalty may set them (`penalty_hours`, `price_summary`), count the
-hours each interface is at its limits while New York sheds load (`limits_in_shedding`), and set two runs' totals side
-by side (`compare_results`).
-docs/design/package.md sets the order in which the script's parts become the package's functions.
+[`run_year`](@ref) simulates a year of a run folder and returns the folder with its results. The other functions
+check a run before it starts or read a results folder after it ends.
+
+| Task | Functions |
+|:---|:---|
+| Run a year | [`run_year`](@ref), [`run_years`](@ref), [`build_system`](@ref) |
+| Check a run | [`check_run`](@ref), [`read_options`](@ref), [`required_inputs`](@ref), [`missing_inputs`](@ref) |
+| Emissions | [`regional_co2_results`](@ref), [`co2_accounting`](@ref), [`regional_co2`](@ref), [`hydrogen_balance`](@ref) |
+| Reliability | [`transmission_security_margin`](@ref), [`security_margin_summary`](@ref), [`security_margin_days`](@ref), [`limits_in_shedding`](@ref) |
+| Prices | [`price_summary`](@ref), [`penalty_hours`](@ref) |
+| Comparing runs | [`compare_results`](@ref) |
+
+`read_options`, `required_inputs` and `missing_inputs` are not exported: call them as `ACORN.read_options`.
 """
 module ACORN
 
@@ -65,18 +67,50 @@ struct SystemBuilt <: Exception
     sys::PSY.System
 end
 
+# The script runs in Main, as `julia SCRIPT` runs it. Run in another module, it would build the same model with its
+# parts in another order. PowerSimulations orders the model's parts by each type's printed name, which depends on
+# whether Main has `using` for its package. Where a step has several optimal solutions, that order can change the one
+# the solver returns.
 """
     run_script(config_path, year) -> Int
 
-Run `src/FULL_SIMULATION.jl` for `year` with the run options in `config_path` (a simulation.json), as
-`julia src/FULL_SIMULATION.jl config_path year` would, and return its exit code. `run_year` is simpler to use: it takes
-a run folder and sets everything else. The script reads the environment variables RUN_DIR, PROJECT_DIR,
-TIMESERIES_DIR, OUTPUT_DIR, RUN_NAME and CLIMATE_SCENARIO (config.env).
+Run the model script for one weather year, with its folders taken from environment variables.
 
-The script runs in `Main`, as `julia SCRIPT` runs it, and its names stay there. Run in another module, it would build
-the same model with its parts in another order. PowerSimulations keeps the template's device models in a Dict keyed by
-each type's printed name, which depends on whether `Main` has `using` for the type's package, and where a step has
-several optimal solutions, the order can change the one the solver returns.
+[`run_year`](@ref) is simpler to use: it takes a run folder and sets everything else. `run_script` does in your
+session what `julia src/FULL_SIMULATION.jl config_path year` does from the shell. By default `run_year` starts a new
+`julia` on the script; it calls `run_script` only with `new_process=false`.
+
+The script prints its progress and stops with an error if an option is invalid or an input file is missing.
+
+# Arguments
+- `config_path`: the path of the run's options file, a `simulation.json` (docs/options.md).
+- `year`: the weather year to simulate. The options' `sim_years` is not used here.
+
+The script reads six environment variables:
+
+| Variable | Holds |
+|:---|:---|
+| `PROJECT_DIR` | the repository root, which the fuel price file's path is relative to |
+| `RUN_DIR` | the run's folder, with its tables in `config/` |
+| `TIMESERIES_DIR` | the folder of the hourly series, `<name>_<year>.csv` |
+| `OUTPUT_DIR` | the folder that gets one results folder per year |
+| `RUN_NAME`, `CLIMATE_SCENARIO` | labels written to the results |
+
+# Returns
+The script's exit code: 0 when the run finishes. The results are in `<OUTPUT_DIR>/<year>` (docs/outputs.md).
+
+The script's own variables, among them `config`, `options`, `sys` and `results`, stay in `Main` and replace any of
+yours with those names. It loads its packages by name, so the active environment must have them, as the
+repository's environment does.
+
+# Example
+```julia
+repo = pkgdir(ACORN)
+variables = ("PROJECT_DIR" => repo, "RUN_DIR" => joinpath(repo, "runs", "test_run"),
+             "TIMESERIES_DIR" => joinpath(repo, "time_series", "historical"), "OUTPUT_DIR" => mktempdir(),
+             "RUN_NAME" => "test_run", "CLIMATE_SCENARIO" => "historical")
+withenv(() -> ACORN.run_script("my_options.json", 1983), variables...)   # 0
+```
 """
 function run_script(config_path::AbstractString, year::Integer)
     saved = copy(ARGS)
@@ -95,26 +129,44 @@ function run_script(config_path::AbstractString, year::Integer)
     return 0
 end
 
+# Each call builds the System's components with the same sequence of UUIDs (the script seeds them), so two Systems
+# built in one session share them.
 """
     build_system(run_dir, year; path=nothing, climate="historical", series_dir=nothing, options...) -> System
     build_system(config_path, year; path=nothing) -> System
 
-Build the PowerSystems System of `year` for the run in the folder `run_dir` and return it, without simulating. The
-keywords other than `path` are those of `run_year`. With a `config_path` (a simulation.json) in place of a folder, the
-folders come from the environment variables that `run_script` reads.
+Build the network, units and hourly series of one weather year, without simulating it.
 
-The model script runs as in `run_script`, but stops once the System is built. The options that set the System's
-components and series are applied; those that set the formulation or the solver (such as `tie_hurdle` and
-`branch_formulation`) take effect only in PowerSimulations' problem. The time series cover the year and, with
-`overlap_days`, that many days of the years before and after it; the script has not yet made forecasts from them.
-Nothing is written to OUTPUT_DIR. With `path` (a `.json` file), `PowerSystems.to_json` also saves the System there,
-with its metadata and time series files beside it, as `save_system: true` does in a run's year folder
-(docs/outputs.md); `PowerSystems.System(path)` loads it.
+Use it to inspect what a run would simulate, or to pass the system to another Sienna tool. The model script runs in
+your session and stops once the system is built. No results folder is written.
 
-The script reads the same environment variables as for `run_script` and stops in the same way if an input file is
-missing. Like `run_script`, it loads its packages by name, so the active environment must have them, as ACORN.jl's own
-environment does, and it leaves the script's names in `Main`. Each call builds the System's components with the same
-sequence of UUIDs, so two Systems built in one session share them.
+# Arguments
+- `run_dir`: the run's folder, which holds `simulation.json` and `config/`.
+- `year`: the weather year.
+- `path`: a `.json` file to save the system to, with its metadata and time series files beside it, as the option
+  `save_system` does in a run's results folder. `PowerSystems.System(path)` loads it.
+- `climate`, `series_dir` and any option as a keyword: as for [`run_year`](@ref).
+
+With `config_path`, the path of a `simulation.json`, in place of a folder, the folders come from the environment
+variables that [`run_script`](@ref) reads, and only `path` is accepted.
+
+# Returns
+The `PowerSystems.System`. Its series cover the whole year and, with the option `overlap_days`, that many days of
+the years before and after it. The system has the hourly series only, without the forecasts a simulation makes from
+them.
+
+The options that change the network, the units or the series are applied. The options that only change the
+optimization, such as `tie_hurdle` and the solver, are not part of the system.
+
+The script's own variables stay in `Main` and replace any of yours with the same names, such as `options`. The
+function stops with an error if an option is invalid or an input file is missing.
+
+# Example
+```julia
+import PowerSystems
+sys = ACORN.build_system("runs/test_run", 1983)
+length(PowerSystems.get_components(PowerSystems.RenewableDispatch, sys))
+```
 """
 function build_system(config_path::AbstractString, year::Integer; path=nothing, keywords...)
     isdir(config_path) && return _build_from_folder(config_path, year; path, keywords...)

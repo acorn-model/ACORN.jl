@@ -35,16 +35,44 @@ A file that a run reads: its `path`, the `reason` it is read (the option and val
 """
 const InputFile = NamedTuple{(:path, :reason, :required), Tuple{String, String, Bool}}
 
+# With overlap_days above 0, plan_overlap (src/year_overlap.jl) decides which neighboring years a run reads: a year
+# whose core series (CORE_SERIES) are all in the folder is read, and a year with only some of them stops the run, so
+# all of that year's series are listed as required. line_ratings, which a run reads only if the year's file exists,
+# is required for the neighboring years when the year's file exists.
 """
-    required_inputs(options, year; run_dir, series_dir, project_dir)
+    required_inputs(options, year; run_dir, series_dir, project_dir) -> Vector{InputFile}
 
-Every file that a run of `year` with `options` (read_options) reads: the tables in `run_dir` (RUN_DIR), the series
-`<name>_<year>.csv` in `series_dir` (TIMESERIES_DIR) and the fuel price file in `project_dir` (PROJECT_DIR). With
-overlap_days above 0, each series is also read for `year - 1` and `year + 1` when the folder holds that year's core
-series, as plan_overlap (src/year_overlap.jl) decides. A neighboring year with only some of its core series stops
-the run (plan_overlap), so all of that year's series are listed as required. line_ratings, which a run reads only if
-the year's file exists, is required for the neighboring years when the year's file exists. Returns a Vector of
-InputFile, one per path.
+List every file that a run of `year` with `options` reads.
+
+Use it with [`missing_inputs`](@ref) to check a run's inputs before starting it. The list depends on the options:
+modeled neighbors, hourly tie limits and thermal derating, for example, each add files.
+
+# Arguments
+- `options`: the run's options, from [`read_options`](@ref).
+- `year`: the weather year.
+- `run_dir`: the run's folder, which holds its tables in `config/` (the script's `RUN_DIR`).
+- `series_dir`: the folder of the hourly series, `<name>_<year>.csv` (`TIMESERIES_DIR`).
+- `project_dir`: the folder that the fuel price file's path is relative to (`PROJECT_DIR`).
+
+# Returns
+A vector with one entry per file, each a named tuple with:
+- `path`: the file's path;
+- `reason`: why the run reads it: `"every run"`, or the option and value that call for it;
+- `required`: `false` for a file that the run reads only if it exists.
+
+With the option `overlap_days` above 0, the list also has the series of `year - 1` and `year + 1` when
+`series_dir` holds them.
+
+# Example
+```julia
+import JSON
+repo = pkgdir(ACORN)
+run_dir = joinpath(repo, "runs", "test_run")
+options = ACORN.read_options(JSON.parsefile(joinpath(run_dir, "simulation.json")))
+files = ACORN.required_inputs(options, 1983; run_dir, series_dir=joinpath(repo, "time_series", "historical"),
+                              project_dir=repo)
+length(files)
+```
 """
 function required_inputs(options, year; run_dir, series_dir, project_dir)
     files = InputFile[(path=joinpath(run_dir, f), reason="every run", required=true) for f in RUN_TABLES]
@@ -86,9 +114,22 @@ function required_inputs(options, year; run_dir, series_dir, project_dir)
 end
 
 """
-    missing_inputs(files)
+    missing_inputs(files) -> Vector{InputFile}
 
-The required files of `files` (from required_inputs) that do not exist.
+Pick out the files a run needs that do not exist.
+
+# Arguments
+- `files`: the list from [`required_inputs`](@ref).
+
+# Returns
+The entries of `files` that are `required` and whose `path` is not a file. An empty vector means the run has all its
+inputs.
+
+# Example
+```julia
+files = ACORN.required_inputs(options, 1983; run_dir, series_dir, project_dir)   # as in its own example
+isempty(ACORN.missing_inputs(files)) || error("some input files are missing")
+```
 """
 missing_inputs(files) = filter(f -> f.required && !isfile(f.path), files)
 

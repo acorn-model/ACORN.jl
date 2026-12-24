@@ -1180,13 +1180,36 @@ function _closest_option(key)
 end
 
 """
-    read_options(config)
+    read_options(config) -> Dict{String, Any}
 
-Every option of OPTIONS for the run whose simulation.json is `config` (a Dict, as JSON.parsefile reads it): its value
-in `config`, or its default, as the option's check returns it. Stops on a key that is not an option (keys that start
-with "_", such as "_comment", are skipped), on a missing required key, and on any value or combination of values that
-fails its check; warns of combinations that the run ignores or that can waste storage energy or make steps infeasible
-(_check_combinations). Returns a Dict from option name to value.
+Check a run's options and fill in the defaults.
+
+Call it on a `simulation.json` before a run to catch a misspelled key or an invalid value. The model script calls it
+too, so a run with a bad option stops before it builds anything.
+
+# Arguments
+- `config`: the options as `JSON.parsefile` reads a `simulation.json`, a dictionary from key to value. Keys that
+  start with `_`, such as `_comment`, are skipped.
+
+# Returns
+A dictionary from each option's name to the value the run uses: the one in `config`, or the option's default.
+docs/options.md describes every option.
+
+It stops with an error on:
+- a key that is not an option, with the closest option's name;
+- a missing required key;
+- a value, or a combination of values, that fails its check.
+
+It warns about combinations that the run ignores, or that can waste storage energy or leave a step without a
+solution.
+
+# Example
+```julia
+import JSON
+config = JSON.parsefile(joinpath(pkgdir(ACORN), "runs", "test_run", "simulation.json"))
+options = ACORN.read_options(config)
+options["neighbors"]   # "sources", the default
+```
 """
 function read_options(config::AbstractDict)
     unknown = sort([k for k in keys(config) if !startswith(k, "_") && !any(o -> o.name == k, OPTIONS)])

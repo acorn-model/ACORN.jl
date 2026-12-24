@@ -160,27 +160,109 @@ function write_tutorial(; run)
     return
 end
 
+# The functions of the API page, by task: each name, as it is called, with what it is for. Every other docstring of
+# the package goes to the developers' page.
+const API_GROUPS = [
+    "Run a year" => [
+        "run_year" => "simulate one weather year of a run folder and return its results folder",
+        "run_years" => "simulate several years of a run folder, some at the same time",
+        "build_system" => "build the network, units and hourly series without simulating",
+        "run_script" => "run the model script with its folders in environment variables",
+    ],
+    "Check a run" => [
+        "check_run" => "check a run's options and look for its input files",
+        "ACORN.read_options" => "check a set of options and fill in the defaults",
+        "ACORN.required_inputs" => "list every input file a run reads",
+        "ACORN.missing_inputs" => "pick out the input files that are missing",
+    ],
+    "Emissions" => [
+        "regional_co2_results" => "attribute the emissions of New York's consumption to its units and its imports",
+        "co2_accounting" => "add up New York's emissions in CO2e under several accounting conventions",
+        "ACORN.co2_summary" => "the totals of `regional_co2_results`, in tonnes of each gas",
+        "ACORN.co2_hourly" => "the hourly values of `regional_co2_results`",
+        "ACORN.read_upstream" => "read upstream emission factors from a CSV file",
+        "ACORN.Convention" => "an accounting convention for `co2_accounting`",
+        "regional_co2" => "attribute a region's emissions from plain hourly arrays, for any model's results",
+        "ACORN.StorageStock" => "a region's storage, as an input of `regional_co2`",
+        "hydrogen_balance" => "compare the hydrogen that curtailed energy could make with the hydrogen burned",
+    ],
+    "Reliability" => [
+        "transmission_security_margin" => "compute New York City's hourly margin after the loss of two elements",
+        "security_margin_summary" => "count the hours with a negative security margin, by season",
+        "security_margin_days" => "list the days with the lowest security margin",
+        "ACORN.NYC_CONTINGENCIES" => "the pairs of losses that the security margin uses for New York City",
+        "limits_in_shedding" => "count the hours each transmission limit is reached while load is shed",
+    ],
+    "Prices" => [
+        "price_summary" => "average each zone's prices by month, without the hours a penalty may set",
+        "penalty_hours" => "flag the hours in which a penalty may set the prices",
+    ],
+    "Comparing runs" => [
+        "compare_results" => "set two runs' totals side by side",
+    ],
+]
+
+anchor(name) = replace(name, "ACORN." => "")
+
 const API = """
+```@meta
+CurrentModule = ACORN
+```
+
 # API reference
 
-The docstrings of the package `ACORN`. For now the package runs the model script, `src/FULL_SIMULATION.jl`, whose own
-functions (building the system, the model's formulations and the output files) are documented in its source files;
-[Package design](design/package.md) sets the order in which they become the package's functions.
+ACORN is run through a script for now: [`run_year`](@ref) runs the model script, `src/FULL_SIMULATION.jl`, for one
+weather year of a run folder. The model is not yet a set of functions that build, solve and return results in
+memory. In practice:
 
-## Exported
+- A run is a folder with a `simulation.json` file and input tables. Options are the keys of that file, and a call
+  can replace any of them with a keyword ([Options](options.md)).
+- A run writes a results folder, and `run_year` returns its path ([Outputs](outputs.md)). The functions below read
+  that folder.
+- By default the model runs in a separate Julia process. With `new_process=false`, and in `build_system`, it runs
+  in your session, and its own variables stay in `Main`, where they replace any of yours with the same names.
 
-```@autodocs
-Modules = [ACORN]
-Private = false
-```
+The [tutorial](tutorial.md) shows a run and its results on the example. The functions marked `ACORN.` in the table
+are not exported: call them with the module's name, as in `ACORN.read_options`.
 
-## Internal
+## Functions by task
 
-```@autodocs
-Modules = [ACORN]
-Public = false
+| Task | Function | What it is for |
+|:---|:---|:---|
+$(join(["| $(i == 1 ? task : "") | [`$(name)`](@ref $(anchor(name))) | $(what) |"
+        for (task, rows) in API_GROUPS for (i, (name, what)) in enumerate(rows)], "\n"))
+
+$(join(["## $(task)\n\n```@docs\n$(join([anchor(name) for (name, _) in rows], "\n"))\n```" for (task, rows) in API_GROUPS], "\n\n"))
+
+## The module
+
+```@docs
+ACORN
 ```
 """
+
+const INTERNALS = """
+```@meta
+CurrentModule = ACORN
+```
+
+# Internal functions
+
+This page is for developers of ACORN.jl. It lists the docstrings of the package's other functions, types and
+constants, in the order of the source files. They can change between versions without notice. The functions a user
+calls are in the [API reference](api.md).
+
+The model script's own functions (building the system, the model's formulations and the output files) are not part
+of the package yet. Their docstrings are in the source files they are defined in.
+
+```@autodocs
+Modules = [ACORN]
+Filter = x -> !any(y -> y === x, Main.ACORN_API)
+```
+"""
+
+# The objects of the API page, which the developers' page leaves out
+const ACORN_API = Any[ACORN; [getfield(ACORN, Symbol(anchor(name))) for (_, rows) in API_GROUPS for (name, _) in rows]]
 
 rm(SRC; recursive=true, force=true)
 mkpath(SRC)
@@ -188,6 +270,7 @@ foreach(p -> copy_page(p...), COPIED)
 cp(joinpath(@__DIR__, "assets"), joinpath(SRC, "assets"))
 write_tutorial(; run=!("draft" in ARGS))
 write(joinpath(SRC, "api.md"), API)
+write(joinpath(SRC, "internals.md"), INTERNALS)
 
 makedocs(;
     sitename="ACORN.jl",
@@ -211,7 +294,8 @@ makedocs(;
                               "Neighbors" => "design/neighbors.md",
                               "Outputs" => "design/outputs.md",
                               "Package" => "design/package.md"],
-           "API reference" => "api.md"],
+           "API reference" => "api.md",
+           "For developers" => ["Internal functions" => "internals.md"]],
 )
 
 # makedocs takes the repository for its links from git; deploydocs needs it named
