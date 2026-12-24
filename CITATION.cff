@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+title: "ACORN.jl: an hourly production-cost model of New York State's power grid"
+message: If you use ACORN.jl, please cite the release that you used.
+type: software
+license: BSD-3-Clause
+authors:
+  - family-names: Srikrishnan
+    given-names: Vivek
+    affiliation: Cornell University
+    orcid: "https://orcid.org/0000-0003-0049-3805"
+  - family-names: Brito
+    given-names: Luan
+  - family-names: Anderson
+    given-names: C. Lindsay
+    affiliation: Cornell University
+    orcid: "https://orcid.org/0000-0002-5148-0118"
+  - family-names: Liu
+    given-names: M. Vivienne
+    orcid: "https://orcid.org/0000-0002-5676-8591"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25616534
+    description: All versions
+repository-code: "https://github.com/acorn-model/ACORN.jl"
+abstract: >-
+  ACORN (A Climate-informed Operational Reliability Network) simulates the least-cost operation of New York State's
+  power grid, hour by hour, for a given set of generators and storage units, a network and one year of weather. It
+  reports unserved energy, generation, flows, curtailment, CO2 emissions and, as an option, prices. It is written in
+  Julia on the Sienna packages.
+keywords:
+  - production-cost model
+  - power systems
+  - reliability
+  - New York
+  - climate
+  - Julia
