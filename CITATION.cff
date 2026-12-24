@@ -8,8 +8,6 @@ authors:
     given-names: Vivek
     affiliation: Cornell University
     orcid: "https://orcid.org/0000-0003-0049-3805"
-  - family-names: Brito
-    given-names: Luan
   - family-names: Anderson
     given-names: C. Lindsay
     affiliation: Cornell University
@@ -17,6 +15,8 @@ authors:
   - family-names: Liu
     given-names: M. Vivienne
     orcid: "https://orcid.org/0000-0002-5676-8591"
+  - family-names: Brito
+    given-names: Luan
 identifiers:
   - type: doi
     value: 10.5281/zenodo.25616534
