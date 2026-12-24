@@ -48,9 +48,21 @@ end
 """
     check_run(run_dir, years=nothing; climate="historical", series_dir=nothing, options...)
 
-Check a run's options and look for every input file it reads, without running it. `years` is one year or several;
-without it, the years are `sim_years` in the run's `simulation.json`. The keywords are those of `run_year`. Prints a
-line if nothing is wrong. Otherwise the error says which option is wrong, or which files each year lacks.
+Check a run's options and look for every input file it reads, without running it.
+
+# Arguments
+- `run_dir`: the run's folder, which holds `simulation.json` and `config/`.
+- `years`: one year or several. Without it, the years are `sim_years` in the run's `simulation.json`.
+- `climate`, `series_dir` and any option as a keyword: as for [`run_year`](@ref).
+
+# Returns
+Nothing. It prints a line if nothing is wrong. Otherwise the error says which option is wrong, or which files each
+year lacks.
+
+# Example
+```julia
+ACORN.check_run("runs/test_run", 1983; solver="highs")
+```
 """
 function check_run(run_dir, years=nothing; climate="historical", series_dir=nothing, options...)
     years = _checked_years(_run_setup(run_dir, climate, series_dir, nothing, options), years)
@@ -70,12 +82,12 @@ end
 
 Simulate `year` of the run in the folder `run_dir` and return the folder with its results.
 
-```julia
-results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
-```
+The options and input files are checked first. The function prints a line when the model starts and when it
+finishes.
 
-Any other keyword is an option (docs/options.md) and replaces its value in the run's `simulation.json` for this call.
-
+# Arguments
+- `run_dir`: the run's folder, which holds `simulation.json` and `config/`.
+- `year`: the weather year.
 - `climate`: the climate scenario, which names the folder of hourly series, `time_series/<climate>`.
 - `series_dir`: the folder of hourly series, if it is somewhere else. It must hold every series of the run.
 - `output_dir`: the folder for the results, `<run_dir>/output/<climate>` by default. The results go to its subfolder
@@ -84,9 +96,18 @@ Any other keyword is an option (docs/options.md) and replaces its value in the r
   call then compiles the model again, which takes a minute or two. With `false`, the model runs in your session: the
   first call takes as long, and later ones save that time. The model's variables then stay in `Main` and can replace
   yours, such as `options` and `results`.
+- Any other keyword is an option (docs/options.md) and replaces its value in the run's `simulation.json` for this
+  call.
 
-The options and input files are checked first. `output_dir` also gets `logs/<year>.log`, with what the model printed,
-and `logs/<year>.json`, with the settings it used. If the run fails, the error in the log is shown.
+# Returns
+The path of the results folder, `<output_dir>/<year>` (docs/outputs.md). `output_dir` also gets `logs/<year>.log`,
+with what the model printed, and `logs/<year>.json`, with the settings it used. If the run fails, it stops with the
+error message from the log.
+
+# Example
+```julia
+results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
+```
 """
 function run_year(run_dir, year; climate="historical", series_dir=nothing, output_dir=nothing, new_process=true,
                   options...)
@@ -129,11 +150,25 @@ end
 """
     run_years(run_dir, years=nothing; jobs=1, keywords...) -> Vector{String}
 
-Simulate several years of a run, `jobs` at a time, and return the folders with their results. `years` is one year or
-several, such as `1983:1990`; without it, the years are `sim_years` in the run's `simulation.json`. The other keywords
-are those of `run_year`, without `new_process`: each year runs in a process of its own. Every year's options and input
-files are checked before the first one starts. If a year fails, the others still run, and an error at the end names
-the years that failed.
+Simulate several years of a run, `jobs` at a time, and return the folders with their results.
+
+Every year's options and input files are checked before the first one starts. If a year fails, the others still
+run, and an error at the end names the years that failed.
+
+# Arguments
+- `run_dir`: the run's folder.
+- `years`: one year or several, such as `1983:1990`. Without it, the years are `sim_years` in the run's
+  `simulation.json`.
+- `jobs`: the number of years to run at the same time.
+- The other keywords are those of [`run_year`](@ref), without `new_process`: each year runs in a process of its own.
+
+# Returns
+The paths of the results folders, one per year.
+
+# Example
+```julia
+folders = ACORN.run_years("runs/my_run", 1983:1990; jobs=4, solver="highs")
+```
 """
 function run_years(run_dir, years=nothing; jobs=1, climate="historical", series_dir=nothing, output_dir=nothing,
                    options...)

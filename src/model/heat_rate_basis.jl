@@ -89,7 +89,7 @@ end
 
 The neighbors' thermal_config.csv (src/neighbors.jl): with `basis` "lhv", multiply `HeatRateLM_1` and `HeatRateLM_0`
 of each unit priced from the fuel price file (one with a `fuel_price_column`) by its fuel's ratio, stopping if the
-fuel has none. A unit without a `fuel_price_column` costs a constant `COST_1` \$/MWh. If its fuel has a ratio and its
+fuel has none. A unit without a `fuel_price_column` costs a constant `COST_1` \\\$/MWh. If its fuel has a ratio and its
 `HeatRateLM_1` is positive, as for GenXTools' hydrogen and renewable natural gas units (whose `COST_1` is the heat
 rate times the fuel price), its heat rates and `COST_1` are multiplied too. Uranium and biomass have no ratio, so
 nuclear and biomass units are left as they are. With "hhv", `th` is left as it is.

@@ -124,87 +124,100 @@ function _lost_import(name, ties, neighbor_ties, bus_zone, time, zones, dir)
     return imports
 end
 
+# How this differs from NYISO's margin tables (2026 Reliability Needs Assessment, appendices, figures 35 and 36):
+# - NYISO holds every value at the peak hour's, except the load, the solar output and the storage; here the load, the
+#   available wind, solar and hydro power, and by default the imports and the stored energy follow the run hour by hour.
+# - NYISO counts its net ICAP external imports, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter; here
+#   the imports are the run's, or NYISO's with imports=:fixed. In ACORN's network, New York City's only ties to outside
+#   New York are CHPE (the fixed-price import HQ_J), HTP and VFT; the ABC lines are not modeled, so their -11 MW enters
+#   only through the import limit. What remains of the external imports after a loss counts as 0 if it is a net export,
+#   assuming that exports could be cut after the two losses, as NYISO allows HVDC and phase angle regulator control
+#   between contingencies.
+# - The default eford is NYISO's EFORd derate for Zone J in 2030 as a share of its line "J Generation", 647 of 9,015 MW
+#   in summer and 535 of 9,192 MW in winter. That line includes wind and solar capacity, so the thermal units' own rate
+#   is somewhat higher. NYISO also counts gas-only units without a firm gas contract as unavailable in winter (1,650 MW
+#   in Zone J from 2030); ACORN's tables do not say which units hold such contracts, hence unavailable_mw.
+# - NYISO starts storage full on the peak day; here each run of negative hours starts with the energy the run had
+#   stored at the end of the hour before (storage_energy_mwh), discharged at the efficiency of its type
+#   (STORAGE_EFFICIENCY). With storage_start=:full, "full" is, for each storage type, the most energy the run stored in
+#   the zones, which is that type's energy capacity if the run filled it at some hour.
 """
     transmission_security_margin(dir; zones=["J"], contingencies=NYC_CONTINGENCIES, eford=(summer=0.07, winter=0.06),
                                  unavailable_mw=0.0, flexible_demand=false, imports=:run, fixed_imports_mw=nothing,
                                  storage_start=:run) -> DataFrame
 
-The hourly N-1-1-0 transmission security margin of the New York zones `zones` (Zone J, New York City, by default) in
-the results folder `dir`, by NYISO's method for New York City. N-1-1-0 means two contingencies, one after the
-other, and a return to normal limits after the second. The margin is the AC import limit into the zones after the two
-losses, less the sources lost with them (NYISO's loss of source), plus the zones' own resources and their imports from
-outside New York, less their load. A negative margin is a deficiency: after the two losses, the zones would need that
-many more MW of resources, or would have to shed that much load. NYISO holds every value of its margin tables
-(figures 35 and 36 of the appendices) at the peak hour's, except the load, the solar output and the storage; here the
-load, the available wind, solar and hydro power, and by default the imports and the stored energy follow the run hour
-by hour.
+Compute the hourly transmission security margin of New York City, or of other New York zones: the MW to spare
+after the loss of two elements.
 
-In each hour, the margin of each pair in `contingencies` is
+The margin says whether the zones could still serve their load after two losses, one after the other, with the
+system back within normal limits. NYISO writes this N-1-1-0. A negative margin is a deficiency: the zones would
+need that many more MW of resources, or would have to shed that much load.
+
+The method is based on NYISO's for New York City. NYISO computes the margin for a peak hour; this function applies
+it to each hour of a run, so its values differ from those in NYISO's tables.
+
+In each hour, the margin of each pair of losses is
 
     import_limit_mw - lost_unit_mw + max(external imports - lost imports, 0) + thermal + renewables - load
 
-where:
+and the margin is the smallest over the pairs, as NYISO uses the most limiting pair.
 
-- `import_limit_mw`: the pair's AC import limit into the zones, from the rest of New York, in the hour's season
-  (NYISO's summer capability period, May to October, or its winter period, November to April);
-- `lost_unit_mw`: the generating unit the pair loses, in MW;
-- external imports: the net import into the zones from outside New York in the run: the Sources at their buses, and,
-  with `neighbors: "nodes"`, the flows between them and the neighbor regions. In ACORN's network, New York City's only
-  such ties are CHPE (the Source `HQ_J`), HTP and VFT; the ABC lines are not modeled, so their -11 MW enters only
-  through the import limit;
-- lost imports: the hourly import over each Source or tie the pair names in `lost_imports` (0 in an hour it exports).
-  What remains of the external imports after the loss counts as 0 if it is a net export, assuming that exports could
-  be cut after the two losses, as NYISO allows HVDC and phase angle regulator control between contingencies. NYISO
-  counts its net ICAP external imports, 1,390 MW in summer (with CHPE at 1,250 MW) and 140 MW in winter; ACORN counts
-  the imports the run scheduled, or NYISO's with `imports=:fixed` (below);
-- thermal: the Pmax (`capacity_mw` in `unit_summary.csv`) of the zones' units of `THERMAL_TYPES`, times 1 - `eford`,
-  less `unavailable_mw`. NYISO derates thermal units by their zones' average forced outage rate (EFORd). The defaults
-  are NYISO's EFORd derate for Zone J in 2030 as a share of its line "J Generation" in the 2026 Reliability Needs
-  Assessment, 647 of 9,015 MW in summer and 535 of 9,192 MW in winter. That line includes wind and solar capacity, so
-  the thermal units' own rate is somewhat higher. `unavailable_mw` is for capacity unavailable as well, such as the
-  gas-only units without a firm gas contract that NYISO counts as unavailable in winter (1,650 MW in Zone J from 2030
-  in the 2026 Reliability Needs Assessment); ACORN's tables do not say which units hold such contracts;
-- renewables: `available_mw` in `zonal.nc`, the wind, solar and hydro power available in the zones in the hour;
-- load: `load_mw` in `zonal.nc`, net of distributed solar and small hydro and before flexible demand moves any;
-  `load_after_flex_mw` with `flexible_demand=true`.
+| Term | Meaning |
+|:---|:---|
+| `import_limit_mw` | the pair's limit on imports into the zones from the rest of New York, by season |
+| `lost_unit_mw` | the generating unit the pair loses |
+| external imports | the run's net imports into the zones from outside New York |
+| lost imports | the hourly import over each tie the pair names (0 in an hour it exports) |
+| thermal | the capacity of the zones' thermal units, times 1 - `eford`, less `unavailable_mw` |
+| renewables | the wind, solar and hydro power available in the zones in the hour |
+| load | the zones' load, net of distributed solar and small hydro |
 
-The margin is the smallest of the pairs' margins, as NYISO uses the most limiting pair.
+The seasons are NYISO's: summer is May to October, winter November to April.
 
-`eford`, `unavailable_mw`, `fixed_imports_mw`, and each pair's `import_limit_mw`, `lost_unit_mw` and
-`fixed_lost_import_mw`, take one number or a NamedTuple `(summer=..., winter=...)`. Each pair is a NamedTuple with
-`name`, `import_limit_mw`, `lost_unit_mw` and `lost_imports`, a list of Source names (as in
-`external_interconnects.csv`, such as `HQ_J`, or in full as in `ties.csv`) and tie names (as in `neighbor_ties.csv`,
-such as `HTP`), each of which must land in `zones`. `NYC_CONTINGENCIES` holds the pairs for New York City; for other
-zones, `contingencies` must give their own.
+# Arguments
+- `dir`: a year's results folder.
+- `zones`: the New York zones whose margin is computed.
+- `contingencies`: the pairs of losses. `ACORN.NYC_CONTINGENCIES` holds two pairs for New York City; other zones need
+  their own. Each pair is a named tuple with `name`, `import_limit_mw`, `lost_unit_mw` and `lost_imports`, a list of
+  the names of fixed-price imports (as in `external_interconnects.csv`, such as `HQ_J`) and of ties to modeled
+  neighbors (as in `neighbor_ties.csv`, such as `HTP`), each of which must connect to one of `zones`.
+- `eford`: the thermal units' forced outage rate, a fraction. The defaults come from NYISO's figures for New York
+  City in 2030.
+- `unavailable_mw`: thermal capacity that is unavailable as well, such as gas units without firm fuel in winter.
+- `flexible_demand`: `true` takes the load after flexible demand has moved any.
+- `imports`: `:run` takes the imports the run scheduled. `:fixed` takes `fixed_imports_mw` in every hour of a season
+  (by default NYISO's for New York City, 1,390 MW in summer and 140 MW in winter), and each pair then loses its
+  `fixed_lost_import_mw` instead of the hourly imports.
+- `storage_start`: `:run` starts each stretch of consecutive negative hours with the energy the simulation had
+  stored. `:full` has storage full at the start of each day, without recharging during the day, as on NYISO's peak
+  day.
 
-With `imports=:fixed`, the external imports are `fixed_imports_mw` in every hour of a season (by default
-`NYC_FIXED_IMPORTS` with `NYC_CONTINGENCIES`, and required with other pairs), and each pair loses its
-`fixed_lost_import_mw` (0 for a pair without one) instead of the hourly imports over its `lost_imports`. The query
-then needs no `ties.csv` or `neighbor_ties.csv`.
+`eford`, `unavailable_mw`, `fixed_imports_mw` and a pair's `import_limit_mw`, `lost_unit_mw` and
+`fixed_lost_import_mw` each take one number or a named tuple `(summer=..., winter=...)`.
 
-Storage then counts as in NYISO's method except for its starting energy: it does not discharge until the margin is
-negative, and through each run of negative hours it discharges the smaller of its power (`capacity_mw` in
-`unit_summary.csv`) and the deficit, until it is empty. NYISO starts storage full on the peak day; ACORN starts each
-run of negative hours with the energy the run had stored at the end of the hour before (`storage_energy_mwh`), and
-discharges it at the efficiency of its type (`STORAGE_EFFICIENCY`). The hours must be consecutive. With
-`storage_start=:full`, storage is instead full at the start of each day and does not recharge during the day, as on
-NYISO's peak day. Full is, for each storage type, the most energy the run stored in the zones, which is that type's
-energy capacity if the run filled it at some hour.
+Storage does not discharge until the margin is negative. Through each stretch of negative hours it discharges the
+smaller of its power and the deficit, until it is empty.
 
-The query counts the thermal units at Pmax, ignoring the options `thermal_derating` and `thermal_ratings`, and warns
-when the run used either. ACORN's units are GenX's clusters, and a cluster may hold several units, so the
-query cannot find the largest single unit in the zones. It warns when a thermal cluster there has a Pmax above the
-pairs' smallest `lost_unit_mw`, since a single unit that large would be a larger loss than the pairs assume.
+# Returns
+A DataFrame with one row per hour:
+- `time` and `season` (`"summer"` or `"winter"`);
+- `load_mw`, `thermal_mw`, `renewable_mw` and `external_import_mw` (MW; net, so negative in an hour of net export):
+  the terms above;
+- `limiting_pair`, `import_limit_mw`, `lost_unit_mw`, `lost_import_mw`: the pair with the smallest margin, its
+  import limit, and the unit and imports it loses (MW);
+- `margin_mw`: the margin without storage (MW);
+- `storage_mw`, `margin_with_storage_mw`: the storage's discharge and the margin with it (MW).
 
-Returns a DataFrame with one row per hour of `zonal.nc`, with:
+The query counts the thermal units at full capacity, ignoring the options `thermal_derating` and `thermal_ratings`,
+and warns when the run used either. It also warns when a thermal unit in the zones is larger than the pairs'
+smallest `lost_unit_mw`: a table row can stand for several units, so the query cannot find the largest single unit.
 
-- `time` (2019 timestamps, as in `zonal.nc`) and `season` ("summer" or "winter");
-- `load_mw`, `thermal_mw`, `renewable_mw` and `external_import_mw` (net, so negative in an hour of net export), as
-  above;
-- `limiting_pair`, `import_limit_mw`, `lost_unit_mw` and `lost_import_mw`: the pair with the smallest margin, its
-  import limit, and the unit and imports it loses;
-- `margin_mw`: the margin without storage;
-- `storage_mw` and `margin_with_storage_mw`: the storage's discharge and the margin with it.
+# Example
+```julia
+margin = ACORN.transmission_security_margin("out/1983")
+ACORN.security_margin_summary(margin)
+ACORN.security_margin_days(margin; n=3)
+```
 """
 function transmission_security_margin(dir::AbstractString; zones=["J"], contingencies=NYC_CONTINGENCIES,
                                       eford=(summer=0.07, winter=0.06), unavailable_mw=0.0,
@@ -372,19 +385,29 @@ end
 """
     security_margin_summary(df) -> DataFrame
 
-The negative hours of a margin from [`transmission_security_margin`](@ref), with one row for each season and one for
-the year (`period` "summer", "winter" and "year"), with:
+Count the hours with a negative transmission security margin, by season and for the year.
 
-- `hours`: the number of hours of the period in the run;
-- `negative_hours_no_storage` and `negative_hours`: the number of hours with a negative margin, without and with
-  storage;
-- `deficit_mwh`: the negative margin with storage, summed over the hours;
-- `longest_run_h`: the longest run of consecutive negative hours with storage;
-- `min_margin_no_storage_mw` and `min_margin_no_storage_time`: the smallest margin without storage and its hour;
-- `min_margin_mw`, `min_margin_time` and `limiting_pair`: the smallest margin with storage, its hour and the pair that
-  sets it. When storage covers every deficit of the period, the smallest margin is 0, at the first hour it covers.
+# Arguments
+- `df`: the hourly margin from [`transmission_security_margin`](@ref).
 
-A period with no hours has NaN margins and `missing` hours and pair.
+# Returns
+A DataFrame with one row for each `period`: `"summer"`, `"winter"` and `"year"`. The columns are:
+- `hours`: the period's hours in the run;
+- `negative_hours_no_storage`, `negative_hours`: the hours with a negative margin, without and with storage;
+- `deficit_mwh`: the negative margin with storage, summed over the hours (MWh);
+- `longest_run_h`: the longest stretch of consecutive negative hours with storage;
+- `min_margin_no_storage_mw`, `min_margin_no_storage_time`: the smallest margin without storage (MW) and its hour;
+- `min_margin_mw`, `min_margin_time`, `limiting_pair`: the smallest margin with storage (MW), its hour and the pair of
+  losses that sets it.
+
+When storage covers every deficit of the period, the smallest margin with storage is 0, at the first hour it covers.
+A period with no hours has `hours` 0, NaN margins, and `missing` times and pair.
+
+# Example
+```julia
+margin = ACORN.transmission_security_margin("out/1983")
+ACORN.security_margin_summary(margin)
+```
 """
 function security_margin_summary(df::DataFrame)
     out = DataFrame(period=String[], hours=Int[], negative_hours_no_storage=Int[], negative_hours=Int[],
@@ -422,10 +445,28 @@ end
 """
     security_margin_days(df; n=5) -> DataFrame
 
-The `n` days with the lowest `margin_with_storage_mw` in a margin from [`transmission_security_margin`](@ref), lowest
-first, with their `date`, `min_margin_mw`, `negative_hours`, `deficit_mwh` and `min_margin_no_storage_mw`. Days with
-the same lowest `margin_with_storage_mw`, such as those where storage covers every deficit, are ordered by their lowest
-`margin_mw`.
+List the days with the lowest transmission security margin.
+
+# Arguments
+- `df`: the hourly margin from [`transmission_security_margin`](@ref).
+- `n`: the number of days to list.
+
+# Returns
+A DataFrame with one row per day, lowest margin first:
+- `date`;
+- `min_margin_mw`: the day's lowest margin with storage (MW);
+- `negative_hours`: its hours with a negative margin with storage;
+- `deficit_mwh`: the negative margin with storage, summed over the day (MWh);
+- `min_margin_no_storage_mw`: the day's lowest margin without storage (MW).
+
+Days with the same lowest margin with storage, such as those where storage covers every deficit, are ordered by
+their lowest margin without storage.
+
+# Example
+```julia
+margin = ACORN.transmission_security_margin("out/1983")
+ACORN.security_margin_days(margin; n=3)
+```
 """
 function security_margin_days(df::DataFrame; n::Integer=5)
     n >= 0 || error("n must not be negative")

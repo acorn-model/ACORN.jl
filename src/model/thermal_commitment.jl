@@ -58,7 +58,7 @@ _commitment_key(unit_type, fuel) = (lowercase(strip(string(unit_type))), lowerca
 One row per unit of the thermal tables that has commitment, with its `unit`, `region` ("NY", or the neighbor's),
 `units`, the number of identical units it stands for (its capacity over the type's `unit_mw`, rounded, at least 1),
 `unit_mw`, their size, the parameters of its type and fuel in `parameters` (read_commitment_parameters) and
-`fuel_price`, its constant price in \$/MMBtu, or NaN for a unit whose price is a series. A unit's own Pmin, where it is
+`fuel_price`, its constant price in \\\$/MMBtu, or NaN for a unit whose price is a series. A unit's own Pmin, where it is
 above 0, replaces its type's `min_output`. Units under MIN_COMMITTED_MW and those whose type and fuel have no values in
 `parameters` have no commitment. Stops if a unit's type and fuel have no row in `parameters`. The tables are New York's
 thermal_config.csv and hydrogen_config.csv, build_neighbors!'s table of units and config/neighbors' thermal_config.csv.
