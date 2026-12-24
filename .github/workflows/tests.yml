@@ -1,0 +1,61 @@
+# Run the Julia and Python tests on every pull request and on main. The Julia tests also measure which lines of src/
+# and ext/ they run, and send the result to Codecov, which identifies the repository through GitHub (use_oidc).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # for Codecov
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  julia:
+    name: Julia, part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.12"
+      - uses: julia-actions/cache@v3
+      - run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+      # Each tests/test_*.jl is a script of its own. Every part runs a quarter of them, all of its scripts even if one
+      # fails.
+      - name: Run the tests
+        run: |
+          failed=0; i=0
+          for test in tests/test_*.jl; do
+            if [ $((i++ % 4)) -eq ${{ matrix.part }} ]; then
+              echo "::group::$test"
+              julia --project=. --code-coverage=@"$PWD" "$test" || { failed=1; echo "::error::$test failed"; }
+              echo "::endgroup::"
+            fi
+          done
+          exit $failed
+      - uses: julia-actions/julia-processcoverage@v1
+        with:
+          directories: src,ext
+      - uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          use_oidc: true
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv run --with pytest pytest -q tests

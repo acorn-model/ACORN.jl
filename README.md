@@ -1,5 +1,10 @@
 # ACORN.jl
 
+[![Documentation, latest version](https://img.shields.io/badge/docs-stable-blue.svg)](https://acorn-model.github.io/ACORN.jl/stable/)
+[![Documentation, main branch](https://img.shields.io/badge/docs-dev-blue.svg)](https://acorn-model.github.io/ACORN.jl/dev/)
+[![Tests](https://github.com/acorn-model/ACORN.jl/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/acorn-model/ACORN.jl/actions/workflows/tests.yml)
+[![Coverage](https://codecov.io/gh/acorn-model/ACORN.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/acorn-model/ACORN.jl)
+
 ACORN (A Climate-informed Operational Reliability Network) is an hourly production-cost model of New York State's
 power grid, written in Julia on the [Sienna](https://github.com/Sienna-Platform) packages. Given a set of generators
 and storage units (a portfolio), a network and one year of weather, it simulates the least-cost operation of the
