@@ -107,7 +107,7 @@ end
     nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
     @test ACORN.read_options(config_with(nodes...))["neighbors"] == "nodes"
     @test_throws "neighbors \"nodes\" needs \"zonal_shedding\": true" ACORN.read_options(
-        config_with("neighbors" => "nodes"))
+        config_with("neighbors" => "nodes", "zonal_shedding" => false))
     @test_throws "so external_buses can't be false" ACORN.read_options(config_with(nodes..., "external_buses" => false))
     @test_throws "thermal_derating needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
         config_with("thermal_derating" => 0.5))
@@ -129,8 +129,13 @@ end
     @test_logs ACORN.read_options(config_with("storage_discharge_cost" => 0, "storage_reservation" => true))
     @test_logs (:warn, r"apply only to thermal_formulation \"full_load_dispatch\"") ACORN.read_options(
         config_with("output_floor" => "none"))
-    @test_logs (:warn, r"^Hard internal interfaces without zonal_shedding") ACORN.read_options(
-        config_with("internal_interface_slack" => false))
+    @test_logs (:warn, r"^zonal_shedding false with hard interface limits") ACORN.read_options(
+        config_with("zonal_shedding" => false))
+    @test_logs ACORN.read_options(config_with("zonal_shedding" => false, "internal_interface_slack" => true))
+    @test_logs (:warn, r"^interface_penalty has no effect") ACORN.read_options(config_with("interface_penalty" => 1000))
+    for slack in (true, false)
+        @test_logs ACORN.read_options(config_with("interface_penalty" => 1000, "internal_interface_slack" => slack))
+    end
     @test printed(() -> ACORN.read_options(config_with("neighbor_ev" => true))) ==
           "neighbor_ev: no neighbors' load with neighbors \"sources\", so their EV load is not read\n"
     @test printed(() -> ACORN.read_options(config_with(nodes..., "neighbor_ev" => true))) == ""

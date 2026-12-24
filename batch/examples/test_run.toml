@@ -1,4 +1,4 @@
-# runs/test_run for 1983, as upstream sienna_ny runs it and with two of this fork's options.
+# runs/test_run for 1983, with ACORN's defaults and with two variations on them.
 # Expand with:  python batch/manifest.py batch/examples/test_run.toml
 name = "test_run_options"
 # 1983 is the only year whose series are in the repository; a range such as "1980-2019" needs each year's series
@@ -15,9 +15,9 @@ name = "test_run"
 name = "base"
 
 [[variants]]
-name = "hard_interfaces"
-# New York's interfaces as hard limits, with load shed inside a zone when its imports are limited
-options = { internal_interface_slack = false, zonal_shedding = true }
+name = "soft_interfaces"
+# flows can exceed the limits of New York's interfaces, at 1,000 $/MWh
+options = { internal_interface_slack = true, interface_penalty = 1000 }
 
 [[variants]]
 name = "dynamic_ratings"

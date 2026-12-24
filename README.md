@@ -122,7 +122,8 @@ These are the main keys of `simulation.json`; [docs/options.md](docs/options.md)
 | `interconnect_prices` | required | the price of imports from each neighbor, in $/MWh |
 | `load_shed_penalty` | required | the cost of unserved energy at the `Shed_` units (`zonal_shedding`), in $/MWh |
 | `neighbors` | `"sources"` | `"nodes"` represents ISO-NE, PJM and IESO by their own load and generators |
-| `zonal_shedding` | `false` | `true` lets energy go unserved at each load bus; `neighbors: "nodes"` needs it |
+| `internal_interface_slack` | `false` | `true` lets flows exceed the limits of New York's interfaces, at a penalty |
+| `zonal_shedding` | `true` | lets energy go unserved at each load bus; `neighbors: "nodes"` needs it |
 | `thermal_formulation` | `"basic_dispatch"` | thermal units run at or above Pmin; docs/options.md gives the alternatives |
 | `flexible_demand` | on | lets 20% of EV load move up to 6 hours earlier or later, and 10% of heat-pump load 4 hours |
 | `hydro_energy_periods` | `false` | `true` limits large hydro's energy per period (a quarter-month) instead of hourly |

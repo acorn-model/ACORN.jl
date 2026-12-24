@@ -17,6 +17,13 @@
   "default": {
    "options": {}
   },
+  "defaults_before_1_6": {
+   "options": {
+    "internal_interface_slack": true,
+    "zonal_shedding": false,
+    "thermal_formulation": "basic_dispatch"
+   }
+  },
   "experiment": {
    "options": {
     "transmission_ratings": "dynamic",

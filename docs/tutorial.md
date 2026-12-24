@@ -137,7 +137,7 @@ each hour's penalties and whether it is flagged. Both need a run made with `"pri
 `price_duals` at its default, false ([Outputs](outputs.md)).
 
 `limits_in_shedding` counts the hours each interface is at each of its limits and, of those, the hours in which New York
-sheds load. It needs a run made with `"zonal_shedding": true`; the example leaves that at its default, false.
+sheds load. It needs a run made with `zonal_shedding` at its default, `true`.
 `compare_results` gives the totals of two runs of the same hours side by side, with the change in each, such as for one
 portfolio run with two sets of interface limits ([Outputs](outputs.md)).
 
@@ -145,6 +145,6 @@ portfolio run with two sets of interface limits ([Outputs](outputs.md)).
 
 - Run the whole year: leave out `max_steps`.
 - Model the neighbors: `"neighbors": "nodes"` models ISO-NE, PJM and IESO by their own load and generators
-  ([Neighbors as load and generators](neighbors.md)). It needs `"zonal_shedding": true`, the tables in
-  `config/neighbors/` and the neighbors' series, none of which the example run has.
+  ([Neighbors as load and generators](neighbors.md)). It needs the tables in `config/neighbors/` and the neighbors'
+  series, which the example run doesn't have.
 - Set up a run of your own: copy `runs/test_run`, as the README describes.

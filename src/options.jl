@@ -164,11 +164,14 @@ const OPTIONS = [
         check=(v, s) -> check_interface_limits(v),
         inputs=(v, o, run_dir) -> v in LIMIT_TABLES || v == "interfaceflow_limits.csv" ? Input[] :
                                   [run_table("config", "grid", v)]),
-    option("internal_interface_slack", true, "Network and transmission", raw"""
-        `false` makes `IF_1` to `IF_16` hard limits; the import corridors keep their slack. Default `true`."""),
+    option("internal_interface_slack", false, "Network and transmission", raw"""
+        `false` (default): the limits of `IF_1` to `IF_16` hold in every hour, and load that they keep from being met
+        goes unserved in its zone (`zonal_shedding`). `true`: a flow can exceed its limit, at the cost that
+        `interface_penalty` sets. The import corridors can be exceeded at that cost under either value."""),
     option("interface_penalty", nothing, "Network and transmission", raw"""
-        the cost of interface slack, in $/MWh. Without it, `load_shed_penalty` is applied to a per-unit slack, so an
-        overload costs `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`)."""),
+        the cost of exceeding an interface's limit, in $/MWh, where `internal_interface_slack` or an import corridor
+        allows it. Without it, `load_shed_penalty` is applied to a per-unit overload, which then costs
+        `load_shed_penalty / base_power` $/MWh (50 $/MWh in `test_run`), far less than unserved load."""),
     option("external_buses", false, "Network and transmission", raw"""
         `false` (default) or `true`, for `neighbors: "sources"`; `"nodes"` always builds the external buses. `true`
         builds the ISO-NE, PJM and IESO buses, the branches to them and the corridors, as britols/sienna_ny does.
@@ -301,11 +304,12 @@ const OPTIONS = [
         hours of equal cost. `src/flexible_demand.jl` gives the formulation; `flexible_demand.csv` in the results lists
         the flexible devices, one per load bus and component, with the energy each shifted.""";
         check=(v, s) -> flexible_demand_settings(v, s["horizon"])),
-    option("zonal_shedding", false, "Load and shedding", raw"""
-        `true` adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go unserved inside
-        a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds at most its bus's
-        load, after flexible demand has moved any. The `Shed_` units appear among the ThermalStandard results. Default
-        `false`."""),
+    option("zonal_shedding", true, "Load and shedding", raw"""
+        `true` (default) adds a `Shed_<bus>` unit at every load bus at `load_shed_penalty` $/MWh, so load can go
+        unserved inside a zone when a binding interface limits that zone's imports. In each hour a `Shed_` unit sheds
+        at most its bus's load, after flexible demand has moved any. The `Shed_` units appear among the
+        ThermalStandard results. With `false`, unserved load falls to the PTDF reference bus, whatever zone it is in.
+        Hard interface limits (`internal_interface_slack: false`) can then leave a step without a solution."""),
 
     # --- Thermal units ---
     option("thermal_formulation", "basic_dispatch", "Thermal units", raw"""
@@ -719,10 +723,15 @@ function _check_combinations(o, config)
         @warn "output_floor, ny_output_floor and floor_ramp apply only to thermal_formulation " *
               "\"full_load_dispatch\"; this run ignores them"
     if !o["internal_interface_slack"] && !o["zonal_shedding"]
-        @warn "Hard internal interfaces without zonal_shedding: load behind a binding interface can only go unserved " *
-              "through the reference-bus slack, whose injection would have to cross the same interface, so steps " *
-              "may be infeasible."
+        @warn "zonal_shedding false with hard interface limits (internal_interface_slack false): load behind a " *
+              "binding interface can only go unserved through the reference bus's slack, whose injection would have " *
+              "to cross the same interface, so steps may have no solution."
     end
+    # Before ACORN 1.6 the limits could be exceeded by default, so interface_penalty on its own had an effect
+    haskey(config, "interface_penalty") && !haskey(config, "internal_interface_slack") && !o["external_buses"] &&
+        @warn "interface_penalty has no effect: the interfaces' limits are hard by default. Set " *
+              "internal_interface_slack to true for flows that can exceed them at that cost, or to false to keep " *
+              "hard limits without this warning."
     overlap_days, horizon, interval = o["overlap_days"], o["horizon"], o["interval"]
     (24 * overlap_days) % interval == 0 ||
         error("overlap_days ($(overlap_days)) must be a whole number of steps of interval ($(interval) h)")
