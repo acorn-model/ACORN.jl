@@ -316,8 +316,8 @@ struct ShedLoadLimitConstraint <: PSI.ConstraintType end
     add_shed_limits!(container, sys)
 
 For each `Shed_<bus>` unit (`add_shed_units!`) and hour t of the horizon, limit its output `p_t` to the bus's load after
-flexible demand: `p_t` + Σ (`d_t` - `r_t`) <= `L_t`, summed over the bus's flexible demand devices, with `d_t`, `r_t` and `L_t` as
-in `src/flexible_demand.jl`. `L_t` is the parameter of the bus's StandardLoad `load_<bus>`, which PowerSimulations updates
+flexible demand and cuts: `p_t` + Σ (`d_t` - `r_t`) + Σ `c_t` <= `L_t`, summed over the bus's flexible demand devices and
+the added loads that cut back, with `d_t`, `r_t` and `L_t` as in `src/flexible_demand.jl` and `c_t` as in `src/load_cut_back.jl`. `L_t` is the parameter of the bus's StandardLoad `load_<bus>`, which PowerSimulations updates
 at each step. Without the limit a unit could shed up to the bus's peak load in any hour, and shedding above the hour's
 load would act as generation at the shedding penalty. `ACORNProblem`'s build adds the limit for every value of
 `thermal_formulation`.
@@ -342,17 +342,27 @@ function add_shed_limits!(container, sys)
             push!(get!(flex, PSY.get_number(PSY.get_bus(PSY.get_component(F, sys, n))), String[]), n)
         end
     end
+    # and its added loads that cut back
+    cuts, c = Dict{Int, Vector{String}}(), nothing
+    if PSI.has_container_key(container, LoadCut, PSY.InterruptiblePowerLoad)
+        c = PSI.get_variable(container, LoadCut(), PSY.InterruptiblePowerLoad)
+        for n in axes(c)[1]
+            b = PSY.get_number(PSY.get_bus(PSY.get_component(PSY.InterruptiblePowerLoad, sys, n)))
+            push!(get!(cuts, b, String[]), n)
+        end
+    end
     con = PSI.add_constraints_container!(container, ShedLoadLimitConstraint(), G, PSY.get_name.(units), time_steps)
     for u in units
         name, b = PSY.get_name(u), PSY.get_number(PSY.get_bus(u))
         ln = "load_$(b)"
         ln in loads || error("shedding \"every_bus\": $(name) has no load $(ln) at its bus to limit its output")
         refs = PSI.get_parameter_column_refs(load, ln)
-        devs = get(flex, b, String[])
+        devs, cutting = get(flex, b, String[]), get(cuts, b, String[])
         for t in time_steps
             shifted = isempty(devs) ? zero(JuMP.AffExpr) : sum(d[n, t] - r[n, t] for n in devs)
             # the load's multiplier is minus its largest value, since it enters the power balance as a withdrawal
-            con[name, t] = JuMP.@constraint(jm, p[name, t] + shifted <= -load_mult[ln, t] * refs[t])
+            cut = isempty(cutting) ? zero(JuMP.AffExpr) : sum(c[n, t] for n in cutting)
+            con[name, t] = JuMP.@constraint(jm, p[name, t] + shifted + cut <= -load_mult[ln, t] * refs[t])
         end
     end
     return

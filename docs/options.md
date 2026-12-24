@@ -567,6 +567,15 @@ Adds loads at single buses, such as a data center.
   - `bus`: its bus, a `busIdx` of `config/grid/bus_config.csv` in New York
   - `mw`: its load in every hour. Leave it out for a load that changes from hour to hour, whose MW are then read from a
     file
+  - `value`: for a load that cuts back when power is expensive, what a MWh is worth to it, in $/MWh. While power at its
+    bus costs more than this, the load cuts back, as far as `min_level`. It must be below `load_shed_penalty`
+  - `min_level`: with `value`, the share of its load that it never cuts, from 0 to 1. The default is 0
+  - `ramp_cost`: with `value`, the cost of changing the cut from one hour to the next, up or down, in $ per MW of
+    change. The load may then not cut back for a short price rise. The default is 0
+  - `shift_fraction`: for a load that can move in time, the share of each hour's load that can, from 0 to 1. It needs
+    one or both of the windows below
+  - `max_advance_hours`, `max_delay_hours`: with `shift_fraction`, the most hours that load can be served before its own
+    hour or after it, as whole numbers below `horizon`. The default is 0
 - Needs: For a load without `mw`: the series `load_added_<YEAR>.csv`, in MW, with a column named after the load.
 
 The value is a list with one object per load:
@@ -574,9 +583,15 @@ The value is a list with one object per load:
 ```json
 "added_loads": [
   {"name": "data center", "bus": 80, "mw": 1000},
-  {"name": "chip factory", "bus": 51}
+  {"name": "chip factory", "bus": 51},
+  {"name": "electrolyzer", "bus": 50, "mw": 200, "value": 55, "min_level": 0.1},
+  {"name": "computing", "bus": 80, "mw": 300, "shift_fraction": 0.5, "max_delay_hours": 8}
 ]
 ```
+
+The data center uses 1,000 MW in every hour, and the chip factory's load comes from a file. The
+electrolyzer uses 200 MW while power costs less than $55/MWh and 20 MW while it costs more. Up to half
+of the computing load's use in each hour can wait for up to 8 hours.
 
 Notes:
 
@@ -586,6 +601,18 @@ Notes:
 - An added load counts as part of its zone's load in the results, and it can go unserved like any other.
 - No line inside New York has a limit of its own. A load's bus matters because it decides how the load's power splits
   over the interfaces between zones.
+- An electrolyzer's `value` is the price of its hydrogen divided by the electricity it needs: at $3/kg and 55 kWh/kg,
+  about $55/MWh.
+- A load that cuts back doesn't make up for the energy later, and one that moves uses all of it. A load can have `value`
+  or `shift_fraction`, but not both. For a site that does both, enter two loads at the same bus.
+- A load that cuts back can run at any level from `min_level` to its full load. A plant that must either run above some
+  level or shut down can't be represented.
+- A load with `shift_fraction` moves by the same rules as [`flexible_demand`](#flexible_demand). Load still owed at the
+  end of a step can be served up to `max_delay_hours` - 1 hours later than its window allows.
+- With `neighbors: "fixed_price"`, imports often set New York's price. In those hours, a load whose `value` is below the
+  import price cuts back, and one whose `value` is above it doesn't. [`neighbors: "modeled"`](#neighbors) gives prices
+  that follow the neighbors' own costs.
+- `added_loads.csv` and `added_loads_hourly.csv` in the results give what each load used and how much it cut or moved.
 
 ### `flexible_demand`
 

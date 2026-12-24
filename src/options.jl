@@ -566,6 +566,20 @@ const OPTIONS = [
             """
                 `mw`: its load in every hour. Leave it out for a load that changes from hour to hour, whose
                 MW are then read from a file""",
+            """
+                `value`: for a load that cuts back when power is expensive, what a MWh is worth to it, in \$/MWh.
+                While power at its bus costs more than this, the load cuts back, as far as `min_level`. It must be
+                below `load_shed_penalty`""",
+            "`min_level`: with `value`, the share of its load that it never cuts, from 0 to 1. The default is 0",
+            """
+                `ramp_cost`: with `value`, the cost of changing the cut from one hour to the next, up or down, in \$
+                per MW of change. The load may then not cut back for a short price rise. The default is 0""",
+            """
+                `shift_fraction`: for a load that can move in time, the share of each hour's load that can, from 0 to
+                1. It needs one or both of the windows below""",
+            """
+                `max_advance_hours`, `max_delay_hours`: with `shift_fraction`, the most hours that load can be served
+                before its own hour or after it, as whole numbers below `horizon`. The default is 0""",
         ],
         needs="""
             For a load without `mw`: the series `load_added_<YEAR>.csv`, in MW, with a column named after the
@@ -576,9 +590,15 @@ const OPTIONS = [
             ```json
             "added_loads": [
               {"name": "data center", "bus": 80, "mw": 1000},
-              {"name": "chip factory", "bus": 51}
+              {"name": "chip factory", "bus": 51},
+              {"name": "electrolyzer", "bus": 50, "mw": 200, "value": 55, "min_level": 0.1},
+              {"name": "computing", "bus": 80, "mw": 300, "shift_fraction": 0.5, "max_delay_hours": 8}
             ]
-            ```""",
+            ```
+
+            The data center uses 1,000 MW in every hour, and the chip factory's load comes from a file. The
+            electrolyzer uses 200 MW while power costs less than \$55/MWh and 20 MW while it costs more. Up to half
+            of the computing load's use in each hour can wait for up to 8 hours.""",
         notes=[
             """
                 New York's own load series are by zone, and ACORN spreads them over each zone's buses by fixed
@@ -588,8 +608,29 @@ const OPTIONS = [
             """
                 No line inside New York has a limit of its own. A load's bus matters because it decides how the load's
                 power splits over the interfaces between zones.""",
+            """
+                An electrolyzer's `value` is the price of its hydrogen divided by the electricity it needs: at \$3/kg
+                and 55 kWh/kg, about \$55/MWh.""",
+            """
+                A load that cuts back doesn't make up for the energy later, and one that moves uses all of it. A load
+                can have `value` or `shift_fraction`, but not both. For a site that does both, enter two loads at the
+                same bus.""",
+            """
+                A load that cuts back can run at any level from `min_level` to its full load. A plant that must either
+                run above some level or shut down can't be represented.""",
+            """
+                A load with `shift_fraction` moves by the same rules as [`flexible_demand`](#flexible_demand). Load
+                still owed at the end of a step can be served up to `max_delay_hours` - 1 hours later than its window
+                allows.""",
+            """
+                With `neighbors: "fixed_price"`, imports often set New York's price. In those hours, a load whose
+                `value` is below the import price cuts back, and one whose `value` is above it doesn't.
+                [`neighbors: "modeled"`](#neighbors) gives prices that follow the neighbors' own costs.""",
+            """
+                `added_loads.csv` and `added_loads_hourly.csv` in the results give what each load used and how much it
+                cut or moved.""",
         ],
-        check=(v, s) -> added_load_settings(v),
+        check=(v, s) -> added_load_settings(v, s["horizon"]),
         inputs=(v, o, run_dir) -> any(l -> l.mw === nothing, v) ? [series("load_added")] : Input[]),
     option("flexible_demand", nothing, "Load and shedding";
         summary="The share of EV and residential heat-pump load that the model can serve earlier or later.",
@@ -1423,6 +1464,11 @@ function _check_combinations(o, config)
             error("cut_scheduled_exports needs shedding \"every_bus\", since a cut is weighed against the " *
                   "Shed_ units' cost, load_shed_penalty")
     end
+    for l in o["added_loads"]
+        l.value === nothing || l.value < o["load_shed_penalty"] ||
+            error("added_loads, $(l.name): value ($(l.value) \$/MWh) must be below load_shed_penalty " *
+                  "($(o["load_shed_penalty"]) \$/MWh), since above it the load would go unserved before it cuts back")
+    end
     o["thermal_derating"] != "none" && o["thermal_formulation"] != "full_load_dispatch" &&
         error("thermal_derating $(repr(o["thermal_derating"])) needs thermal_formulation \"full_load_dispatch\": " *
               "PowerSimulations' other dispatch formulations ignore an availability series")
@@ -1475,19 +1521,25 @@ const FLEX_DEFAULTS = Dict(
 )
 const FLEX_FIELDS = ("fraction", "max_advance_hours", "max_delay_hours")
 
-const ADDED_LOAD_FIELDS = ("name", "bus", "mw")
+const ADDED_LOAD_FIELDS = ("name", "bus", "mw", "value", "min_level", "ramp_cost", "shift_fraction",
+                           "max_advance_hours", "max_delay_hours")
 
 """
-    added_load_settings(spec)
+    added_load_settings(spec, horizon)
 
-The loads of simulation.json's `added_loads`, a list of objects with `name`, `bus` and, for a constant load, `mw`.
-Returns a vector of `(name, bus, mw)`, where `mw` is nothing for a load whose MW come from the series `load_added`.
+The loads of simulation.json's `added_loads`, a list of objects with `name`, `bus` and, for a constant load, `mw`. A load
+that cuts back when power is expensive has `value` and may have `min_level` and `ramp_cost`; one that moves within a
+window has `shift_fraction` and `max_advance_hours`, `max_delay_hours` or both. Returns a vector of named tuples with all
+of `ADDED_LOAD_FIELDS`: `mw` is nothing for a load whose MW come from the series `load_added`, `value` for one that doesn't
+cut back, and `shift_fraction` is 0 for one that doesn't move. The windows must be shorter than `horizon`.
 """
-function added_load_settings(spec)
+function added_load_settings(spec, horizon)
     spec = JSON.parse(JSON.json(spec))      # a keyword's named tuples, as simulation.json would give them
     spec isa AbstractVector && all(l -> l isa AbstractDict, spec) ||
         error("added_loads must be a list of objects such as {\"name\": \"data center\", \"bus\": 80, \"mw\": 1000}")
-    loads = NamedTuple{(:name, :bus, :mw), Tuple{String, Int, Union{Nothing, Float64}}}[]
+    loads = NamedTuple{Symbol.(ADDED_LOAD_FIELDS),
+                       Tuple{String, Int, Union{Nothing, Float64}, Union{Nothing, Float64}, Float64, Float64, Float64,
+                             Int, Int}}[]
     for l in spec
         name = get(l, "name", nothing)
         name isa AbstractString && !isempty(strip(name)) || error("added_loads: every load needs a name, in quotes")
@@ -1496,12 +1548,43 @@ function added_load_settings(spec)
             error("added_loads, $(name): unknown key(s) $(join(bad, ", ")); the keys are " *
                   "$(join(ADDED_LOAD_FIELDS, ", "))")
         any(x -> x.name == name, loads) && error("added_loads: two loads have the name $(name)")
-        bus, mw = get(l, "bus", nothing), get(l, "mw", nothing)
+        bus = get(l, "bus", nothing)
         bus isa Integer && !(bus isa Bool) ||
             error("added_loads, $(name): bus must be the number of a bus, not $(repr(bus))")
-        mw === nothing || (mw isa Real && !(mw isa Bool) && isfinite(mw) && mw >= 0) ||
-            error("added_loads, $(name): mw must be a number of at least 0, not $(repr(mw))")
-        push!(loads, (name=String(name), bus=Int(bus), mw=mw === nothing ? nothing : Float64(mw)))
+        number(k, default; max=Inf) = begin
+            x = get(l, k, nothing)
+            x === nothing && return default
+            x isa Real && !(x isa Bool) && isfinite(x) && 0 <= x <= max ||
+                error("added_loads, $(name): $(k) must be a number " *
+                      (max == Inf ? "of at least 0" : "from 0 to $(max)") * ", not $(repr(x))")
+            return Float64(x)
+        end
+        hours(k) = begin
+            x = get(l, k, 0)
+            x isa Integer && !(x isa Bool) && 0 <= x < horizon ||
+                error("added_loads, $(name): $(k) must be a whole number of hours from 0 to $(horizon - 1), shorter " *
+                      "than the horizon ($(horizon) h), not $(repr(x))")
+            return Int(x)
+        end
+        load = (name=String(name), bus=Int(bus), mw=number("mw", nothing), value=number("value", nothing),
+                min_level=number("min_level", 0.0; max=1), ramp_cost=number("ramp_cost", 0.0),
+                shift_fraction=number("shift_fraction", 0.0; max=1), max_advance_hours=hours("max_advance_hours"),
+                max_delay_hours=hours("max_delay_hours"))
+        for k in ("min_level", "ramp_cost")
+            haskey(l, k) && load.value === nothing &&
+                error("added_loads, $(name): $(k) applies to a load that cuts back, which needs value")
+        end
+        window = load.max_advance_hours + load.max_delay_hours > 0
+        load.shift_fraction > 0 && !window &&
+            error("added_loads, $(name): shift_fraction needs max_delay_hours, max_advance_hours or both")
+        window && load.shift_fraction == 0 &&
+            error("added_loads, $(name): max_advance_hours and max_delay_hours need shift_fraction")
+        load.shift_fraction > 0 && load.value !== nothing &&
+            error("added_loads, $(name): a load can cut back (value) or move (shift_fraction), not both. Enter such a " *
+                  "site as two loads at the same bus")
+        load.shift_fraction > 0 && load.name in FLEX_COMPONENTS &&
+            error("added_loads: $(name) is the name of a component of flexible_demand; give the load another name")
+        push!(loads, load)
     end
     return loads
 end

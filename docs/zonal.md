@@ -98,11 +98,12 @@ The curtailable types are `hydro`, `wind_onshore`, `wind_offshore`, `solar_upv`,
 | `dpv_mw` | time, zone | MW | distributed solar, subtracted from the zone's load |
 | `small_hydro_mw` | time, zone | MW | small hydro, subtracted from the zone's load |
 | `behind_meter_curtailed_mw` | time, zone | MW | distributed solar and small hydro lost when they exceed the zone's gross load without `added_loads` |
-| `load_mw` | time, zone | MW | the load on the zone's buses, before flexible demand moves any |
+| `load_mw` | time, zone | MW | the load on the zone's buses, before any of it moves or is cut |
 | `flex_deferred_mw` | time, zone | MW | load that flexible demand takes out of the hour |
 | `flex_added_mw` | time, zone | MW | load that flexible demand adds in the hour |
 | `flex_backlog_mwh` | time, zone | MWh | flexible demand still owed at the end of the hour; negative is load served early |
-| `load_after_flex_mw` | time, zone | MW | `load_mw` - `flex_deferred_mw` + `flex_added_mw` |
+| `load_cut_mw` | time, zone | MW | load cut by `added_loads` that set `value`; only in runs that have one |
+| `load_after_flex_mw` | time, zone | MW | `load_mw` - `flex_deferred_mw` + `flex_added_mw` - `load_cut_mw` |
 | `unserved_mw` | time, zone | MW | load shed by the zone's `Shed_` units |
 | `reference_bus_unserved_mw` | time | MW | unserved load at the reference bus |
 | `reference_bus_excess_mw` | time | MW | excess generation at the reference bus |
@@ -110,9 +111,10 @@ The curtailable types are `hydro`, `wind_onshore`, `wind_offshore`, `solar_upv`,
 The load variables are related:
 
 - `load_mw` = `load_gross_mw` - `dpv_mw` - `small_hydro_mw` + `behind_meter_curtailed_mw`.
+- The `flex_` variables include `added_loads` that set `shift_fraction`.
 - `flex_deferred_mw` counts load taken out of the hour to serve later, and load that was already served earlier.
 - `unserved_mw` is at most `load_after_flex_mw`, since each `Shed_` unit sheds at most its bus's load after flexible
-  demand.
+  demand and cuts.
 - The reference bus is the file's attribute `reference_buses`, in the zone `reference_zones`. With several separate
   networks, the two variables are sums over their reference buses.
 
@@ -187,7 +189,7 @@ In each hour, each zone's energy balance is:
 
 ```
 sum over types of generation_mw + sum over storage types of storage_discharge_mw + import_mw + unserved_mw
-    + flex_deferred_mw
+    + flex_deferred_mw + load_cut_mw
 = load_mw + sum over storage types of storage_charge_mw + export_mw + flex_added_mw
 ```
 

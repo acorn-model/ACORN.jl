@@ -35,6 +35,7 @@ include(joinpath(@__DIR__, "neighbors.jl"))
 include(joinpath(@__DIR__, "hydro_periods.jl"))
 include(joinpath(@__DIR__, "flexible_demand.jl"))
 include(joinpath(@__DIR__, "added_loads.jl"))
+include(joinpath(@__DIR__, "load_cut_back.jl"))
 include(joinpath(@__DIR__, "zonal_results.jl"))
 
 # timing.json records each stage's seconds and the process's peak memory up to the stage's end. Sys.maxrss() never
@@ -885,13 +886,15 @@ end
 
 # 5. Loads added at single buses (src/added_loads.jl). They come after step 4, so they don't change how the distributed
 # solar and small hydro are shared over the zone's buses.
-let zones = Dict(Int(r.busIdx) => string(r.zone) for r in eachrow(df_bus))
-    hourly() = read_series(year_series, "load_added")
-    added = add_loads!(bus_load, bus_zone, zone_totals, added_loads, zones, hourly)
-    for r in eachrow(added)
-        println("  Added load $(r.name) at bus $(r.bus), zone $(r.zone): $(round(r.mean_mw; digits=1)) MW on " *
-                "average, $(round(r.peak_mw; digits=1)) MW at most")
-    end
+added_table, added_series =
+    add_loads!(bus_load, bus_zone, zone_totals, added_loads,
+               Dict(Int(r.busIdx) => string(r.zone) for r in eachrow(df_bus)),
+               () -> read_series(year_series, "load_added"))
+for (r, l) in zip(eachrow(added_table), added_loads)
+    println("  Added load $(r.name) at bus $(r.bus), zone $(r.zone): $(round(r.mean_mw; digits=1)) MW on " *
+            "average, $(round(r.peak_mw; digits=1)) MW at most" *
+            (l.value === nothing ? "" : "; cuts back above \$$(l.value)/MWh") *
+            (l.shift_fraction > 0 ? "; $(round(100 * l.shift_fraction; digits=1))% of it can move" : ""))
 end
 
 # Step 4 subtracts from each bus a share of its zone's distributed solar and small hydro equal to the bus's share of
@@ -912,12 +915,16 @@ end
 println("  Added $(length(bus_load)) loads")
 
 # 7. Flexible demand (src/flexible_demand.jl): a ShiftablePowerLoad per load bus and flexible component
+# (vehicles and heat pumps) and per added load that can move
 flex_devices = add_flexible_demand!(sys, flexible_demand, flex_component_load, bus_load, bus_zone, base_power)
+add_shifting_loads!(flex_devices, sys, added_loads, added_series, bus_load, bus_zone, base_power)
 if nrow(flex_devices) > 0
     println("  Added $(nrow(flex_devices)) flexible demand devices, with flexible capacity " *
             join(["$(c) $(round(sum(flex_devices.capacity_mw[flex_devices.component .== c]); digits=1)) MW"
-                  for c in FLEX_COMPONENTS], ", "))
+                  for c in union(FLEX_COMPONENTS, flex_devices.component)], ", "))
 end
+# Added loads that cut back when power is expensive (src/load_cut_back.jl)
+cut_back_devices = add_cut_back_loads!(sys, added_loads, added_series, base_power)
 
 # --- Energy periods for large hydro (hydro_energy_periods; src/hydro_periods.jl) ---
 # Each period's energy is split across its hours by peak shaving against New York's net load (load less available wind
@@ -1277,6 +1284,7 @@ neighbor_nodes && set_device_model!(template_uc, TwoTerminalGenericHVDCLine, HVD
 set_device_model!(template_uc, RenewableDispatch, RenewableFullDispatch)
 set_device_model!(template_uc, HydroDispatch, HydroDispatchRunOfRiver)
 nrow(flex_devices) > 0 && set_device_model!(template_uc, PSY.ShiftablePowerLoad, FlexibleLoadShift)
+isempty(cut_back_devices) || set_device_model!(template_uc, PSY.InterruptiblePowerLoad, LoadCutBack)
 if hydro_energy_periods
     # Large hydro on energy periods (src/hydro_periods.jl): turbines on reservoirs whose level is energy, with no
     # target at the end of the horizon; ACORNProblem adds the level limit, whose series is "level_limit"
@@ -1436,6 +1444,7 @@ hydro_energy_periods && CSV.write(joinpath(results_path, "hydro_energy_periods.c
                                   filter(r -> is_year_period(r.period), hydro_period_table))
 flex_shifted = nrow(flex_devices) > 0 ? export_flexible_demand(results_uc, results_path, flex_devices) :
                Dict(c => 0.0 for c in FLEX_COMPONENTS)
+isempty(added_loads) || export_added_loads(results_uc, results_path, added_table, added_series)
 price_duals && write_price_inputs(ptdf, sys, results_path)
 export_zonal_results(results_uc, sys, results_path; catalog=unit_types, ny_zones=string.(load_zones),
     load_stages=load_stages, flex_devices=flex_devices, shed_units=shed_units, base_power=base_power,

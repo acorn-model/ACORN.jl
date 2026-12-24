@@ -166,7 +166,16 @@ years = 1983
 #   - bus: its bus, a busIdx of config/grid/bus_config.csv in New York
 #   - mw: its load in every hour. Leave it out for a load that changes from hour to hour, whose MW are then read from a
 #     file
-# Example: added_loads = [{ bus = 80, mw = 1000, name = "data center" }, { bus = 51, name = "chip factory" }]
+#   - value: for a load that cuts back when power is expensive, what a MWh is worth to it, in $/MWh. While power at its
+#     bus costs more than this, the load cuts back, as far as min_level. It must be below load_shed_penalty
+#   - min_level: with value, the share of its load that it never cuts, from 0 to 1. The default is 0
+#   - ramp_cost: with value, the cost of changing the cut from one hour to the next, up or down, in $ per MW of change.
+#     The load may then not cut back for a short price rise. The default is 0
+#   - shift_fraction: for a load that can move in time, the share of each hour's load that can, from 0 to 1. It needs
+#     one or both of the windows below
+#   - max_advance_hours, max_delay_hours: with shift_fraction, the most hours that load can be served before its own
+#     hour or after it, as whole numbers below horizon. The default is 0
+# Example: added_loads = [{ bus = 80, mw = 1000, name = "data center" }, { bus = 51, name = "chip factory" }, { bus = 50, min_level = 0.1, mw = 200, name = "electrolyzer", value = 55 }, { bus = 80, max_delay_hours = 8, mw = 300, name = "computing", shift_fraction = 0.5 }]
 # added_loads = []
 
 # The share of EV and residential heat-pump load that the model can serve earlier or later.
