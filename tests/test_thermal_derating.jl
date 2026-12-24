@@ -14,16 +14,6 @@ import PowerSimulations as PSI
 import PowerSystems as PSY
 import TimeSeries
 
-@testset "check_thermal_derating" begin
-    @test ACORN.check_thermal_derating(nothing) === nothing
-    @test ACORN.check_thermal_derating(false) === nothing
-    @test ACORN.check_thermal_derating(0.5) === 0.5
-    @test ACORN.check_thermal_derating(0.9) === 0.9
-    for bad in (0, 1, 0.0, 1.0, -0.1, 1.5, true, "0.9", "false")
-        @test_throws ErrorException ACORN.check_thermal_derating(bad)
-    end
-end
-
 @testset "outage_rate" begin
     # Table 5's values at its temperatures
     @test ACORN.outage_rate("CC", -15) ≈ 0.149

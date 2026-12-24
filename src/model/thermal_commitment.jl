@@ -142,8 +142,8 @@ ThermalStandard units use ThermalFullLoadDispatch. `mode` is "fractional", or "n
 New York; `keep` is the number of hours that each step keeps, the simulation's interval. Returns the Commitment.
 
 For each group of `N` units of size `s` with minimum output `l` (a share of `s`), in hour t with `n` units on, `y`
-started and `z` stopped, output `p`, upward reserves `r` and availability `a` (thermal_derating and thermal_ratings; 1
-without them):
+started and `z` stopped, output `p`, upward reserves `r` and availability `a` (thermal_derating; 1
+without it):
 - p + r <= a s n (without r for quick-start units, which can provide reserves while they are off) and p >= a l s n;
 - n[t] - n[t-1] = y[t] - z[t];
 - the units started in the last `hours_on` hours are on, and those stopped in the last `hours_off` hours are off;

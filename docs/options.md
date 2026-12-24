@@ -587,8 +587,8 @@ Notes:
 | [`output_floor`](#output_floor) | `"practice"` | Which minimum output applies to units that must keep running, such as nuclear units. |
 | [`ny_output_floor`](#ny_output_floor) | none: `output_floor` sets the floors | One floor for every New York nuclear unit, as a share of its capacity. |
 | [`floor_ramp`](#floor_ramp) | no entries | The most that the output of a unit with a floor changes in an hour, by unit type. |
-| [`thermal_derating`](#thermal_derating) | `false` | Takes thermal capacity out of service for forced outages, by the hour's temperature. |
-| [`thermal_ratings`](#thermal_ratings) | `"static"` | Whether thermal units' capacity changes with the air temperature. |
+| [`thermal_derating`](#thermal_derating) | `"none"` | Whether forced outages, air temperature or both reduce thermal units' capacity. |
+| [`outage_severity`](#outage_severity) | `0.5` | How much thermal capacity is out of service, where the run models forced outages. |
 | [`thermal_commitment`](#thermal_commitment) | `"none"` | Whether the model decides which thermal units are on (unit commitment). |
 | [`commitment_parameters`](#commitment_parameters) | none: ACORN's table | The table of unit commitment parameters, by unit type and fuel. |
 | [`heat_rate_basis`](#heat_rate_basis) | `"hhv"` | Whether the unit tables give heat rates at the higher or the lower heating value. |
@@ -610,8 +610,7 @@ How thermal units' output is limited and priced.
 
 Notes:
 
-- Only `"full_load_dispatch"` has minimum outputs for nuclear units, `thermal_derating`, `thermal_ratings` and
-  `thermal_commitment`.
+- Only `"full_load_dispatch"` has minimum outputs for nuclear units, `thermal_derating` and `thermal_commitment`.
 - With `"basic_dispatch"`, no unit can turn off, which overstates the output of units kept for reliability, such as a
   large gas fleet.
 - Under `"full_load_dispatch"`, a MWh costs the fuel price times (`HeatRateLM_1` + `HeatRateLM_0` / `Pmax`), and the
@@ -688,58 +687,64 @@ Notes:
 
 ### `thermal_derating`
 
-Takes thermal capacity out of service for forced outages, by the hour's temperature.
+Whether forced outages, air temperature or both reduce thermal units' capacity.
 
-- Default: `false`
+- Default: `"none"`
 - Values:
-  - `false`: every unit's full capacity is available in every hour
-  - a number q between 0 and 1: how severe the outages are. At `0.5`, each unit loses its type's average outage rate at
-    the hour's temperature. At `0.9`, each fleet loses, in every hour, an amount of capacity that would be exceeded one
-    time in ten, which is a stress case and not an expected year
-- Needs: [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation), and the series `temperature_<YEAR>.csv`
-  ([Inputs](inputs.md)). With `overlap_days`, the previous and next years' files too.
+  - `"none"`: every unit's full capacity (`Pmax`) is available in every hour
+  - `"outages"`: each unit loses a share of its capacity to forced (unplanned) outages. The share depends on the hour's
+    temperature
+  - `"ambient"`: a unit's capacity is its winter rating in the cold, and usually falls as the air in its zone or region
+    warms
+  - `"both"`: the outage rates apply to the capacity at the hour's temperature
+- Needs: every value except `"none"` needs [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation) and the
+  series `temperature_<YEAR>.csv`; with `overlap_days`, the previous and next years' files too. `"ambient"` and `"both"`
+  also need `config/gen/rating_temperatures.csv` and the columns `winter_mw` and `summer_mw` in the thermal unit tables
+  ([Inputs](inputs.md)).
 
 Notes:
 
-- In each hour a unit produces at most its available share of its capacity, less its upward reserves. A unit with a
-  floor produces at least its floor times that share.
+- In each hour a unit produces at most its available capacity, less its upward reserves. A unit with a floor produces at
+  least its floor times the available share.
 - It applies to the units of `thermal_config.csv`, `nuclear_config.csv` and `hydrogen_config.csv` and, with modeled
-  neighbors, to the neighbors' thermal units. The fleets are New York, ISO-NE, IESO and PJM.
-- The outage rates are those of PJM's generators in 1995 to 2018, by generator type and temperature from -15 to 35 °C
-  (Murphy, Lavin and Apt 2020, doi:10.1016/j.apenergy.2019.114424, Table 5).
+  neighbors, to the neighbors' thermal units.
+- With `"outages"` and `"both"`, [`outage_severity`](#outage_severity) sets how much capacity is out. The outage rates
+  are those of PJM's generators in 1995 to 2018, by generator type and temperature from -15 to 35 °C (Murphy, Lavin and
+  Apt 2020, doi:10.1016/j.apenergy.2019.114424, Table 5).
 - Combined cycles and hydrogen units take the combined-cycle rates; combustion turbines and jet engines the
   combustion-turbine rates; internal combustion units the diesel rates; steam turbines the steam rates; and nuclear
   units the nuclear rates.
 - The rates include outages for lack of fuel, so a run that also limits the fuel supply counts some shortages twice.
   They can understate outages in extreme cold.
-- The rates leave out the routine loss of capacity in hot air, which [`thermal_ratings`](#thermal_ratings) models.
+- The rates leave out the routine loss of capacity in hot air, so `"both"` does not count it twice.
+- With `"ambient"` and `"both"`, capacity is the winter rating at and below the winter temperature, `winter_c` in
+  `rating_temperatures.csv`. Above it, capacity follows the straight line through the two ratings, which continues past
+  the summer temperature, `summer_c`. Neither rating may be above `Pmax`.
+- If a unit's summer rating is above its winter rating, its capacity stays at the summer rating in hours hotter than the
+  summer temperature.
 - A temperature file whose `datetime` column does not hold ACORN's 2019 timestamps, or with a value outside -60 to 60
-  °C, stops the run. The log prints each fleet's mean and lowest available share.
-- The [design note](design/options.md) explains how the rates and the quantile are computed.
+  °C, stops the run. The log prints the mean and lowest available share of each fleet (New York, ISO-NE, IESO and PJM).
+- Settings from before ACORN 1.6 (`false` or a number here, and a separate option `thermal_ratings`) still work, with a
+  warning that gives the new form.
+- The [design note](design/options.md) explains how the outage rates are used. `src/model/thermal_ratings.jl` gives the
+  details of capacity by temperature.
 
-### `thermal_ratings`
+### `outage_severity`
 
-Whether thermal units' capacity changes with the air temperature.
+How much thermal capacity is out of service, where the run models forced outages.
 
-- Default: `"static"`
+- Default: `0.5`
 - Values:
-  - `"static"`: a unit's capacity is its `Pmax` in every hour
-  - `"temperature"`: a unit's capacity follows the hour's temperature in its zone or region, between its winter and
-    summer ratings
-- Needs: With `"temperature"`: [`thermal_formulation: "full_load_dispatch"`](#thermal_formulation); the series
-  `temperature_<YEAR>.csv`; `config/gen/rating_temperatures.csv`; and the columns `winter_mw` and `summer_mw` in the
-  thermal unit tables ([Inputs](inputs.md)).
+  - a number above 0 and below 1; higher means more capacity out. At `0.5`, each unit loses the average share for its
+    type at the hour's temperature. At `0.9`, each fleet loses, in every hour, an amount of capacity that would be
+    exceeded one time in ten, which is a stress case and not an expected year
+- Needs: [`thermal_derating`](#thermal_derating) `"outages"` or `"both"`; otherwise the run ignores the key, with a
+  warning.
 
 Notes:
 
-- Neither rating may be above `Pmax`.
-- At and below the winter temperature, capacity is the winter rating. Above it, capacity follows the straight line
-  through the two ratings, which continues past the summer temperature.
-- If a unit's summer rating is above its winter rating, its capacity stays at the summer rating in hours hotter than the
-  summer temperature.
-- This loss of capacity is separate from forced outages. With [`thermal_derating`](#thermal_derating) too, the outage
-  rates apply to the capacity at the hour's temperature.
-- `src/model/thermal_ratings.jl` gives the details.
+- The fleets are New York, ISO-NE, IESO and PJM.
+- The [design note](design/options.md) explains how the amount is computed.
 
 ### `thermal_commitment`
 
@@ -765,8 +770,8 @@ Notes:
   again with the on/off decisions fixed, to give the prices.
 - Both values take longer to solve. For a portfolio with modeled neighbors, with Gurobi on one core, a year takes
   roughly 40 minutes without commitment, roughly 6 hours with `"fractional"` and roughly 15 hours with `"ny_whole"`.
-- With `thermal_derating` or `thermal_ratings: "temperature"`, the minimum and maximum output of the units that are on
-  shrink with the hour's available share of capacity.
+- With [`thermal_derating`](#thermal_derating), the minimum and maximum output of the units that are on shrink with the
+  hour's available share of capacity.
 - Each step starts from the units that the last step left on, started or stopped. For the first step, the model chooses
   which units were on before it, and none has just started or stopped. [`overlap_days`](#overlap_days) gives a year a
   realistic start.

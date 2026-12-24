@@ -124,7 +124,8 @@ Notes on the tables:
 - `thermal_config.csv`: the columns read are `Name`, `bus_id`, `UnitType`, `FuelType`, `Pmax`, `Pmin`, `maxRamp10`,
   `HeatRateLM_1`, `HeatRateLM_0`, `COST_1`, `region` and `fuel_price_column`. The optional `floor_practice` and
   `floor_engineering` are floors for [`output_floor`](options.md#output_floor). With
-  [`thermal_ratings: "temperature"`](options.md#thermal_ratings), the columns `winter_mw` and `summer_mw` are read too.
+  [`thermal_derating`](options.md#thermal_derating) `"ambient"` or `"both"`, the columns `winter_mw` and `summer_mw`
+  are read too.
 - `fuel_price_column` names a column of the run's fuel price file. Leave it empty for a unit with a constant cost of
   `COST_1` $/MWh, such as a nuclear or hydrogen unit.
 - A missing `Pmin` is 0. A missing `maxRamp10` gives a ramp limit that does not bind in hourly steps.

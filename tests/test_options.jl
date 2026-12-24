@@ -25,10 +25,10 @@ end
     @test Set(keys(o)) == Set(opt.name for opt in ACORN.OPTIONS)
     for opt in ACORN.OPTIONS
         (opt.default === ACORN.REQUIRED || haskey(TEST_RUN, opt.name)) && continue
-        opt.name in ("thermal_derating", "flexible_demand") && continue
+        opt.name == "flexible_demand" && continue
         @test o[opt.name] == opt.default
     end
-    @test o["thermal_derating"] === nothing
+    @test o["thermal_derating"] == "none" && o["outage_severity"] === 0.5
     @test o["ny_output_floor"] === nothing
     @test o["flexible_demand"]["ev"] == (fraction=0.2, max_advance_hours=6, max_delay_hours=6)
     @test o["flexible_demand"]["res"] == (fraction=0.1, max_advance_hours=4, max_delay_hours=4)
@@ -40,9 +40,10 @@ end
     # conversions
     o = ACORN.read_options(config_with("solver" => "HiGHS", "mip_gap" => 0, "start_step" => 15.0,
                                        "ny_load_multiplier" => 2, "thermal_formulation" => "full_load_dispatch",
-                                       "thermal_derating" => 0.9, "ny_output_floor" => 1))
+                                       "thermal_derating" => "outages", "outage_severity" => 0.9,
+                                       "ny_output_floor" => 1))
     @test o["solver"] == "highs" && o["mip_gap"] === 0.0 && o["start_step"] === 15
-    @test o["ny_load_multiplier"] === 2.0 && o["thermal_derating"] === 0.9 && o["ny_output_floor"] === 1.0
+    @test o["ny_load_multiplier"] === 2.0 && o["outage_severity"] === 0.9 && o["ny_output_floor"] === 1.0
     # a default that the run could change is a copy
     o = ACORN.read_options(TEST_RUN)
     o["floor_ramp"]["nuclear"] = 1
@@ -77,13 +78,17 @@ end
                               "flexible_demand.res.max_delay_hours must be a whole number of hours from 0 to 47"),
         "thermal_formulation" => ("uc", "thermal_formulation must be one of [\"basic_dispatch\", \"basic_uc\", " *
                                         "\"dispatch_no_min\", \"full_load_dispatch\"]"),
+        "outage_severity" => (1.0, "outage_severity must be a number between 0 and 1 (such as 0.5 or 0.9), not 1.0"),
+        "outage_severity" => (true, "outage_severity must be a number between 0 and 1"),
         "output_floor" => (0.6, "output_floor must be one of \"practice\", \"engineering\", \"none\", not 0.6; a " *
                                 "fraction of Pmax for New York's nuclear units goes in ny_output_floor"),
         "ny_output_floor" => (1.5, "ny_output_floor must be a number in [0, 1], a fraction of Pmax, not 1.5"),
         "floor_ramp" => (0.25, "floor_ramp must map unit types to {\"up\": u, \"down\": d}"),
-        "thermal_derating" => (1.0, "thermal_derating must be false or a quantile between 0 and 1"),
-        "thermal_derating" => (true, "thermal_derating must be false or a quantile between 0 and 1"),
-        "thermal_ratings" => ("seasonal", "thermal_ratings must be \"static\" or \"temperature\", not \"seasonal\""),
+        "thermal_derating" => (1.0, "thermal_derating must be one of \"none\", \"outages\", \"ambient\", \"both\", " *
+                                    "not 1.0; the outages' severity goes in outage_severity"),
+        "thermal_derating" => (true, "thermal_derating must be one of"),
+        "thermal_derating" => ("0.9", "thermal_derating must be one of"),
+        "thermal_ratings" => ("seasonal", "its old values are \"static\" and \"temperature\", not \"seasonal\""),
         "storage_discharge_cost" => (-1, "storage_discharge_cost must be a non-negative number (\$/MWh)"),
         "storage_reservation" => ("no", "storage_reservation must be true or false"),
         "hydro_energy_periods" => (1, "hydro_energy_periods must be true or false"),
@@ -103,6 +108,40 @@ end
     @test_throws InexactError ACORN.read_options(config_with("start_step" => 1.5))
 end
 
+@testset "settings from before ACORN 1.6" begin
+    # old settings => (thermal_derating, outage_severity) they are read as
+    old = [
+        ("thermal_derating" => false,) => ("none", 0.5),
+        ("thermal_derating" => nothing,) => ("none", 0.5),
+        ("thermal_derating" => 0.9,) => ("outages", 0.9),
+        ("thermal_ratings" => "static",) => ("none", 0.5),
+        ("thermal_ratings" => "temperature",) => ("ambient", 0.5),
+        ("thermal_derating" => false, "thermal_ratings" => "temperature") => ("ambient", 0.5),
+        ("thermal_derating" => 0.9, "thermal_ratings" => "static") => ("outages", 0.9),
+        ("thermal_derating" => 0.5, "thermal_ratings" => "temperature") => ("both", 0.5),
+    ]
+    for (settings, (derating, severity)) in old
+        config = config_with(settings...)
+        before = copy(config)
+        o = @test_logs (:warn, r"is the form before ACORN 1\.6") ACORN.read_options(config)
+        @test o["thermal_derating"] == derating && o["outage_severity"] === severity
+        @test config == before
+        @test !haskey(o, "thermal_ratings")
+    end
+    both = config_with("thermal_derating" => 0.5, "thermal_ratings" => "temperature")
+    @test_logs (:warn, "\"thermal_derating\": 0.5, \"thermal_ratings\": \"temperature\" is the form before ACORN " *
+                       "1.6. This run reads it as \"thermal_derating\": \"both\", \"outage_severity\": 0.5.") begin
+        ACORN.read_options(both)
+    end
+    # a mix of the old and new forms
+    @test_throws "thermal_ratings is now part of thermal_derating, which is set to \"outages\"" ACORN.read_options(
+        config_with("thermal_derating" => "outages", "thermal_ratings" => "temperature"))
+    @test_throws "thermal_derating 0.5 gives the outages' severity" ACORN.read_options(
+        config_with("thermal_derating" => 0.5, "outage_severity" => 0.9))
+    # nothing changes, and nothing is printed, for a run with today's settings
+    @test_logs ACORN.read_options(config_with("thermal_derating" => "both"))
+end
+
 @testset "combinations of options" begin
     nodes = ("neighbors" => "nodes", "zonal_shedding" => true)
     @test ACORN.read_options(config_with(nodes...))["neighbors"] == "nodes"
@@ -110,14 +149,22 @@ end
         config_with("neighbors" => "nodes", "zonal_shedding" => false))
     @test_throws "so external_buses can't be false" ACORN.read_options(config_with(nodes..., "external_buses" => false))
     basic = "thermal_formulation" => "basic_dispatch"
-    @test_throws "thermal_derating needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
-        config_with(basic, "thermal_derating" => 0.5))
-    @test_throws "thermal_ratings \"temperature\" needs thermal_formulation \"full_load_dispatch\"" ACORN.read_options(
-        config_with(basic, "thermal_ratings" => "temperature"))
+    for derating in ("outages", "ambient", "both")
+        @test_throws "thermal_derating $(repr(derating)) needs thermal_formulation \"full_load_dispatch\"" begin
+            ACORN.read_options(config_with(basic, "thermal_derating" => derating))
+        end
+    end
     @test_throws "thermal_commitment \"fractional\" needs thermal_formulation" ACORN.read_options(
         config_with(basic, "thermal_commitment" => "fractional"))
-    @test ACORN.read_options(config_with("thermal_commitment" => "fractional", "thermal_derating" => 0.5))[
+    @test ACORN.read_options(config_with("thermal_commitment" => "fractional", "thermal_derating" => "outages"))[
         "thermal_commitment"] == "fractional"
+    for derating in ("none", "ambient")
+        @test_logs (:warn, r"^outage_severity applies only with thermal_derating") ACORN.read_options(
+            config_with("thermal_derating" => derating, "outage_severity" => 0.9))
+    end
+    for derating in ("outages", "both")
+        @test_logs ACORN.read_options(config_with("thermal_derating" => derating, "outage_severity" => 0.9))
+    end
     @test_logs (:warn, r"^commitment_parameters applies only with thermal_commitment") ACORN.read_options(
         config_with("commitment_parameters" => "mine.csv"))
     # overlap_days against horizon and interval: with horizon 48 and interval 24 the last step needs 1 day
@@ -296,15 +343,21 @@ end
 @testset "required_inputs: options that read files" begin
     files = inputs_for(config_with("transmission_ratings" => "dynamic", "tie_limits" => "tie_limits_{year}.csv",
                             "source_schedules" => "fixed", "hydro_energy_periods" => true,
-                            "thermal_formulation" => "full_load_dispatch", "thermal_derating" => 0.9,
-                            "thermal_ratings" => "temperature"))
+                            "thermal_formulation" => "full_load_dispatch", "thermal_derating" => "both"))
     r = reasons(files)
     @test r["interface_ratings_1983.csv"] == r["line_ratings_1983.csv"] == "transmission_ratings \"dynamic\""
     @test r["tie_limits_1983.csv"] == "tie_limits \"tie_limits_{year}.csv\""
     @test r["tie_schedule_1983.csv"] == "source_schedules \"fixed\""
     @test r["hydro_periods_1983.csv"] == "hydro_energy_periods true"
-    @test r["temperature_1983.csv"] == "thermal_derating 0.9"
-    @test r["rating_temperatures.csv"] == "thermal_ratings \"temperature\""
+    @test r["temperature_1983.csv"] == r["rating_temperatures.csv"] == "thermal_derating \"both\""
+    for (derating, read) in ("none" => (false, false), "outages" => (true, false), "ambient" => (true, true))
+        r = reasons(inputs_for(config_with("thermal_derating" => derating)))
+        @test (haskey(r, "temperature_1983.csv"), haskey(r, "rating_temperatures.csv")) == read
+    end
+    # the settings from before ACORN 1.6 need the same files
+    old = config_with("thermal_derating" => 0.5, "thermal_ratings" => "temperature")
+    r = @test_logs (:warn,) reasons(inputs_for(old))
+    @test r["temperature_1983.csv"] == r["rating_temperatures.csv"] == "thermal_derating \"both\""
     # line_ratings is read only if it exists, so it is never missing
     @test sort([basename(f.path) for f in ACORN.missing_inputs(files)]) ==
           ["hydro_periods_1983.csv", "interface_ratings_1983.csv", "rating_temperatures.csv", "temperature_1983.csv",

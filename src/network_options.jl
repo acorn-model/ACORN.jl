@@ -33,13 +33,13 @@
 #   floor_ramp                {"<unit type>": {"up": u, "down": d}}  with full_load_dispatch, the ramp limits of the
 #                             units with a floor, in fractions of Pmax per hour; a type without an entry keeps its
 #                             table's maxRamp10
-#   thermal_derating          false* | 0 < q < 1    with full_load_dispatch, each thermal unit's output limited in each
-#                             hour by temperature-dependent forced outages, at quantile q of each fleet's capacity out
-#                             (src/model/thermal_derating.jl); needs temperature_<year>.csv in the series
-#   thermal_ratings           "static"* | "temperature"  with full_load_dispatch, "temperature" makes each thermal
-#                             unit's capacity follow the hour's temperature along the line through its summer and
-#                             winter ratings, instead of staying at Pmax (src/model/thermal_ratings.jl); needs
-#                             temperature_<year>.csv, the ratings in the unit tables and rating_temperatures.csv
+#   thermal_derating          "none"* | "outages" | "ambient" | "both"  with full_load_dispatch, limits each thermal
+#                             unit's output in each hour by temperature-dependent forced outages
+#                             (src/model/thermal_derating.jl), by its capacity at the hour's temperature, along the line
+#                             through its summer and winter ratings (src/model/thermal_ratings.jl), or by both. Needs
+#                             temperature_<year>.csv; "ambient" and "both" also the ratings in the unit tables and
+#                             rating_temperatures.csv
+#   outage_severity           0 < q < 1 (0.5)       with "outages" and "both", the quantile of each fleet's capacity out
 #   source_reservation        true* | false         ImportExportSourceModel's binary that stops a Source importing
 #                             and exporting in the same hour
 #   solver                    "gurobi"* | "highs"; mip_gap (1e-2), time_limit (10000 s), threads (solver default)

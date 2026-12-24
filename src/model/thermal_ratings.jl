@@ -1,5 +1,5 @@
-# thermal_ratings "temperature": each thermal unit's capacity in each hour, from its summer and winter ratings and the
-# hour's temperature.
+# thermal_derating "ambient" and "both": each thermal unit's capacity in each hour, from its summer and winter ratings and
+# the hour's temperature.
 
 """The columns of the unit tables that hold a unit's ratings (MW)."""
 const RATING_COLUMNS = ("summer_mw", "winter_mw")
@@ -18,7 +18,8 @@ function unit_ratings(units::DataFrame; thermal, nuclear, hydrogen, neighbor_the
     function add!(table, file, name, pmax)
         nrow(table) == 0 && return
         lacking = setdiff(RATING_COLUMNS, names(table))
-        isempty(lacking) || error("thermal_ratings \"temperature\" needs the column $(join(lacking, " and ")) in $(file)")
+        isempty(lacking) || error("thermal_derating \"ambient\" or \"both\" needs the column " *
+                                  "$(join(lacking, " and ")) in $(file)")
         for r in eachrow(table)
             cap, summer, winter = r[pmax], r.summer_mw, r.winter_mw
             ok(x) = !ismissing(x) && 0 < x <= cap * (1 + 1e-6)
@@ -30,10 +31,10 @@ function unit_ratings(units::DataFrame; thermal, nuclear, hydrogen, neighbor_the
     add!(nuclear, "nuclear_config.csv", :Name, :Pmax)
     add!(hydrogen, "hydrogen_config.csv", :name, :pmax)
     neighbor_thermal === nothing || add!(neighbor_thermal, "the neighbors' thermal_config.csv", :Name, :Pmax)
-    isempty(bad) || error("thermal_ratings \"temperature\": summer_mw and winter_mw must be above 0 and at most the " *
-                          "unit's capacity; they are not for $(join(bad, ", "))")
+    isempty(bad) || error("thermal_derating \"ambient\" or \"both\": summer_mw and winter_mw must be above 0 and at " *
+                          "most the unit's capacity; they are not for $(join(bad, ", "))")
     absent = [u for u in units.unit if !haskey(found, u)]
-    isempty(absent) || error("thermal_ratings \"temperature\": no ratings for $(join(absent, ", "))")
+    isempty(absent) || error("thermal_derating \"ambient\" or \"both\": no ratings for $(join(absent, ", "))")
     return DataFrame(unit=units.unit, summer=[found[u][1] for u in units.unit],
                      winter=[found[u][2] for u in units.unit])
 end

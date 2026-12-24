@@ -100,11 +100,11 @@ doi:10.1016/j.apenergy.2019.114424): capacity-weighted rates for PJM's generator
 5 °C steps, with each forced derating counted by the capacity it takes. ACORN interpolates between the steps and holds
 the end values outside them.
 
-The rates are shares of nameplate capacity. ACORN applies them to a unit's `Pmax`, or with `thermal_ratings` to its
+The rates are shares of nameplate capacity. ACORN applies them to a unit's `Pmax`, or with `"both"` to its
 capacity at the hour's temperature. PJM's steam turbines are mostly coal.
 
 They leave out the routine loss of capacity in hot air and warm cooling water, which the generators' outage reports do
-not count as deratings. `thermal_ratings` models the loss in hot air.
+not count as deratings. `"ambient"` models the loss in hot air.
 
 ### Fuel shortages
 
@@ -120,17 +120,18 @@ include gas generators' fuel shortages too.
 The rates can understate outages in extreme cold. The 2019 paper's models underpredict those of the January 2014 polar
 vortex, which it attributes to fuel shortages that their inputs, temperature and load, don't capture.
 
-### The quantile
+### `outage_severity`
 
-Each fleet (New York, ISO-NE, IESO, PJM) loses the q quantile of its capacity out. The quantile comes from a normal
-approximation in which generators fail independently given the temperatures. The capacity out is shared among the
-fleet's units in proportion to their rates.
+In each hour, the capacity out in each fleet (New York, ISO-NE, IESO, PJM) is a quantile of its distribution.
+`outage_severity` sets which one: 0.9 gives the 0.9 quantile. The distribution is approximated as normal, with
+generators that fail independently given the temperatures. The capacity out is shared among the fleet's units in
+proportion to their rates.
 
 ACORN treats each row of a table as generators of the mean size of PJM's generators of its type: 238 MW for combined
 cycles, 68 for combustion turbines, 3.4 for diesel units, 270 for steam turbines and 1,063 for nuclear units. A row with
 less capacity than that is one generator. `src/model/thermal_derating.jl` gives the computation.
 
-## `thermal_ratings`
+### Capacity in hot air
 
 New York's reserve margin study also applies temperature curves to gas turbines and combined cycles in addition to
 their outage rates (New York State Reliability Council, 2025–2026 Installed Reserve Margin study, Appendices, A.3,

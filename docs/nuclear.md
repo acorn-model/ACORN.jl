@@ -70,9 +70,8 @@ These settings need the default `thermal_formulation`, `"full_load_dispatch"`. T
 - **Refueling.** At full output all year, a unit produces about 6% more than the four reactors averaged from 2016 to
   2025. The model has no refueling schedule. A `floor_practice` below 1 does not add one: it lets a unit reduce its
   output, but doesn't make it.
-- **Forced outages and hot weather.** [`thermal_derating`](options.md#thermal_derating) takes out capacity for forced outages, and
-  [`thermal_ratings`](options.md#thermal_ratings) set to `"temperature"` makes capacity follow the temperature. With either one, "full
-  output" means the capacity available in the hour.
+- **Forced outages and hot weather.** [`thermal_derating`](options.md#thermal_derating) can reduce capacity for forced
+  outages, by temperature, or both. "Full output" then means the capacity available in the hour.
 
 ## Sources
 
