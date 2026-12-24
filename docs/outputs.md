@@ -56,7 +56,7 @@ read them and the files those scripts write.
   simulated year, because ACORN labels every input series with
   2019 timestamps. The hourly files have one row per simulated hour of the year.
 - Power is in MW and energy in MWh unless a column's name says otherwise.
-- New York's zones are A to K. With modeled neighbors, the neighbor regions are ISONE, PJM_East, PJM_Rest and IESO.
+- New York's zones are A to K. With modeled neighbors, the neighbor regions are ISONE, `PJM_East`, `PJM_Rest` and IESO.
 - With `overlap_days`, the run also simulates days of the previous and next years. The hourly files cover only the
   year's hours, and `optimizer_stats.csv` only the year's steps.
 - Without `overlap_days`, a full year with the example's settings covers 364 days (8,736 hours) and ends on 30
@@ -127,8 +127,8 @@ Fuel is counted for:
 - a neighbor's thermal unit with a fuel that ACORN has a CO2 factor for (`CO2_KG_PER_MMBTU` in `src/post_process.jl`)
   and either a `fuel_price_column` or a constant cost (`COST_1`) with a positive `HeatRateLM_1`.
 
-The run warns about units with a fuel price column and a fuel that ACORN has no CO2 factor for. For the neighbors' units
-that GenXTools writes:
+The run warns about units with a fuel price column and a fuel that ACORN has no CO2 factor for. In
+neighbors' tables written by GenXTools:
 
 - gas and coal units have a fuel price column, so their fuel is counted;
 - hydrogen units and the turbines that burn renewable natural gas have a constant cost and a heat rate, so their fuel
@@ -300,7 +300,7 @@ One row per large hydro unit and period of the year.
 | `storage_discharge_mw`, `storage_charge_mw` | storage |
 | `shed_mw` | unserved load |
 | `net_export_to_ny_mw` | the sum of the flows into New York on the region's border lines and links |
-| `net_export_to_neighbors_mw` | PJM_East's flow to PJM_Rest, and its negative for PJM_Rest |
+| `net_export_to_neighbors_mw` | `PJM_East`'s flow to `PJM_Rest`, and its negative for `PJM_Rest` |
 
 `neighbor_ties.csv` has one row per hour and border line or link:
 
@@ -442,14 +442,14 @@ With flexible demand on, the file also holds five arrays whose components are th
 
 | Array | Unit | Value in each hour |
 |---|---|---|
-| `FlexLoadDeferred__ShiftablePowerLoad_UC` | MW | load taken out of the hour, d_t |
-| `FlexLoadAdded__ShiftablePowerLoad_UC` | MW | load added in the hour, r_t |
-| `FlexLoadBacklog__ShiftablePowerLoad_UC` | MWh | load still owed at the end of the hour, s_t; negative is load served early |
-| `ActivePowerTimeSeriesParameter__ShiftablePowerLoad_UC` | MW | the device's flexible load, f_t, the most it can take out of the hour |
-| `FlexBusLoadParameter__ShiftablePowerLoad_UC` | MW | the bus's load before shifting, L_t |
+| `FlexLoadDeferred__ShiftablePowerLoad_UC` | MW | load taken out of the hour, `d_t` |
+| `FlexLoadAdded__ShiftablePowerLoad_UC` | MW | load added in the hour, `r_t` |
+| `FlexLoadBacklog__ShiftablePowerLoad_UC` | MWh | load still owed at the end of the hour, `s_t`; negative is load served early |
+| `ActivePowerTimeSeriesParameter__ShiftablePowerLoad_UC` | MW | the device's flexible load, `f_t`, the most it can take out of the hour |
+| `FlexBusLoadParameter__ShiftablePowerLoad_UC` | MW | the bus's load before shifting, `L_t` |
 
-L_t is net of distributed solar and small hydro, and at least 0. A bus's load after shifting is L_t minus the sum of
-its devices' d_t plus the sum of their r_t. `src/flexible_demand.jl` gives the formulation.
+`L_t` is net of distributed solar and small hydro, and at least 0. A bus's load after shifting is `L_t` minus the sum of
+its devices' `d_t` plus the sum of their `r_t`. `src/flexible_demand.jl` gives the formulation.
 
 To read the tables elsewhere:
 
@@ -473,11 +473,11 @@ LMP_b = (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l)
 | lambda | the shadow price of the system balance |
 | mu | the shadow prices of the line limits, upper and lower |
 | nu | the shadow prices of the interface limits |
-| d_il | the direction of line l in interface i |
-| eta_g | with `tie_hurdle`, the shadow price of the cost's constraint for neighbor g |
-| d_gl | the direction of g's border line l into New York |
-| PTDF_lb | the change in line l's flow when 1 MW is injected at bus b and taken out at the reference bus (`ptdf.csv`) |
-| base_power | the option `base_power` |
+| `d_il` | the direction of line l in interface i |
+| `eta_g` | with `tie_hurdle`, the shadow price of the cost's constraint for neighbor g |
+| `d_gl` | the direction of g's border line l into New York |
+| `PTDF_lb` | the change in line l's flow when 1 MW is injected at bus b and taken out at the reference bus (`ptdf.csv`) |
+| `base_power` | the option of that name |
 
 `bus_lmps` in `src/zonal_results.jl` and `scripts/nodal_prices.py` compute it the same way.
 [The design note](design/outputs.md) derives the formula and its signs.
@@ -492,7 +492,7 @@ Two things to know when you use the prices:
 Penalties enter the prices:
 
 - While a flow exceeds an interface limit, the interface's term in a bus's price is the penalty for exceeding it
-  times the bus's sum_(l in i) d_il PTDF_lb, with the sign of the limit that binds. Only
+  times the bus's `sum_(l in i) d_il PTDF_lb`, with the sign of the limit that binds. Only
   [`soft_interface_limits: true`](options.md#soft_interface_limits) lets a flow exceed a limit. The penalty is
   `interface_overload_cost`, or `load_shed_penalty` / `base_power` $/MWh without that key.
 - While a `Shed_` unit sheds part of its bus's load, the price at that bus is `load_shed_penalty`.

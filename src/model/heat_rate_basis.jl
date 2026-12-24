@@ -26,7 +26,7 @@ const COAL_HHV_PER_LHV = 20_608_570 / 19_546_300
 
 """
 Each fuel's ratio of higher to lower heating value, by its name in the unit tables. Renewable natural gas ("rng") takes
-natural gas's ratio. Hydrogen's comes from the heating values of src/queries/hydrogen_balance.jl (61,013 and 51,585
+natural gas's ratio. Hydrogen's comes from the heating values of `src/queries/hydrogen_balance.jl` (61,013 and 51,585
 Btu/lb, from the Alternative Fuels Data Center), which GREET's table matches (61,012.6 and 51,585.0).
 """
 const HHV_PER_LHV = Dict(
@@ -40,7 +40,7 @@ const HHV_PER_LHV = Dict(
 """
     heat_rate_fuel(fueltype, hydrogen_fuel)
 
-A table's `FuelType` as HHV_PER_LHV names it: Hydrogen, in any case, becomes `hydrogen_fuel` ("hydrogen", or "rng"
+A table's `FuelType` as `HHV_PER_LHV` names it: Hydrogen, in any case, becomes `hydrogen_fuel` ("hydrogen", or "rng"
 when the hydrogen units burn renewable natural gas), as in the CO2 outputs.
 """
 function heat_rate_fuel(fueltype, hydrogen_fuel)
@@ -52,7 +52,7 @@ end
     hhv_ratio(fueltype, basis; hydrogen_fuel="hydrogen", unit="")
 
 The factor by which `heat_rate_basis` `basis` multiplies the heat rates of a unit burning `fueltype`: 1 with "hhv", and
-the fuel's ratio of higher to lower heating value (HHV_PER_LHV) with "lhv". Stops with an error naming the fuel (and
+the fuel's ratio of higher to lower heating value (`HHV_PER_LHV`) with "lhv". Stops with an error naming the fuel (and
 `unit`) if "lhv" finds no ratio.
 """
 function hhv_ratio(fueltype, basis; hydrogen_fuel="hydrogen", unit="")
@@ -74,7 +74,7 @@ end
     heat_rates_to_hhv!(t, basis; fuels, columns, hydrogen_fuel="hydrogen", units=fill("", nrow(t)))
 
 New York's unit tables: with `basis` "lhv", multiply the heat-rate `columns` of every row of `t` (`HeatRateLM_1` and
-`HeatRateLM_0` of thermal_config.csv, `hydrogen_heat_rate` of hydrogen_config.csv) by the ratio of its fuel in
+`HeatRateLM_0` of `thermal_config.csv`, `hydrogen_heat_rate` of `hydrogen_config.csv`) by the ratio of its fuel in
 `fuels`; every row burns fuel at a price, so a fuel without a ratio stops the run. With "hhv", `t` is left as it is.
 """
 function heat_rates_to_hhv!(t, basis; fuels, columns, hydrogen_fuel="hydrogen", units=fill("", nrow(t)))
@@ -87,7 +87,7 @@ end
 """
     neighbor_heat_rates_to_hhv!(th, basis; hydrogen_fuel="hydrogen")
 
-The neighbors' thermal_config.csv (src/neighbors.jl): with `basis` "lhv", multiply `HeatRateLM_1` and `HeatRateLM_0`
+The neighbors' `thermal_config.csv` (src/neighbors.jl): with `basis` "lhv", multiply `HeatRateLM_1` and `HeatRateLM_0`
 of each unit priced from the fuel price file (one with a `fuel_price_column`) by its fuel's ratio, stopping if the
 fuel has none. A unit without a `fuel_price_column` costs a constant `COST_1` \\\$/MWh. If its fuel has a ratio and its
 `HeatRateLM_1` is positive, as for GenXTools' hydrogen and renewable natural gas units (whose `COST_1` is the heat

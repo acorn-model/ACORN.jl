@@ -282,7 +282,7 @@ Notes:
 - Where a table's limit differs from the one in the run's `interfaceflow_limits.csv`, the run uses the table's and
   warns.
 - `"interfaceflow_limits.csv"` keeps the run's own limits.
-- The interface between PJM_East and PJM_Rest (`IF_14`) is not NYISO's, so it keeps its limits from
+- The interface between `PJM_East` and `PJM_Rest` (`IF_14`) is not NYISO's, so it keeps its limits from
   `interfaceflow_limits.csv`.
 - GenXTools writes a limits file from a GenX solution.
 - [Inputs](inputs.md) lists the limits, and `src/data/README.md` gives their sources.
@@ -363,7 +363,8 @@ How ISO-NE, PJM and Ontario are represented.
 
 Notes:
 
-- With `"modeled"`, PJM is two regions, PJM_East and PJM_Rest, and the links in `config/grid/hvdc_config.csv` are built.
+- With `"modeled"`, PJM is two regions, `PJM_East` and `PJM_Rest`, and the links in `config/grid/hvdc_config.csv` are
+  built.
 - Hydro-Québec stays fixed-price trade under both values.
 - Only New York's load, wind and solar set the reserve requirements, and only New York's units provide reserves.
 - Unserved load in the neighbors is reported separately from New York's.
@@ -579,7 +580,7 @@ Notes:
 
 - Flexible demand is on unless `simulation.json` sets both fractions to 0. A component or field that the key leaves out
   takes its default.
-- The defaults are NYSERDA's values for 2040 in its Current Policy case.
+- The defaults come from NYSERDA's State Energy Plan (2040, Current Policy case).
 - At each load bus, a component's flexible load in an hour is `fraction` times its part of the bus's load. Moving it
   loses no energy.
 - Each MWh moved costs 0.01 $/MWh, so that the model does not move load between hours of equal cost.
@@ -740,8 +741,8 @@ Notes:
 - It applies to the units of `thermal_config.csv`, `nuclear_config.csv` and `hydrogen_config.csv` and, with modeled
   neighbors, to the neighbors' thermal units.
 - With `"outages"` and `"both"`, [`outage_severity`](#outage_severity) sets how much capacity is out. The outage rates
-  are those of PJM's generators in 1995 to 2018, by generator type and temperature from -15 to 35 °C (Murphy, Lavin and
-  Apt 2020, doi:10.1016/j.apenergy.2019.114424, Table 5).
+  are those of PJM's generators in 1995 to 2018, by generator type and temperature from -15 to 35 °C (Table 5 of
+  [Murphy, Lavin and Apt 2020](https://doi.org/10.1016/j.apenergy.2019.114424)).
 - Combined cycles and hydrogen units take the combined-cycle rates; combustion turbines and jet engines the
   combustion-turbine rates; internal combustion units the diesel rates; steam turbines the steam rates; and nuclear
   units the nuclear rates.

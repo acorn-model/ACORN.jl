@@ -47,13 +47,13 @@ One weather year, observed or from a climate simulation, sets a run's hourly inp
 | Input | Depends on | Made by |
 |---|---|---|
 | Load, by zone | temperature | [NYLoadModel.jl](https://github.com/acorn-model/NYLoadModel.jl) |
-| Wind and solar output | wind speed and sunlight | [RenewableCF.jl](https://github.com/acorn-model/RenewableCF.jl) |
+| Wind and solar output | wind speed and sunlight | [GridWeather.jl](https://github.com/acorn-model/GridWeather.jl) |
 | Hydro output | river flow | an hourly series for each plant, from outside ACORN |
 | Line and interface ratings (optional) | air temperature, wind and sunlight | `preprocessing/make_ratings.py` |
 | Thermal units' capacity and outage rates (optional) | air temperature | ACORN, from an hourly temperature series |
 
 The weather can come from any observed dataset or climate model. ACORN reads only the hourly series made from it.
-RenewableCF.jl takes an hourly weather table for each site, which you can make from any gridded dataset.
+GridWeather.jl takes an hourly weather table for each site, which you can make from any gridded dataset.
 
 The portfolio and the network are tables in a run folder. You can write them by hand, or build them from a GenX
 capacity-expansion solution with [GenXTools.jl](https://github.com/acorn-model/GenXTools.jl). ACORN does not choose

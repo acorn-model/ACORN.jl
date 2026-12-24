@@ -126,15 +126,35 @@ function site_link(link, page, source)
 end
 
 """
+    github_anchors(text)
+
+`text` with the anchor that GitHub gives each heading below the page's title, such as `data-sources` for
+`## Data sources`, so that a link to a heading works on both sites. Documenter's own anchors keep capitals and
+punctuation.
+"""
+function github_anchors(text)
+    fenced = false
+    lines = map(split(text, '\n')) do line
+        startswith(lstrip(line), "```") && (fenced = !fenced)
+        m = fenced ? nothing : match(r"^(##+) (.*)$", line)
+        m === nothing && return line
+        anchor = replace(replace(lowercase(m[2]), r"[^\w\- ]" => ""), ' ' => '-')
+        return "$(m[1]) [$(m[2])](@id $(anchor))"
+    end
+    return join(lines, '\n')
+end
+
+"""
     copy_page(page, source)
 
 Write `source` (a path relative to the repository root) to docs/src/`page`, with its dollar signs escaped
-(`escape_dollars`), its relative links pointed at the site's pages (`site_link`), and the site's "Edit on GitHub" link
-pointed at `source`.
+(`escape_dollars`), its relative links pointed at the site's pages (`site_link`), GitHub's anchors on its headings
+(`github_anchors`), and the site's "Edit on GitHub" link pointed at `source`.
 """
 function copy_page(page, source)
     text = escape_dollars(read(joinpath(ROOT, source), String))
     text = replace(text, r"(?<=\]\()[^()\s]+(?=\))" => link -> site_link(link, page, source))
+    text = github_anchors(text)
     target = joinpath(SRC, page)
     mkpath(dirname(target))
     edit = replace(relpath(joinpath(ROOT, source), dirname(target)), '\\' => '/')

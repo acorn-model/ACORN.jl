@@ -23,7 +23,7 @@ const COMMITMENT_COLUMNS = ("unit_mw", "min_output", "hours_on", "hours_off", "r
     read_commitment_parameters(file)
 
 The commitment parameters of each unit type and fuel (docs/options.md, `commitment_parameters`), from a CSV file with
-the columns `unit_type`, `fuel` and COMMITMENT_COLUMNS. A row without values is for units that run without commitment.
+the columns `unit_type`, `fuel` and `COMMITMENT_COLUMNS`. A row without values is for units that run without commitment.
 Stops if a row has only some of the values, a value is out of range or two rows have the same unit type and fuel.
 """
 function read_commitment_parameters(file)
@@ -57,11 +57,11 @@ _commitment_key(unit_type, fuel) = (lowercase(strip(string(unit_type))), lowerca
 
 One row per unit of the thermal tables that has commitment, with its `unit`, `region` ("NY", or the neighbor's),
 `units`, the number of identical units it stands for (its capacity over the type's `unit_mw`, rounded, at least 1),
-`unit_mw`, their size, the parameters of its type and fuel in `parameters` (read_commitment_parameters) and
+`unit_mw`, their size, the parameters of its type and fuel in `parameters` (`read_commitment_parameters`) and
 `fuel_price`, its constant price in \\\$/MMBtu, or NaN for a unit whose price is a series. A unit's own Pmin, where it is
-above 0, replaces its type's `min_output`. Units under MIN_COMMITTED_MW and those whose type and fuel have no values in
+above 0, replaces its type's `min_output`. Units under `MIN_COMMITTED_MW` and those whose type and fuel have no values in
 `parameters` have no commitment. Stops if a unit's type and fuel have no row in `parameters`. The tables are New York's
-thermal_config.csv and hydrogen_config.csv, build_neighbors!'s table of units and config/neighbors' thermal_config.csv.
+`thermal_config.csv` and `hydrogen_config.csv`, `build_neighbors!`'s table of units and config/neighbors' `thermal_config.csv`.
 """
 function commitment_units(parameters::DataFrame; thermal, hydrogen, neighbor_units=nothing, neighbor_thermal=nothing)
     out = DataFrame(unit=String[], region=String[], unit_type=String[], fuel=String[], units=Int[], unit_mw=Float64[],
@@ -108,7 +108,7 @@ hour before's availability."""
 const CommitmentState = NamedTuple{(:n, :p, :y, :z, :a), Tuple{Vector{Float64}, Vector{Float64}, Matrix{Float64},
                                                              Matrix{Float64}, Vector{Float64}}}
 
-"""The commitment of a run: its units, the variables and constraints that add_commitment! adds to the problem, what
+"""The commitment of a run: its units, the variables and constraints that `add_commitment!` adds to the problem, what
 carries over from the previous step, and the results so far. Arrays run over units, then hours."""
 mutable struct Commitment
     const units::DataFrame
@@ -137,12 +137,12 @@ _has_binaries(m) = JuMP.num_constraints(m, JuMP.VariableRef, JuMP.MOI.ZeroOne) >
 """
     add_commitment!(container, units, mode; keep)
 
-Add the commitment of `units` (commitment_units) to a built problem, PowerSimulations' OptimizationContainer, whose
-ThermalStandard units use ThermalFullLoadDispatch. `mode` is "fractional", or "ny_whole" for whole numbers of units in
+Add the commitment of `units` (`commitment_units`) to a built problem, PowerSimulations' OptimizationContainer, whose
+ThermalStandard units use ThermalFullLoadDispatch. `mode` is "fractional", or `"ny_whole"` for whole numbers of units in
 New York; `keep` is the number of hours that each step keeps, the simulation's interval. Returns the Commitment.
 
 For each group of `N` units of size `s` with minimum output `l` (a share of `s`), in hour t with `n` units on, `y`
-started and `z` stopped, output `p`, upward reserves `r` and availability `a` (thermal_derating; 1
+started and `z` stopped, output `p`, upward reserves `r` and availability `a` (`thermal_derating`; 1
 without it):
 - p + r <= a s n (without r for quick-start units, which can provide reserves while they are off) and p >= a l s n;
 - n[t] - n[t-1] = y[t] - z[t];
@@ -207,7 +207,7 @@ _thermal_parameter(c::Commitment, parameter) =
     PSI.has_container_key(c.container, typeof(parameter), PSY.ThermalStandard) ?
     PSI.get_parameter(c.container, parameter, PSY.ThermalStandard) : nothing
 
-"""Each unit's available share of its capacity in the step's hours (DERATING_SERIES; 1 for a unit without one)."""
+"""Each unit's available share of its capacity in the step's hours (`DERATING_SERIES`; 1 for a unit without one)."""
 function _availability(c::Commitment)
     a = ones(size(c.n))
     param = _thermal_parameter(c, PSI.ActivePowerTimeSeriesParameter())
@@ -338,7 +338,7 @@ end
 """
     write_commitment(path, c, times; skip=0, attrib=[])
 
-Write commitment.nc and commitment_steps.csv (docs/outputs.md) to `path`, without the first `skip` steps (the
+Write commitment.nc and `commitment_steps.csv` (docs/outputs.md) to `path`, without the first `skip` steps (the
 warm-up). `times` are the hours of the results; those of the last step after them are dropped.
 """
 function write_commitment(path, c::Commitment, times; skip=0, attrib=Pair{String, Any}[])

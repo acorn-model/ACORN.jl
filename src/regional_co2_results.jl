@@ -88,7 +88,7 @@ end
     check_upstream(upstream; source="upstream")
 
 Stops with an error unless each fuel of `upstream` (fuel => `(co2=, ch4=)`, kg per MMBtu) is one that ACORN names, a
-key of STACK_CH4_N2O_KG_PER_MMBTU, and its factors are finite and at least 0.
+key of `STACK_CH4_N2O_KG_PER_MMBTU`, and its factors are finite and at least 0.
 """
 function check_upstream(upstream; source="upstream")
     for (fuel, f) in upstream

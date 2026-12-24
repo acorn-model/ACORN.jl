@@ -28,7 +28,7 @@ Each section below starts with a table of its options. Each option then has its 
 
 """
 The setups that docs/options.md shows under "Common setups": a title, the keys to add to simulation.json, and a
-paragraph on what the setup is for. tests/test_options.jl checks that `read_options` accepts each.
+paragraph on what the setup is for. `tests/test_options.jl` checks that `read_options` accepts each.
 """
 const COMMON_SETUPS = [
     (title="A quick check with HiGHS",

@@ -84,9 +84,9 @@ them as `dpv_mw` and `small_hydro_mw`.
 | `generation_mw` | time, zone, type | MW | output of the zone's units of each type |
 | `available_mw` | time, zone, type | MW | power available to the curtailable types; NaN for the others |
 | `curtailed_mw` | time, zone, type | MW | the part of `available_mw` not used |
-| `storage_charge_mw` | time, zone, storage_type | MW | storage charging |
-| `storage_discharge_mw` | time, zone, storage_type | MW | storage discharging |
-| `storage_energy_mwh` | time, zone, storage_type | MWh | energy stored at the end of the hour |
+| `storage_charge_mw` | time, zone, `storage_type` | MW | storage charging |
+| `storage_discharge_mw` | time, zone, `storage_type` | MW | storage discharging |
+| `storage_energy_mwh` | time, zone, `storage_type` | MWh | energy stored at the end of the hour |
 
 The curtailable types are `hydro`, `wind_onshore`, `wind_offshore`, `solar_upv`, `wind` and `solar`.
 
@@ -120,7 +120,7 @@ The load variables are related:
 
 | Variable | Dimensions | Unit | Meaning |
 |---|---|---|---|
-| `flow_mw` | time, zone_pair | MW | net flow over the lines and links between two zones, positive from the first to the second |
+| `flow_mw` | time, `zone_pair` | MW | net flow over the lines and links between two zones, positive from the first to the second |
 | `import_mw` | time, zone | MW | flow into the zone |
 | `export_mw` | time, zone | MW | flow out of the zone |
 | `source_import_mw` | time, zone | MW | imports over the fixed-price ties at the zone's buses |
@@ -158,7 +158,7 @@ Notes:
 | Variable | Dimensions | Unit | Meaning |
 |---|---|---|---|
 | `production_cost_usd` | time, zone, type | $ | fuel cost of fuel-burning units, and variable cost of the others |
-| `storage_cost_usd` | time, zone, storage_type | $ | storage's discharge times `storage_discharge_cost` |
+| `storage_cost_usd` | time, zone, `storage_type` | $ | storage's discharge times `storage_discharge_cost` |
 | `source_cost_usd` | time, zone | $ | import cost of the zone's fixed-price ties, less their export revenue |
 | `unserved_cost_usd` | time, zone | $ | cost of the load shed by the zone's `Shed_` units, at `load_shed_penalty` |
 

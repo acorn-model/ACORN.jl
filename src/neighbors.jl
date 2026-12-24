@@ -25,7 +25,7 @@ const NEIGHBOR_REGIONS = ("ISONE", "PJM_East", "PJM_Rest", "IESO")
 """
     check_neighbor_zones(df_bus)
 
-Stop if bus_config.csv has the zone PJM, as runs written before PJM was split between PJM_East and PJM_Rest do; ACORN
+Stop if `bus_config.csv` has the zone PJM, as runs written before PJM was split between `PJM_East` and `PJM_Rest` do; ACORN
 would otherwise take those buses for New York's.
 """
 function check_neighbor_zones(df_bus)
@@ -135,12 +135,12 @@ end
 """
     merge_by_bus(rows, cf, kind)
 
-One unit for each bus of `rows` (the rows of renewable_config.csv of one kind, or of hydro_config.csv), from them and
+One unit for each bus of `rows` (the rows of `renewable_config.csv` of one kind, or of `hydro_config.csv`), from them and
 their capacity factors `cf` (a table with a column per Name): named `<region>_<kind>_<bus>`, with Pmax the sum of the
 bus's units' and capacity factors their mean weighted by Pmax, so that the bus's available power in each hour, Pmax
 times capacity factor, is the sum of its units'. The unit's `technology` is `kind`, since it may mix technologies
-(onshore and offshore wind, utility and distributed solar); unit_catalog reports it as the type `kind`. Returns the
-units, sorted by bus (Name, bus_id, region, Pmax, kind and technology), and their capacity factors, a table with a
+(onshore and offshore wind, utility and distributed solar); `unit_catalog` reports it as the type `kind`. Returns the
+units, sorted by bus (Name, `bus_id`, region, Pmax, kind and technology), and their capacity factors, a table with a
 column per Name.
 """
 function merge_by_bus(rows, cf, kind)
@@ -165,7 +165,7 @@ end
                      storage_cost, ev=false, renewables="units", heat_rate_basis="hhv", hydrogen_fuel="hydrogen")
 
 Add the neighbors' load, thermal, wind, solar, hydro and storage units to `sys` from the tables in `dir`
-(`config/neighbors`) and the series of `year_series` (a SeriesYears, src/year_overlap.jl). Each bus of `loads.csv`
+(`config/neighbors`) and the series of `year_series` (a SeriesYears, `src/year_overlap.jl`). Each bus of `loads.csv`
 gets a StandardLoad `load_<bus>`: its region's series times the bus's share times the factor of the hour's month in
 `monthly_factors.csv` (the month of the hour's timestamp: 2019's, or December 2018 and January 2020 in an overlap),
 the region's own factor if the file has a region column (`neighbor_factors`), plus the bus's share of the month's
@@ -173,9 +173,9 @@ the region's own factor if the file has a region column (`neighbor_factors`), pl
 `neighbor_ev_<year>.csv` (MW) is added to that load, without the monthly factor. A bus whose load would be negative in
 an hour stops the run.
 A thermal unit's fuel is priced at the column `fuel_price_column` of the hourly fuel price
-table `fuelcost`; a unit whose `fuel_price_column` is empty costs COST_1 \$/MWh. With `heat_rate_basis` "lhv", the
-heat rates (and the COST_1 of hydrogen-fired units) are first converted to the higher heating value
-(`neighbor_heat_rates_to_hhv!`, src/model/heat_rate_basis.jl). Wind and solar units take
+table `fuelcost`; a unit whose `fuel_price_column` is empty costs `COST_1` \$/MWh. With `heat_rate_basis` "lhv", the
+heat rates (and the `COST_1` of hydrogen-fired units) are first converted to the higher heating value
+(`neighbor_heat_rates_to_hhv!`, `src/model/heat_rate_basis.jl`). Wind and solar units take
 `renewable_cost` and storage units `storage_cost`, New York's operating costs; otherwise thermal, wind, solar and
 storage units are built as New York's are. Every hydro unit is a
 dispatchable run-of-river unit, as New York's large hydro, whatever its `is_small`. With `renewables = "bus"`, each
@@ -183,7 +183,7 @@ bus's wind units are built as one wind unit, its solar units as one solar unit a
 (`merge_by_bus`); with `"units"`, the default, each row is a unit.
 
 Returns `(bus_load, bus_zone, units, regions, renewable, thermal)`: each neighbor bus's hourly load (MW) and region, a
-table of the units (unit, region, technology, bus, pmax_mw), the regions in `loads.csv`, the wind and solar units built
+table of the units (unit, region, technology, bus, `pmax_mw`), the regions in `loads.csv`, the wind and solar units built
 (the rows of `renewable_config.csv`, or the merged units, with their Name and `technology`) and `thermal_config.csv`
 with its heat rates (and `COST_1`) as the model uses them.
 """
@@ -466,8 +466,8 @@ end
 # --- tie_hurdle: a cost on each neighbor's net flow with New York ---
 
 """
-The cost of the `tie_hurdle` option in \$/MWh, which FULL_SIMULATION.jl sets before the model is built and
-`ACORNProblem`'s build reads (src/hydro_periods.jl). At 0 the model has no such cost.
+The cost of the `tie_hurdle` option in \$/MWh, which `FULL_SIMULATION.jl` sets before the model is built and
+`ACORNProblem`'s build reads (`src/hydro_periods.jl`). At 0 the model has no such cost.
 """
 const TIE_HURDLE = Ref(0.0)
 
@@ -519,9 +519,9 @@ end
     add_tie_hurdle!(container, sys, cost)
 
 Add `cost` \$/MWh on the net flow between New York and each neighbor of `tie_borders`, in either direction. In each
-hour the neighbor's net flow into New York, f_t (its border branches' and links' flows with their directions), is
-split as f_t = m_t - x_t with m_t, x_t >= 0, and cost × (m_t + x_t) enters the objective. At the optimum one of the two
-is 0, so the cost is cost × |f_t|.
+hour the neighbor's net flow into New York, `f_t` (its border branches' and links' flows with their directions), is
+split as `f_t` = `m_t` - `x_t` with `m_t`, `x_t` >= 0, and cost × (`m_t` + `x_t`) enters the objective. At the optimum one of the two
+is 0, so the cost is cost × |`f_t`|.
 
 The shedding penalty is the same in every region, so without this cost the optimizer is indifferent between shedding
 load in New York and in a neighbor, and it can send power to a neighbor that is shedding while New York sheds too. With
@@ -623,10 +623,10 @@ Write the neighbors' outputs for the simulated hours (MW), with `nb` from `build
 - `neighbor_ties.csv`: hourly flow into New York on each border branch and link, with its region, kind (branch or
   link), external and New York buses, and rating;
 - `neighbors.csv`: per region and hour, load, generation by technology (thermal, wind, solar, hydro), storage
-  discharge and charge, shedding (the region's Shed_<bus> units), net export to New York (the sum of its ties' flows
+  discharge and charge, shedding (the region's `Shed_<bus>` units), net export to New York (the sum of its ties' flows
   into New York) and net export to the other neighbor regions (the flow out of the region on the branches between
-  its buses and theirs, such as PJM_East's to PJM_Rest). Each row balances: thermal + wind + solar + hydro +
-  storage_discharge - storage_charge + shed = load + net_export_to_ny + net_export_to_neighbors.
+  its buses and theirs, such as `PJM_East`'s to `PJM_Rest`). Each row balances: thermal + wind + solar + hydro +
+  `storage_discharge` - `storage_charge` + shed = load + `net_export_to_ny` + `net_export_to_neighbors`.
 """
 function export_neighbors(res, sys, path; nb, shed_units=nothing)
     PSY.set_units_base_system!(sys, PSY.UnitSystem.NATURAL_UNITS)
