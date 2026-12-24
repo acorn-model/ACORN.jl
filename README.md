@@ -144,8 +144,8 @@ years at a time and checking a run before it starts.
 
 The [documentation site](https://acorn-model.github.io/ACORN.jl/) holds these pages and the API reference.
 
-- [Tutorial](docs/tutorial.md): three days of the example run from Julia, from checking its inputs to reading its
-  results.
+- [Tutorial](notebooks/tutorial.ipynb): a week of the example run from Julia, from checking its inputs to reading
+  its results and adding a new load.
 - [Running ACORN](docs/running.md): installation, setting up a run, and running it from the shell or from Julia.
 - [Inputs](docs/inputs.md): the run folder, the network, fuel prices, the hourly series and their sources.
 - [Options](docs/options.md): every key of `simulation.json`.

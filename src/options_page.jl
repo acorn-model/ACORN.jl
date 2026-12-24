@@ -15,9 +15,9 @@ A key that is not an option stops the run. The error suggests the option with th
 `transmission_ratings` for `transmision_ratings`. Keys that start with `_`, such as `_comment`, are skipped.
 
 Before it builds anything, a run checks every value and looks for every input file it will read. To run only these
-checks, add `--check` to the command that runs a year ([Running ACORN](running.md)). From Julia,
-`ACORN.read_options` checks the options, `ACORN.required_inputs` lists the files a run reads, and
-`ACORN.missing_inputs` returns those that are missing ([Tutorial](tutorial.md)).
+checks, add `--check` to the command that runs a year ([Running ACORN](running.md)). From Julia, `ACORN.check_run`
+runs them ([Tutorial](../notebooks/tutorial.ipynb)). `ACORN.read_options` checks the options alone,
+`ACORN.required_inputs` lists the files a run reads, and `ACORN.missing_inputs` returns those that are missing.
 
 Each section below starts with a table of its options. Each option then has its own entry.
 """
