@@ -3,168 +3,146 @@
 using CairoMakie, DataFrames, Dates, Statistics
 set_theme!(fontsize=13, size=(760, 380), Axis=(xgridvisible=false, ygridvisible=false))
 CairoMakie.activate!(type=&quot;png&quot;, px_per_unit=2)</code></pre><pre><code class="nohighlight hljs">Precompiling packages...
-   2949.2 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
-              ✗ ConstructionBase → ConstructionBaseIntervalSetsExt
-              ✗ LogExpFunctions → LogExpFunctionsChainRulesCoreExt
-   2276.6 ms  ✓ SignedDistanceFields
-    810.8 ms  ✓ StructUtils → StructUtilsTablesExt
-   1220.1 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
-   1508.5 ms  ✓ SimpleTraits
-   3603.0 ms  ✓ StructArrays
-              ✗ Accessors → IntervalSetsExt
-   2690.6 ms  ✓ AdaptiveArrayPools
-   1756.9 ms  ✓ CoreMath_jll
-   1198.4 ms  ✓ Graphite2_jll
-   7386.5 ms  ✓ FixedPointNumbers
-   1472.0 ms  ✓ Libmount_jll
-   4256.8 ms  ✓ ComputePipeline
-   1906.9 ms  ✓ LLVMOpenMP_jll
-   1514.3 ms  ✓ Xorg_libXau_jll
-   1269.5 ms  ✓ libpng_jll
-   1211.1 ms  ✓ libfdk_aac_jll
-   1172.2 ms  ✓ Imath_jll
-   1183.5 ms  ✓ Giflib_jll
-   1229.2 ms  ✓ libdrm_jll
-   1281.2 ms  ✓ EarCut_jll
-   1466.9 ms  ✓ libdeflate_jll
-   1340.1 ms  ✓ CRlibm_jll
-   1314.4 ms  ✓ Ogg_jll
-   1877.2 ms  ✓ Xorg_libXdmcp_jll
-   1292.9 ms  ✓ x265_jll
-   1252.3 ms  ✓ x264_jll
-   1418.9 ms  ✓ libaom_jll
-   1480.1 ms  ✓ Opus_jll
-    924.2 ms  ✓ Xorg_xtrans_jll
-   1308.3 ms  ✓ Libffi_jll
-   1114.7 ms  ✓ isoband_jll
-   1174.5 ms  ✓ FriBidi_jll
-   1292.9 ms  ✓ OpenBLASConsistentFPCSR_jll
-   1657.7 ms  ✓ Libuuid_jll
-   1449.4 ms  ✓ MuladdMacro
-   1228.0 ms  ✓ FilePaths
-   2175.1 ms  ✓ CodecZstd
-              ✗ StaticArrays → StaticArraysChainRulesCoreExt
-   3508.6 ms  ✓ mpg123_jll
-   4514.5 ms  ✓ LERC_jll
-   3656.6 ms  ✓ JpegTurbo_jll
-              ✗ SpecialFunctions → SpecialFunctionsChainRulesCoreExt
-   8600.4 ms  ✓ SIMD
-              ✗ Roots → RootsChainRulesCoreExt
-   1301.9 ms  ✓ FreeType2_jll
-   1634.2 ms  ✓ GettextRuntime_jll
-    884.1 ms  ✓ StructArrays → LinearAlgebraExt
-   1193.8 ms  ✓ StructArrays → AdaptExt
-   1173.0 ms  ✓ StructArrays → SparseArraysExt
-              ✗ Distributions → DistributionsChainRulesCoreExt
-   1013.8 ms  ✓ CoreMath
+   2604.4 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
+    738.6 ms  ✓ StructUtils → StructUtilsTablesExt
+    758.6 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
+   2169.9 ms  ✓ SignedDistanceFields
+   1427.0 ms  ✓ SimpleTraits
+   1318.0 ms  ✓ CoreMath_jll
+   3526.2 ms  ✓ StructArrays
+   2204.6 ms  ✓ AdaptiveArrayPools
+   1339.0 ms  ✓ Graphite2_jll
+   1336.6 ms  ✓ Libmount_jll
+   1542.0 ms  ✓ LLVMOpenMP_jll
+   3231.8 ms  ✓ ComputePipeline
+   5575.2 ms  ✓ FixedPointNumbers
+   1423.5 ms  ✓ Xorg_libXau_jll
+   1390.9 ms  ✓ libpng_jll
+    910.0 ms  ✓ Imath_jll
+    954.0 ms  ✓ libdrm_jll
+   1707.8 ms  ✓ libfdk_aac_jll
+   1078.6 ms  ✓ Giflib_jll
+   1157.1 ms  ✓ libdeflate_jll
+   1243.8 ms  ✓ EarCut_jll
+   1386.9 ms  ✓ CRlibm_jll
+    984.5 ms  ✓ Xorg_libXdmcp_jll
+   1399.1 ms  ✓ Ogg_jll
+   1284.6 ms  ✓ x265_jll
+   1293.3 ms  ✓ x264_jll
+   1459.1 ms  ✓ libaom_jll
+   1025.9 ms  ✓ Xorg_xtrans_jll
+   1136.7 ms  ✓ Opus_jll
+   1245.9 ms  ✓ isoband_jll
+   1328.3 ms  ✓ Libffi_jll
+   1118.0 ms  ✓ Libuuid_jll
+   1421.8 ms  ✓ FriBidi_jll
+   1385.2 ms  ✓ OpenBLASConsistentFPCSR_jll
+   1269.7 ms  ✓ MuladdMacro
+   1594.8 ms  ✓ CodecZstd
+   1546.5 ms  ✓ FilePaths
+   2933.7 ms  ✓ mpg123_jll
+   3772.0 ms  ✓ LERC_jll
+   5734.2 ms  ✓ Interpolations
+   6722.7 ms  ✓ SIMD
+   1089.8 ms  ✓ FreeType2_jll
+   1411.7 ms  ✓ GettextRuntime_jll
+    905.9 ms  ✓ CoreMath
+    893.0 ms  ✓ StructArrays → AdaptExt
+    742.5 ms  ✓ StructArrays → LinearAlgebraExt
+   3731.6 ms  ✓ JpegTurbo_jll
+   1439.2 ms  ✓ StructArrays → SparseArraysExt
+   1420.1 ms  ✓ Pixman_jll
               ✗ Accessors → StructArraysExt
-   3583.6 ms  ✓ StructArrays → StaticArraysExt
-   1619.8 ms  ✓ Ratios → RatiosFixedPointNumbersExt
-   2000.2 ms  ✓ Pixman_jll
-   1574.9 ms  ✓ CRlibm
-   5385.6 ms  ✓ ColorTypes
-   2018.3 ms  ✓ libvorbis_jll
-   1220.4 ms  ✓ Isoband
-   4048.7 ms  ✓ Xorg_libxcb_jll
-   1917.5 ms  ✓ FFTA
-  23844.3 ms  ✓ Automa
-   1636.9 ms  ✓ Libtiff_jll
-   1221.3 ms  ✓ libsixel_jll
-   3726.8 ms  ✓ LAME_jll
-   1575.0 ms  ✓ FreeType
-  17022.9 ms  ✓ FastInterpolations
-   2026.8 ms  ✓ Fontconfig_jll
-   1679.7 ms  ✓ Glib_jll
-   8351.3 ms  ✓ Interpolations
-   1085.3 ms  ✓ ColorTypes → StyledStringsExt
-   1574.8 ms  ✓ Xorg_libX11_jll
-   1834.8 ms  ✓ OpenJPH_jll
-   5809.4 ms  ✓ ColorVectorSpace
-   1746.8 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
-   8409.8 ms  ✓ IntervalArithmetic
-   2890.6 ms  ✓ Interpolations → InterpolationsUnitfulExt
-   3375.1 ms  ✓ QOI
-  10271.1 ms  ✓ Colors
-   1304.4 ms  ✓ Xorg_libXrender_jll
-  26594.9 ms  ✓ GeometryBasics
-   1372.6 ms  ✓ Xorg_libXext_jll
-   1668.6 ms  ✓ Xorg_libXfixes_jll
-   1460.2 ms  ✓ OpenEXR_jll
-   1269.0 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
-   1197.2 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
-   1212.6 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
-   1095.5 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
-   1169.5 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
-   1957.5 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
-   1525.9 ms  ✓ Animations
-   1439.7 ms  ✓ ColorBrewer
-   3418.7 ms  ✓ Graphics
-  17624.9 ms  ✓ KernelDensity
-   1632.7 ms  ✓ GeometryBasics → IntervalSetsExt
-   8135.4 ms  ✓ ColorSchemes
-   2344.1 ms  ✓ Packing
-   3920.8 ms  ✓ ShaderAbstractions
-  12170.8 ms  ✓ GridLayoutBase
-   3872.0 ms  ✓ FreeTypeAbstraction
-   1945.8 ms  ✓ Cairo_jll
-   1695.7 ms  ✓ Libglvnd_jll
-   1441.7 ms  ✓ libva_jll
-   2947.2 ms  ✓ OpenEXR
-   7621.5 ms  ✓ ExactPredicates
-   1852.9 ms  ✓ HarfBuzz_jll
-   1966.0 ms  ✓ libwebp_jll
-  13556.8 ms  ✓ MathTeXEngine
-   2200.9 ms  ✓ libass_jll
-   2140.1 ms  ✓ Pango_jll
-   2752.5 ms  ✓ FFMPEG_jll
-  22964.3 ms  ✓ PlotUtils
-  14261.5 ms  ✓ DelaunayTriangulation
-  41712.1 ms  ✓ ImageCore
-   4818.5 ms  ✓ Cairo
-   5018.8 ms  ✓ ImageBase
-   5225.6 ms  ✓ Sixel
-   7601.6 ms  ✓ JpegTurbo
-   4066.7 ms  ✓ WebP
-   9374.6 ms  ✓ PNGFiles
-   3614.4 ms  ✓ ImageAxes
-  62400.5 ms  ✓ TiffImages
-   1086.1 ms  ✓ ImageMetadata
-   1592.0 ms  ✓ Netpbm
- 184059.6 ms  ✓ Makie
-   5517.2 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
-   6044.1 ms  ✓ IntervalSets → IntervalSetsMakieExt
-  49624.5 ms  ✓ CairoMakie
-  123 dependencies successfully precompiled in 357 seconds. 165 already precompiled.
+   3320.7 ms  ✓ StructArrays → StaticArraysExt
+   1007.6 ms  ✓ Ratios → RatiosFixedPointNumbersExt
+   1569.0 ms  ✓ CRlibm
+   5779.4 ms  ✓ ColorTypes
+   4195.6 ms  ✓ Xorg_libxcb_jll
+   1766.1 ms  ✓ libvorbis_jll
+   1324.6 ms  ✓ Isoband
+   2266.2 ms  ✓ FFTA
+  21143.4 ms  ✓ Automa
+   3624.5 ms  ✓ LAME_jll
+   1610.9 ms  ✓ FreeType
+   2213.9 ms  ✓ Interpolations → InterpolationsUnitfulExt
+   1458.3 ms  ✓ Fontconfig_jll
+   1441.4 ms  ✓ Libtiff_jll
+   1913.6 ms  ✓ Glib_jll
+   1234.6 ms  ✓ libsixel_jll
+    886.0 ms  ✓ ColorTypes → StyledStringsExt
+  17085.4 ms  ✓ FastInterpolations
+   1605.8 ms  ✓ Xorg_libX11_jll
+   6201.7 ms  ✓ IntervalArithmetic
+   7102.3 ms  ✓ ColorVectorSpace
+   4089.9 ms  ✓ KernelDensity
+   1842.7 ms  ✓ OpenJPH_jll
+   1771.2 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
+   2859.4 ms  ✓ QOI
+   8756.2 ms  ✓ Colors
+  23712.3 ms  ✓ GeometryBasics
+   1286.7 ms  ✓ Xorg_libXrender_jll
+   1191.0 ms  ✓ Xorg_libXext_jll
+   1117.7 ms  ✓ Xorg_libXfixes_jll
+    956.2 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
+   1105.4 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
+   1903.9 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
+   1545.8 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
+   1274.2 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
+    855.7 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
+    992.4 ms  ✓ ColorBrewer
+   1234.4 ms  ✓ Animations
+   2000.4 ms  ✓ OpenEXR_jll
+   2711.6 ms  ✓ Graphics
+   1553.7 ms  ✓ GeometryBasics → IntervalSetsExt
+   1966.9 ms  ✓ Packing
+   7640.7 ms  ✓ ColorSchemes
+   3127.5 ms  ✓ ShaderAbstractions
+   2251.1 ms  ✓ Cairo_jll
+   3976.0 ms  ✓ FreeTypeAbstraction
+   1908.5 ms  ✓ Libglvnd_jll
+   1581.5 ms  ✓ libva_jll
+  13192.9 ms  ✓ GridLayoutBase
+   2873.5 ms  ✓ OpenEXR
+   2019.9 ms  ✓ HarfBuzz_jll
+   7011.9 ms  ✓ ExactPredicates
+   2187.1 ms  ✓ libwebp_jll
+   1717.8 ms  ✓ libass_jll
+   2431.6 ms  ✓ Pango_jll
+  14113.2 ms  ✓ MathTeXEngine
+  20414.2 ms  ✓ PlotUtils
+  34087.6 ms  ✓ ImageCore
+   2338.8 ms  ✓ FFMPEG_jll
+  11270.9 ms  ✓ DelaunayTriangulation
+   4374.4 ms  ✓ ImageBase
+   4853.2 ms  ✓ Cairo
+   4940.3 ms  ✓ JpegTurbo
+   4800.8 ms  ✓ WebP
+   5237.5 ms  ✓ Sixel
+  10253.1 ms  ✓ PNGFiles
+   3059.7 ms  ✓ ImageAxes
+    933.2 ms  ✓ ImageMetadata
+   1498.3 ms  ✓ Netpbm
+  57095.6 ms  ✓ TiffImages
+ 164008.0 ms  ✓ Makie
+   5009.0 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
+   5448.4 ms  ✓ IntervalSets → IntervalSetsMakieExt
+  44937.7 ms  ✓ CairoMakie
+  123 dependencies successfully precompiled in 316 seconds. 172 already precompiled.
   118 dependencies precompiled but different versions are currently loaded (AbstractTrees, Accessors, Accessors → LinearAlgebraExt, Accessors → StaticArraysExt, Accessors → UnitfulExt, AliasTables, ArgTools, Base64, Bzip2_jll, CommonSolve, Compat, Compat → CompatLinearAlgebraExt, CompilerSupportLibraries_jll, CompositionsBase, CompositionsBase → CompositionsBaseInverseFunctionsExt, ConstructionBase, ConstructionBase → ConstructionBaseLinearAlgebraExt, ConstructionBase → ConstructionBaseStaticArraysExt, DataAPI, DataStructures, DataValueInterfaces, Dates, Distributed, Distributions, DocStringExtensions, Downloads, Expat_jll, FilePathsBase, FilePathsBase → FilePathsBaseMmapExt, FillArrays, FillArrays → FillArraysPDMatsExt, FillArrays → FillArraysSparseArraysExt, FillArrays → FillArraysStaticArraysExt, FillArrays → FillArraysStatisticsExt, Gamma, HypergeometricFunctions, InteractiveUtils, InverseFunctions, InverseFunctions → InverseFunctionsDatesExt, IrrationalConstants, IteratorInterfaceExtensions, JLLWrappers, JSON, JuliaSyntaxHighlighting, LaTeXStrings, LibCURL, LibCURL_jll, LibGit2, LibGit2_jll, LibSSH2_jll, Libiconv_jll, LogExpFunctions, LogExpFunctions → LogExpFunctionsInverseFunctionsExt, Logging, MacroTools, Markdown, Missings, Mmap, MozillaCACerts_jll, NaNMath, NetworkOptions, OffsetArrays, OpenLibm_jll, OpenSSL_jll, OpenSpecFun_jll, OrderedCollections, PCRE2_jll, PDMats, PDMats → StatsBaseExt, Parsers, Pkg, Pkg → REPLExt, PrecompileTools, Preferences, Printf, ProgressMeter, PtrArrays, QuadGK, REPL, Reexport, Requires, Rmath, Rmath_jll, Roots, Roots → RootsUnitfulExt, Serialization, SortingAlgorithms, SparseArrays, SpecialFunctions, StaticArrays, StaticArrays → StaticArraysStatisticsExt, StaticArraysCore, Statistics, Statistics → SparseArraysExt, StatsAPI, StatsBase, StatsFuns, StyledStrings, SuiteSparse, SuiteSparse_jll, TOML, TableTraits, Tables, Tar, TranscodingStreams, UUIDs, Unicode, Unitful, Unitful → ConstructionBaseUnitfulExt, Unitful → InverseFunctionsUnitfulExt, Unitful → NaNMathExt, Unitful → PrintfExt, XZ_jll, Xorg_libpciaccess_jll, Zlib_jll, Zstd_jll, nghttp2_jll and p7zip_jll). Restart julia to access the new versions. Otherwise, 156 dependents of these packages may trigger further precompilation to work with the unexpected versions.
 Precompiling packages...
-   2118.2 ms  ✓ ADTypesChainRulesCoreExt (serial)
+   2317.4 ms  ✓ InterpolationsForwardDiffExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-    476.8 ms  ✓ DifferentiationInterfaceChainRulesCoreExt (serial)
-  1 dependency successfully precompiled in 0 seconds
-Precompiling packages...
-    455.8 ms  ✓ ArrayInterfaceChainRulesCoreExt (serial)
-  1 dependency successfully precompiled in 0 seconds
-Precompiling packages...
-    480.5 ms  ✓ DistancesChainRulesCoreExt (serial)
-  1 dependency successfully precompiled in 0 seconds
-Precompiling packages...
-    975.0 ms  ✓ InterpolationsForwardDiffExt (serial)
-  1 dependency successfully precompiled in 1 seconds
-Precompiling packages...
-   2274.2 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
+   2121.9 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-    612.6 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
+    560.5 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    536.4 ms  ✓ IntervalSetsRecipesBaseExt (serial)
+    644.9 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    697.0 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
-  1 dependency successfully precompiled in 1 seconds
-Precompiling packages...
-    617.9 ms  ✓ FastInterpolationsForwardDiffExt (serial)
+    580.8 ms  ✓ FastInterpolationsForwardDiffExt (serial)
   1 dependency successfully precompiled in 1 seconds
 </code></pre><p>The example is the run folder <code>runs/test_run</code>. Its hourly series are in <code>time_series/historical</code>, for one weather year, 1983.</p><pre><code class="language-julia hljs">repo = pkgdir(ACORN)
 run_dir = joinpath(repo, &quot;runs&quot;, &quot;test_run&quot;)
@@ -302,11 +280,11 @@ catch e
     println(e.msg)
 end</code></pre><pre><code class="nohighlight hljs">simulation.json: unknown key &quot;max_step&quot; (did you mean &quot;max_steps&quot;?); docs/options.md lists the keys
 </code></pre><p><code>ACORN.read_options</code> returns every option with its value, the defaults included.</p><pre><code class="language-julia hljs">chosen = ACORN.read_options(merge(settings, Dict(string(k) =&gt; v for (k, v) in pairs(week))))
-[k =&gt; chosen[k] for k in (&quot;neighbors&quot;, &quot;interface_limits&quot;, &quot;internal_interface_slack&quot;, &quot;zonal_shedding&quot;)]</code></pre><pre><code class="nohighlight hljs">4-element Vector{Pair{String}}:
-                &quot;neighbors&quot; =&gt; &quot;sources&quot;
-         &quot;interface_limits&quot; =&gt; &quot;rna2026&quot;
- &quot;internal_interface_slack&quot; =&gt; false
-           &quot;zonal_shedding&quot; =&gt; true</code></pre><p>These defaults shape the results below.</p><ul><li>The neighbors trade at fixed prices (<code>&quot;sources&quot;</code>).</li><li>The limits on the flows between zones are NYISO&#39;s planning limits, and the model may not exceed them (<code>internal_interface_slack</code> is <code>false</code>).</li><li>Load that cannot be served is shed in its own zone (<code>zonal_shedding</code>).</li><li>New York&#39;s nuclear units run at full output in every hour (<a href="../nuclear/">Nuclear output</a>).</li><li>The model may move part of the load in time: 20% of the electric vehicle charging by up to six hours, and 10% of the heat pump load in homes by up to four (<code>flexible_demand</code>).</li></ul><p><a href="../options/">Options</a> describes every option and <a href="../inputs/">Inputs</a> every input file.</p><h2 id="Run-the-week"><a class="docs-heading-anchor" href="#Run-the-week">Run the week</a><a id="Run-the-week-1"></a><a class="docs-heading-anchor-permalink" href="#Run-the-week" title="Permalink"></a></h2><p><code>ACORN.run_year</code> simulates one year of a run folder, or the part of the year that the options select, and returns the folder with the results. Give each run its own <code>output_dir</code>.</p><pre><code class="language-julia hljs">work = mktempdir()
+[k =&gt; chosen[k] for k in (&quot;neighbors&quot;, &quot;interface_limits&quot;, &quot;soft_interface_limits&quot;, &quot;shedding&quot;)]</code></pre><pre><code class="nohighlight hljs">4-element Vector{Pair{String}}:
+             &quot;neighbors&quot; =&gt; &quot;fixed_price&quot;
+      &quot;interface_limits&quot; =&gt; &quot;rna2026&quot;
+ &quot;soft_interface_limits&quot; =&gt; false
+              &quot;shedding&quot; =&gt; &quot;every_bus&quot;</code></pre><p>These defaults shape the results below.</p><ul><li>The neighbors trade at fixed prices (<code>&quot;fixed_price&quot;</code>).</li><li>The limits on the flows between zones are NYISO&#39;s planning limits, and the model may not exceed them (<code>soft_interface_limits</code> is <code>false</code>).</li><li>Load that cannot be served is shed at its own bus (<code>shedding</code> is <code>&quot;every_bus&quot;</code>).</li><li>New York&#39;s nuclear units run at full output in every hour (<a href="../nuclear/">Nuclear output</a>).</li><li>The model may move part of the load in time: 20% of the electric vehicle charging by up to six hours, and 10% of the heat pump load in homes by up to four (<code>flexible_demand</code>).</li></ul><p><a href="../options/">Options</a> describes every option and <a href="../inputs/">Inputs</a> every input file.</p><h2 id="Run-the-week"><a class="docs-heading-anchor" href="#Run-the-week">Run the week</a><a id="Run-the-week-1"></a><a class="docs-heading-anchor-permalink" href="#Run-the-week" title="Permalink"></a></h2><p><code>ACORN.run_year</code> simulates one year of a run folder, or the part of the year that the options select, and returns the folder with the results. Give each run its own <code>output_dir</code>.</p><pre><code class="language-julia hljs">work = mktempdir()
 base = ACORN.run_year(run_dir, year; output_dir=joinpath(work, &quot;base&quot;), new_process=false, week...)
 readdir(base)</code></pre><pre><code class="nohighlight hljs">23-element Vector{String}:
  &quot;branch_flows.csv&quot;
@@ -337,10 +315,10 @@ readdir(base)</code></pre><pre><code class="nohighlight hljs">23-element Vector{
     log = joinpath(dirname(dir), &quot;logs&quot;, &quot;$(year).log&quot;)
     foreach(println, filter(l -&gt; any(s -&gt; startswith(l, s), starts), readlines(log)))
 end
-useful_lines(base)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, internal interface slack=false, zonal shedding=true, thermal=full_load_dispatch, neighbors=sources, thermal derating=off, thermal ratings=static, commitment=none, heat rates=HHV, solver=highs, results=zonal
+useful_lines(base)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, soft interface limits=false, shedding=every_bus, thermal=full_load_dispatch, neighbors=fixed_price, thermal derating=none, commitment=none, heat rates=HHV, solver=highs, results=zonal
   Import prices ($/MWh): HQ 50.0, IESO 50.0, NEISO 50.0, PJM 50.0; exports earn 0.01 $/MWh; hydrogen marginal cost 177.9 to 177.9 $/MWh
 Building simulation for year 1983 (7 steps from 2019-03-22T00:00:00, 48h horizon)...
-  Executed in 78.8 s
+  Executed in 72.1 s
 Total simulation objective value: 4.213262809e7
 Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 204464.3 of 373511.2; solar_upv 359008.6 of 888899.6; wind 63042.8 of 1.0718869e6
 </code></pre><p>Imports cost 50 <span>$</span>/MWh from every neighbor, well below the hydrogen units&#39; 178 <span>$</span>/MWh. The curtailment line shows that 40% of the available utility solar energy was not used.</p><h2 id="Read-the-results"><a class="docs-heading-anchor" href="#Read-the-results">Read the results</a><a id="Read-the-results-1"></a><a class="docs-heading-anchor-permalink" href="#Read-the-results" title="Permalink"></a></h2><p>The results folder holds one NetCDF file of hourly results by zone, <code>zonal.nc</code>, and CSV files by unit, branch, interface and tie. <a href="../outputs/">Outputs</a> describes them all.</p><pre><code class="language-julia hljs">zonal(dir, name) = NCDatasets.NCDataset(ds -&gt; Array(ds[name]), joinpath(dir, &quot;zonal.nc&quot;))
@@ -438,7 +416,7 @@ at_limit[at_limit.hours_at_upper_limit .&gt; 0, :]</code></pre><pre><code class=
    1 │ IF_10                         3  I-J
    2 │ IF_11                         7  I-K
    3 │ IF_13                         2  K-J
-   4 │ IF_6                        104  E-G</code></pre><p>With <code>&quot;internal_interface_slack&quot;: true</code> the model may exceed these limits at a cost per MWh, which the option <code>interface_penalty</code> sets.</p><h3 id="Imports-and-exports"><a class="docs-heading-anchor" href="#Imports-and-exports">Imports and exports</a><a id="Imports-and-exports-1"></a><a class="docs-heading-anchor-permalink" href="#Imports-and-exports" title="Permalink"></a></h3><p><code>ties.csv</code> has the hourly import and export of each tie to a neighbor, with its limits.</p><pre><code class="language-julia hljs">tie_flows = CSV.read(joinpath(base, &quot;ties.csv&quot;), DataFrame)
+   4 │ IF_6                        104  E-G</code></pre><p>With <code>&quot;soft_interface_limits&quot;: true</code> the model may exceed these limits at a cost per MWh, which the option <code>interface_overload_cost</code> sets.</p><h3 id="Imports-and-exports"><a class="docs-heading-anchor" href="#Imports-and-exports">Imports and exports</a><a id="Imports-and-exports-1"></a><a class="docs-heading-anchor-permalink" href="#Imports-and-exports" title="Permalink"></a></h3><p><code>ties.csv</code> has the hourly import and export of each tie to a neighbor, with its limits.</p><pre><code class="language-julia hljs">tie_flows = CSV.read(joinpath(base, &quot;ties.csv&quot;), DataFrame)
 neighbor = Dict(&quot;Source_$(r.name)_$(r.bus_id)&quot; =&gt; r.interface for r in eachrow(ties))
 tie_flows.neighbor = [neighbor[s] for s in tie_flows.source]
 trade = combine(groupby(tie_flows, [:neighbor, :DateTime]),
@@ -599,4 +577,4 @@ price_by_run</code></pre><pre><code class="nohighlight hljs">11×4 DataFrame
    8 │ H                 30.7           36.0           41.6
    9 │ I                 30.8           35.7           41.3
   10 │ J                 30.8           35.7           41.2
-  11 │ K                 30.8           36.1           41.6</code></pre><p>These are load-weighted prices over the week, in <span>$</span>/MWh. Either data center raises prices everywhere, and most on its own side of the E to G interface: by 8 to 10 <span>$</span>/MWh upstate for the one in zone C, and by about 10 <span>$</span>/MWh downstate for the one in zone J. On the other side the rise is 4 to 6 <span>$</span>/MWh.</p><p>An electrolyzer that runs steadily is added in the same way, as a constant load in its zone. ACORN has no option for a load that runs only when power is cheap. What it can move in time is part of the electric vehicle and heat pump load, by a few hours (<code>flexible_demand</code>).</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;interconnect_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_output_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;nodes&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own: copy <code>runs/test_run/config</code> and <code>runs/test_run/simulation.json</code> to a new folder and change the tables.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 18:42">Thursday 24 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+  11 │ K                 30.8           36.1           41.6</code></pre><p>These are load-weighted prices over the week, in <span>$</span>/MWh. Either data center raises prices everywhere, and most on its own side of the E to G interface: by 8 to 10 <span>$</span>/MWh upstate for the one in zone C, and by about 10 <span>$</span>/MWh downstate for the one in zone J. On the other side the rise is 4 to 6 <span>$</span>/MWh.</p><p>An electrolyzer that runs steadily is added in the same way, as a constant load in its zone. ACORN has no option for a load that runs only when power is cheap. What it can move in time is part of the electric vehicle and heat pump load, by a few hours (<code>flexible_demand</code>).</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;import_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_nuclear_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;modeled&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own: copy <code>runs/test_run/config</code> and <code>runs/test_run/simulation.json</code> to a new folder and change the tables.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 24 December 2026 20:00">Thursday 24 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
