@@ -116,7 +116,7 @@ ACORN.jl/
     ny/                 New York's maps and the default run
   ext/                  ACORNGurobiExt, ACORNNYLoadModelExt
   data/ny/              runs/test_run's configuration
-  scripts/run_year.jl   the command line that run_simulation.sh and batch/ call
+  scripts/run_year.jl   the command line that batch/ calls
 ```
 
 The public functions, to be settled PR by PR, would be:

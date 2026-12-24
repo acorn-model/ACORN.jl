@@ -102,7 +102,7 @@ config_path = length(args) >= 1 ? args[1] : joinpath(ENV["RUN_DIR"], "simulation
 config = JSON.parsefile(config_path)
 
 climate_scenario   = ENV["CLIMATE_SCENARIO"]
-# sim_year passed as second argument from run_simulation.sh
+# the year is the second argument
 length(args) >= 2 || error("Usage: julia FULL_SIMULATION.jl <config_path> <sim_year> [--check]")
 sim_year = parse(Int, args[2])
 println("Processing year: $(sim_year)")

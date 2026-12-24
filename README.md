@@ -57,8 +57,7 @@ repository. [docs/inputs.md](docs/inputs.md) describes each input and its source
 | HiGHS.jl | 1.22.2 | https://github.com/jump-dev/HiGHS.jl | -- |
 
 `Manifest.toml` locks every Julia package. Gurobi needs a license; HiGHS needs none. The preprocessing and analysis
-scripts need Python 3.12 or later with [uv](https://docs.astral.sh/uv/) (`uv.lock` locks their packages). The run
-scripts need `jq`, and `run_simulation_parallel.sh` also needs GNU parallel.
+scripts need Python 3.12 or later with [uv](https://docs.astral.sh/uv/) (`uv.lock` locks their packages).
 
 ### Instructions
 
@@ -83,29 +82,39 @@ Python tests run with `uv run --with pytest pytest tests`.
 
 ### Run the example
 
-1. In `config.env`, set `RUN_NAME="test_run"`.
-2. In `runs/test_run/simulation.json`, set `"sim_years": 1983`, the one year whose series the repository holds.
-   Without a Gurobi license, also add `"solver": "highs"`. For a quick check, `"max_steps": 3` runs only the first
-   three days.
-3. From the repository root, run `./run_simulation.sh` (on Windows, see [docs/running.md](docs/running.md)).
+`runs/test_run` is an example of a future New York system. The repository holds the hourly series of one weather year,
+1983. To run its first seven days with the free solver HiGHS:
 
-The results are written to `runs/test_run/output/historical/1983/`. To run several years in parallel, use
-`./run_simulation_parallel.sh "" <number of jobs>` (`""` uses the run's own `simulation.json`).
-[docs/running.md](docs/running.md) covers Windows, batch runs and the analysis scripts.
+```
+julia --project=. scripts/run.jl runs/test_run 1983 solver=highs max_steps=7
+```
+
+The results are written to `runs/test_run/output/historical/1983/`. Any [option](docs/options.md) can be set the same
+way, as `option=value`. Without `max_steps`, the whole year runs. Without `solver`, ACORN uses Gurobi.
+
+From Julia, started in the repository root with `julia --project=.`:
+
+```julia
+import ACORN
+results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
+```
+
+[docs/running.md](docs/running.md) covers several years at a time, checking a run before it starts, and batch runs.
 
 ### Set up a run
 
-Copy `runs/test_run` to `runs/<name>`, set `RUN_NAME` to `<name>` (and `CLIMATE_SCENARIO` to its series folder in
-`time_series/`) in `config.env`, and edit:
+Copy `runs/test_run/config` and `runs/test_run/simulation.json` to a new folder, `runs/<name>`, and edit:
 
 - `config/gen/`: the generators and storage;
 - `config/grid/`: the network, interfaces and ties;
 - `config/load/`: how each load component is spread over the buses;
-- `simulation.json`: the years to simulate and the options (below).
+- `simulation.json`: the weather years to simulate and the options (below).
 
-The hourly series go in `time_series/<CLIMATE_SCENARIO>/`, one file per series and year.
+Then run it with `julia --project=. scripts/run.jl runs/<name>`.
+
+The hourly series go in `time_series/<climate>/` (`historical` by default), one file per series and year.
 [docs/inputs.md](docs/inputs.md) describes every table and series.
-[ny-energy-transition](https://github.com/vsrikrish/ny-energy-transition) builds runs and their series from GenX
+[ny-energy-transition](https://github.com/acorn-model/ny-energy-transition) builds runs and their series from GenX
 capacity-expansion solutions.
 
 ### Options
@@ -140,7 +149,7 @@ These are the main keys of `simulation.json`; [docs/options.md](docs/options.md)
 
 ### Outputs
 
-Each year's results are in `runs/<RUN_NAME>/output/<CLIMATE_SCENARIO>/<YEAR>/`:
+Each year's results are in `runs/<name>/output/<climate>/<year>/`:
 
 - `zonal.nc`: hourly results by zone, such as generation by type, storage, load, flows, unserved energy, CO2 and costs;
 - `unit_summary.csv`: each unit's totals for the year;

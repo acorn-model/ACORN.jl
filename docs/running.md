@@ -6,10 +6,6 @@ and known issues.
 ## Repository layout
 
 ```
-config.env                   run name and climate scenario for the run scripts
-run_simulation.sh            runs each year of a run in turn
-run_simulation_parallel.sh   runs years in parallel, one year per job
-run_simulation*.ps1          the same two scripts for Windows
 src/                         the model: FULL_SIMULATION.jl and the files it includes
 runs/
     <run_name>/
@@ -24,110 +20,110 @@ time_series/
     <climate_scenario>/      hourly series, one file per series and year
 preprocessing/               weather-dependent transmission ratings
 docs/                        documentation and design notes
-scripts/                     analysis of results folders, and one-off cluster jobs
+scripts/                     run.jl, which runs the model, and the analysis of results folders
 batch/                       batch runs on SLURM clusters and AWS Batch
 tests/                       Python and Julia tests
+config.env, run_simulation*  the older run scripts (below)
 ```
 
 ## Set up a run
 
-`config.env` defines the directories used by `./run_simulation.sh`:
+A run is a folder with two things: the tables in `config/`, and `simulation.json` with the weather years to
+simulate and the [options](options.md). `runs/test_run` is an example.
 
-- `RUN_NAME`: the run folder, `runs/<RUN_NAME>`;
-- `CLIMATE_SCENARIO`: the series folder, `time_series/<CLIMATE_SCENARIO>`.
+To make your own, copy `config/` and `simulation.json` to a new folder, such as `runs/my_run`, and edit them.
+[Inputs](inputs.md) describes every table. The hourly series are in `time_series/<climate>/`.
 
-Leave the other variables in `config.env` as they are (a comment there marks them "Not recommended to change").
-
-A test run is in `runs/test_run`. You can create as many runs as you like: copy `runs/test_run` and change it as
-needed (`docs/inputs.md` describes a run's files).
-
-`runs/test_run/simulation.json` sets `sim_years` to 1982 through 2018, but the repository's series cover 1983 only.
-To run `test_run`, set `RUN_NAME="test_run"` in `config.env` and change `sim_years` to `1983`.
+The repository holds the series of one weather year, 1983. Other years need their series first.
 
 ## Run the model
 
-Run the simulation from the repository root:
+From the repository root:
 
 ```
-./run_simulation.sh
+julia --project=. scripts/run.jl runs/my_run
 ```
 
-`run_simulation.sh` calls `src/FULL_SIMULATION.jl` once for each year in `sim_years`. The script reads
-`runs/<RUN_NAME>/simulation.json`; to use another file, pass its path: `./run_simulation.sh <simulation.json>`.
+This runs each year in `sim_years` and writes its results to `runs/my_run/output/historical/<year>/`
+([Outputs](outputs.md)).
 
-Before it builds anything, each run checks its options (`docs/options.md`) and every input file it will read. Those
-are the tables in `runs/<RUN_NAME>/config/`, the fuel price file, the series that every run reads and those that its
-options call for, and, when `overlap_days` is above 0, the same series for the neighboring years that the series folder
-holds. If any file is missing, the run stops and lists the missing files under the option that makes the run read
-them, or under "every run". To check a year without running it, set the environment variables of `config.env` and add
-`--check` after the year:
+You can name the years, and change any option without editing `simulation.json`:
 
 ```
-export PROJECT_DIR=$PWD; source config.env
-julia --project=. src/FULL_SIMULATION.jl $RUN_DIR/simulation.json 1983 --check
+julia --project=. scripts/run.jl runs/test_run 1983 solver=highs max_steps=7
 ```
 
-If an option fails its check, it stops with that error. Otherwise it prints how many files the run reads and lists
-any that are missing, and exits with 1 if a file is missing and 0 if none is. Loading the packages takes most of its
-time. `python batch/manifest.py` runs the same check on every job of a batch before it writes the manifest
-(`batch/README.md`).
+This runs the first seven days of 1983 with the free solver HiGHS. In the example, each step is one day.
 
-The repository is also the Julia package `ACORN`, which for now runs the same script: with the environment variables
-of `config.env` set, `julia --project=. scripts/run_year.jl <simulation.json> <year>` runs one year, as
-`ACORN.run_script(<simulation.json>, <year>)` does from Julia. `docs/package.md` describes the plan for the package.
+| Argument | What it does |
+|---|---|
+| `1983` or `1983-1990` | runs these years; you can give several |
+| `option=value` | replaces an option in `simulation.json` for this call |
+| `--jobs 4` | runs four years at a time |
+| `--climate <name>` | reads the series in `time_series/<name>/` and writes to `output/<name>/<year>/` (default `historical`) |
+| `--series <folder>` | reads the series in another folder |
+| `--output <folder>` | writes the results to `<folder>/<year>/` |
+| `--check` | checks the run and stops |
 
-`ACORN.build_system(<simulation.json>, <year>)` runs the script until it has built the model's PowerSystems System
-and returns the System without simulating; `ACORN.build_system(<simulation.json>, <year>; path=<file>.json)` also
-saves it to that file, which `PowerSystems.System(<file>.json)` loads. A run with `save_system: true` saves the System
-it built in the year's folder (`docs/outputs.md`).
+Running the same year again replaces its earlier results. To compare two settings, give each its own `--output`.
 
-The model can also run in parallel, one year per job. `run_simulation_parallel.sh` takes the path to `simulation.json`
-(`""` for the run's own) and the number of jobs, and runs the jobs with GNU parallel. To run 4 years in parallel:
+What the model prints goes to `runs/my_run/output/historical/logs/<year>.log`. `<year>.json` beside it holds the
+settings it used.
 
-```
-./run_simulation_parallel.sh "" 4
-```
+The default solver, Gurobi, needs a license. HiGHS doesn't: use `solver=highs`.
 
-## Run on Windows
-
-From a command prompt in the repository root:
+## Check a run before it starts
 
 ```
-powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-powercfg /setactive SCHEME_MIN   # High performance
-.\run_simulation.ps1
+julia --project=. scripts/run.jl runs/my_run 1983-1990 --check
 ```
 
-To run in parallel, from a command prompt:
+This checks the options and looks for every input file the run would read. It says which option is wrong, or which
+files each year lacks. The model makes the same check each time you run it.
 
-```
-cd <path to ACORN.jl>
-powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\run_simulation_parallel.ps1
-```
+A batch checks all of its jobs this way before any of them starts ([Batch runs](../batch/README.md)).
 
-`run_simulation_parallel.ps1` runs 8 jobs at once by default (`-Jobs` sets another number) and writes each year's log
-to `<OUTPUT_DIR>\logs\year_<YEAR>.log`. Set Gurobi's threads with the `threads` key in `simulation.json` (see Known
-issues).
+## Run from Julia
 
-On Windows the model needs the package `MbedTLS_jll`. `Project.toml` lists it (held at 2.28.1010 by its compat
-entry), so `instantiate` installs it. To add it to an environment that lacks it, use package mode:
+Start Julia in the repository root with `julia --project=.`, then:
 
 ```julia
-]
-activate .
-add MbedTLS_jll
+import ACORN
+results = ACORN.run_year("runs/test_run", 1983; solver="highs", max_steps=7)
 ```
 
-or start Julia with the project and add it there:
+`run_year` returns the folder with the results. Options are keywords, and so are `climate`, `series_dir` and
+`output_dir`.
 
-```
-julia --project=.
-]
-add MbedTLS_jll
-```
+The model runs in a separate Julia process, so nothing is left behind in your session. Each call then compiles the
+model again, which takes a minute or two. For many short runs, add `new_process=false`: the model runs in your session,
+and only the first run compiles it. The model's variables then stay in `Main` and can replace yours, such as `options`
+and `results`.
+
+| Call | What it does |
+|---|---|
+| `ACORN.run_year(run_dir, year; ...)` | runs one year |
+| `ACORN.run_years(run_dir, 1983:1990; jobs=4, ...)` | runs several years, four at a time |
+| `ACORN.check_run(run_dir, year; ...)` | checks the options and input files |
+| `ACORN.build_system(run_dir, year; ...)` | returns the PowerSystems `System` without simulating it |
+
+`build_system` runs in your session. Its variables stay in `Main` and can replace yours. With `path="<file>.json"` it
+also saves the System, which `PowerSystems.System("<file>.json")` loads. Keep the files it writes beside that one: the
+System needs them.
+
+## The older run scripts
+
+`run_simulation.sh` and `run_simulation_parallel.sh`, and their `.ps1` versions for Windows, are older ways to run the
+model. They read the run's name and climate from `config.env`. The shell versions need `jq`, and the parallel one also
+needs GNU parallel. `scripts/run.jl` does the same work without these tools.
+
+`ACORN.run_script(<simulation.json>, <year>)` runs the model script in the current session. It takes the folders from
+the environment variables that `config.env` sets.
+
+## Windows
+
+`scripts/run.jl` needs only Julia, so the same commands apply. On Windows the model also needs the package
+`MbedTLS_jll`, which `Project.toml` lists and `instantiate` installs.
 
 ## Analysis scripts and batch runs
 
