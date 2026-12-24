@@ -165,7 +165,9 @@ end
 const ZONES = ["A", "K", "X", "IESO", "PJM"]
 const PAIRS = [("A", "K"), ("A", "IESO"), ("IESO", "K"), ("A", "X"), ("X", "K"), ("X", "PJM"), ("IESO", "PJM")]
 
-function write_zonal(dir; co2_ieso_h1=20.0, neighbors="modeled")
+# ties.csv has the fixed-price imports: with neighbors "fixed_price", 6 of hour 2's 10 MW are ISO-NE's and
+# 4 Hydro-Québec's.
+function write_zonal(dir; co2_ieso_h1=20.0, neighbors="modeled", rates=nothing, neighbor_column=true)
     T, N = 2, length(ZONES)
     zi(z) = findfirst(==(z), ZONES)
     byzone(pairs...) = (a = zeros(T, N); for (z, v) in pairs; a[:, zi(z)] .= v; end; a)
@@ -206,8 +208,16 @@ function write_zonal(dir; co2_ieso_h1=20.0, neighbors="modeled")
         put("source_import_mw", byzone("K" => [0, 10]), ("time", "zone"))
         put("source_export_mw", zeros(T, N), ("time", "zone"))
     end
-    neighbors === nothing ||
-        write(joinpath(dir, "timing.json"), """{"options": {"neighbors": "$neighbors"}}""")
+    options = Dict("neighbors" => neighbors, "import_co2_rates" => rates)
+    neighbors === nothing || write(joinpath(dir, "timing.json"), ACORN.JSON.json(Dict("options" => options)))
+    ties = neighbors in ("fixed_price", "sources") ? [("HQ_J_81", "HQ", 4), ("NEISO_HVDC_80", "NEISO", 6)] :
+           [("HQ_J_81", "HQ", 10)]
+    open(joinpath(dir, "ties.csv"), "w") do io
+        println(io, "DateTime,source,", neighbor_column ? "neighbor," : "", "import_mw,export_mw")
+        for (tie, neighbor, mw) in ties, h in 0:(T - 1)
+            println(io, "2012-01-01T0$h:00:00,Source_$tie,", neighbor_column ? "$neighbor," : "", h * mw, ",0")
+        end
+    end
     return dir
 end
 
@@ -254,7 +264,12 @@ end
         @test abs(s["conservation_residual_$(c)_t"]) < 1e-9
     end
     @test s.export_HQ_mwh == 0
-    @test s.sources_emissions == "0 (HQ)"
+    # Without a rate, the emissions of Hydro-Québec's imports are blank, and the other partners' still count
+    @test s.import_co2_rates == "none"
+    @test s.import_without_co2_rate_mwh == 10
+    @test ismissing(s.imported_fossil_co2_HQ_t) && ismissing(s.ny_consumption_fossil_co2_from_HQ_t)
+    @test s.imported_fossil_co2_IESO_t ≈ 20 * 0.2
+    @test s.ny_consumption_fossil_co2_external_t ≈ 180 * 4 / 220 + 95 * 10 / 145
     hourly = ACORN.co2_hourly(res)
     @test "ny_intensity_fossil_co2_t_per_mwh" in names(hourly)
     @test "ny_storage_ch4_battery_t" in names(hourly)
@@ -312,8 +327,9 @@ end
 
 
 @testset "adapter: neighbors option, checks" begin
-    # timing.json's neighbors option names the Sources, whatever the load outside New York
-    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="fixed_price")).partners[end] == "Sources"
+    # With neighbors "fixed_price", every neighbor with a fixed-price tie is a partner
+    @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="fixed_price")).fixed_price_partners ==
+          ["HQ", "NEISO"]
     # Results from before ACORN 1.6 have the old names of the option's values
     @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="sources")).mode == "fixed_price"
     @test ACORN.regional_co2_results(write_zonal(mktempdir(); neighbors="nodes")).mode == "modeled"
@@ -325,6 +341,62 @@ end
     @test_throws ErrorException ACORN.regional_co2_results(write_zonal(mktempdir(); co2_ieso_h1=NaN))
     @test_throws ArgumentError ACORN.Convention("x", "territory", 100, false, false, false)
     @test_throws ArgumentError ACORN.Convention("x", "production", 50, false, false, false)
+end
+
+@testset "CO2 rates of fixed-price imports" begin
+    fixed(; kw...) = write_zonal(mktempdir(); neighbors="fixed_price", kw...)
+    summary(res) = ACORN.co2_summary(res)[1, :]
+    dir = write_zonal(mktempdir(); rates=Dict("HQ" => 0.3))
+    res = ACORN.regional_co2_results(dir)
+    r = res.by_component["fossil_co2"]
+    # Hour 2: New York's units 57.5 t, 20 MW from PJM at 0.5 t/MWh and 10 MW from Hydro-Québec at 0.3 t/MWh
+    @test r.intensity[2, 1:4] ≈ [57.5, 0, 10, 3] ./ 145
+    @test r.partner_intensity[:, 3] == [0.3, 0.3]
+    s = summary(res)
+    @test s.import_co2_rates == "HQ=0.3" && s.import_without_co2_rate_mwh == 0
+    @test s.imported_fossil_co2_HQ_t ≈ 3
+    @test abs(s.conservation_residual_fossil_co2_t) < 1e-9
+    # A rate is of CO2 only: the other gases of these imports are not modeled
+    @test ismissing(s.imported_ch4_HQ_t) && ismissing(s.ny_consumption_ch4_from_HQ_t)
+    @test sum(res.by_component["ch4"].partner_intensity[:, 3]) == 0
+    hourly = ACORN.co2_hourly(res)
+    @test hourly.intensity_fossil_co2_HQ_t_per_mwh == [0.3, 0.3]
+    @test all(ismissing, hourly.intensity_ch4_HQ_t_per_mwh)
+    acc = ACORN.co2_accounting(res)
+    @test acc[5, :ny_consumption_co2e_from_HQ_t] ≈ 95 * 3 / 145
+    @test acc[5, :external_co2e_t] ≈ 180 * 4 / 220 + 95 * 13 / 145
+
+    # A rate of 0 is a number, and no rate is blank
+    zero_rate = ACORN.regional_co2_results(write_zonal(mktempdir(); rates=Dict("HQ" => 0)))
+    unset = ACORN.regional_co2_results(write_zonal(mktempdir()))
+    @test summary(zero_rate).imported_fossil_co2_HQ_t == 0
+    @test ismissing(summary(unset).imported_fossil_co2_HQ_t)
+    @test summary(zero_rate).ny_consumption_fossil_co2_t == summary(unset).ny_consumption_fossil_co2_t
+    # If no partner's emissions are modeled, their part of the total is blank as well, even when the total is 0
+    @test ismissing(summary(unset).ny_consumption_ch4_from_HQ_t)
+    @test ismissing(ACORN._share(missing, 0.0)) && ACORN._share(1.0, 4.0) == 0.25 && ACORN._share(0.0, 0.0) == 0
+    # The argument replaces the run's own rates
+    @test ACORN.regional_co2_results(dir; import_co2_rates=Dict("HQ" => 0.1)).import_co2_rates == Dict("HQ" => 0.1)
+
+    # ties.csv from before ACORN 1.7, without the neighbor, whose name the tie's name starts with
+    for column in (true, false)
+        two = ACORN.regional_co2_results(fixed(; rates=Dict("NEISO" => 0.5), neighbor_column=column))
+        @test two.fixed_price_partners == ["HQ", "NEISO"]
+        @test two.import_mw[2, (end - 1):end] == [4, 6]
+        @test two.import_co2_rates == Dict("NEISO" => 0.5)
+        @test summary(two).import_without_co2_rate_mwh == 4
+    end
+
+    # Rates that aren't rates, neighbors without fixed-price ties, and trade that ties.csv doesn't explain
+    for bad in (Dict("HQ" => -0.1), Dict("HQ" => NaN), Dict("HQ" => true), Dict("HQ" => nothing), 0.4,
+                Dict("IESO" => 0.1))
+        @test_throws ErrorException ACORN.regional_co2_results(dir; import_co2_rates=bad)
+    end
+    rm(joinpath(dir, "ties.csv"))
+    @test_throws r"has no ties.csv" ACORN.regional_co2_results(dir)
+    write(joinpath(dir, "ties.csv"), "DateTime,source,neighbor,import_mw,export_mw\n" *
+                                     "2012-01-01T01:00:00,Source_HQ_J_81,HQ,3,0\n")
+    @test_throws r"differ by up to 7.0 MW" ACORN.regional_co2_results(dir)
 end
 
 # Year folders given as arguments: conservation of each component and the checks on real outputs

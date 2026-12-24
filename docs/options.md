@@ -347,6 +347,7 @@ Notes:
 | [`scheduled_ties`](#scheduled_ties) | `false` | Fixes the flow of fixed-price ties to an hourly schedule. |
 | [`cut_scheduled_exports`](#cut_scheduled_exports) | `false` | Lets the model cut a scheduled export to avoid unserved load. |
 | [`export_price`](#export_price) | `0.01` | What an export over a fixed-price tie earns, in $/MWh. |
+| [`import_co2_rates`](#import_co2_rates) | none: the emissions of these imports are not modeled | The CO2 emission rate of imports over the fixed-price ties, by neighbor, in t/MWh. |
 | [`one_way_trade`](#one_way_trade) | `true` | Whether a fixed-price tie is kept from importing and exporting in the same hour. |
 
 ### `neighbors`
@@ -499,6 +500,30 @@ Notes:
 - At the default, 0.01, the model exports only output it cannot use in New York.
 - The run warns if the price is above the cheapest import price. The model could then import power and export it again
   for a profit, up to the tie limits and transmission limits.
+
+### `import_co2_rates`
+
+The CO2 emission rate of imports over the fixed-price ties, by neighbor, in t/MWh.
+
+- Default: none: the emissions of these imports are not modeled
+- Values:
+  - `null`: the emissions of these imports are not modeled, and the emissions tables leave them blank
+  - a rate of at least 0 for any of the neighbors in `import_prices`
+
+The form, with made-up numbers:
+
+```json
+"import_co2_rates": {"PJM": 0.4, "HQ": 0.0}
+```
+
+Notes:
+
+- A neighbor without a rate is not the same as a neighbor with a rate of 0. The emissions of its imports stay blank, and
+  the totals leave them out.
+- The rates don't change how the model runs. `scripts/co2_attribution.jl` uses them to find the emissions of the
+  electricity New York consumes ([Analysis](analysis.md#emissions-of-new-yorks-consumption)).
+- With `neighbors: "modeled"`, only Hydro-Québec's rate is used. The others have modeled emissions.
+- A rate of 1,000 lb/MWh is 0.454 t/MWh.
 
 ### `one_way_trade`
 

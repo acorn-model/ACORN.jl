@@ -515,6 +515,7 @@ end
 # The caps in MW are enforced by the offer curves' breakpoints. active_power_limits is given the same MW numbers on a
 # 100 MVA device base, so it reads as 100 x the cap and doesn't bind; source_static keeps the caps in MW.
 source_static = DataFrame(source="Source_" .* string.(df_src.name) .* "_" .* string.(df_src.bus_id),
+                          neighbor=string.(df_src.interface),
                           import_mw=Float64.(df_src.if_max_mw), export_mw=0.0 .- Float64.(df_src.if_min_mw))
 # Imports cost import_prices[ic.interface] $/MWh (a negative price is set to 0); exports earn export_price
 # $/MWh, which PSI subtracts from the objective.
@@ -1477,6 +1478,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "one_way_trade" => one_way_trade, "price_duals" => price_duals,
                           "ny_load_multiplier" => ny_load_multiplier,
                           "import_prices" => options["import_prices"], "export_price" => export_price,
+                          "import_co2_rates" => options["import_co2_rates"],
                           "neighbors" => neighbors_mode,
                           "storage_discharge_cost" => storage_discharge_cost,
                           "one_way_storage" => one_way_storage,

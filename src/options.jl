@@ -505,6 +505,31 @@ const OPTIONS = [
                 limits.""",
         ],
         check=(v, s) -> (v isa Real && v >= 0 || error("export_price must be a non-negative number (\$/MWh)"); v)),
+    option("import_co2_rates", nothing, "Neighbors and ties";
+        summary="The CO2 emission rate of imports over the fixed-price ties, by neighbor, in t/MWh.",
+        shown="none: the emissions of these imports are not modeled",
+        values=[
+            "`null`: the emissions of these imports are not modeled, and the emissions tables leave them blank",
+            "a rate of at least 0 for any of the neighbors in `import_prices`",
+        ],
+        details="""
+            The form, with made-up numbers:
+
+            ```json
+            "import_co2_rates": {"PJM": 0.4, "HQ": 0.0}
+            ```""",
+        notes=[
+            """
+                A neighbor without a rate is not the same as a neighbor with a rate of 0. The emissions
+                of its imports stay blank, and the totals leave them out.""",
+            """
+                The rates don't change how the model runs. `scripts/co2_attribution.jl` uses them to find
+                the emissions of the electricity New York consumes
+                ([Analysis](analysis.md#emissions-of-new-yorks-consumption)).""",
+            "With `neighbors: \"modeled\"`, only Hydro-Québec's rate is used. The others have modeled emissions.",
+            "A rate of 1,000 lb/MWh is 0.454 t/MWh.",
+        ],
+        check=(v, s) -> check_import_co2_rates(v; neighbors=keys(s["import_prices"]))),
     option("one_way_trade", true, "Neighbors and ties";
         summary="Whether a fixed-price tie is kept from importing and exporting in the same hour.",
         values=[

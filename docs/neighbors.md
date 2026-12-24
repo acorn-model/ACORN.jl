@@ -24,6 +24,9 @@ Each tie is a row of `config/grid/external_interconnects.csv`: a point on a New 
 price in `import_prices` and exports at `export_price`. The model does not represent the neighbor's generation
 or load.
 
+The CO2 of the imports is therefore not modeled either, unless
+[`import_co2_rates`](options.md#import_co2_rates) gives the neighbor an emission rate.
+
 Exports earn almost nothing by default (0.01 $/MWh), so the model exports only output that New York cannot use. Under
 the default `thermal_formulation`, every thermal unit runs at or above its minimum output. When load is below their
 combined minimum, exports take the surplus. Any surplus beyond the ties' caps is reported as

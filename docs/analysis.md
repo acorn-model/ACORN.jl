@@ -177,12 +177,35 @@ three ways: without the flagged hours, over all hours as written, and capped.
 
 ## Emissions of New York's consumption
 
-`scripts/co2_attribution.jl <year folder> ...` reads a year's `zonal.nc` and writes `co2_summary.csv`,
+`scripts/co2_attribution.jl <year folder> ...` reads a year's `zonal.nc` and `ties.csv` and writes `co2_summary.csv`,
 `co2_hourly.csv` and `co2_accounting.csv`. They split the emissions embodied in New York's consumption between New
 York's own units and its imports, follow what New York's exports carry away, and give New York's emissions under
 several accounting conventions.
 
-With `--upstream <csv>` the script takes upstream emission factors by fuel.
+| Option | Default | Meaning |
+|---|---|---|
+| `--import-co2-rates` | the run's [`import_co2_rates`](options.md#import_co2_rates) | the CO2 rates of fixed-price imports in t/MWh, as in `PJM=0.4,HQ=0` |
+| `--upstream` | none | a CSV of upstream emission factors by fuel |
+
+### Emissions of imports
+
+How the script finds the emissions of an import depends on how the run represents the neighbor:
+
+- **Modeled neighbors:** an import carries the emissions per MWh of the neighbor's own units in that hour.
+- **Fixed-price trade:** the model has no units behind the tie. You can give each neighbor a CO2 rate, with the option
+  `import_co2_rates` or `--import-co2-rates`. The same rate applies in every hour.
+
+Without a rate, the emissions of a neighbor's fixed-price imports are not modeled, and the tables show that:
+
+- the columns for the emissions of its imports are blank, where a rate of 0 would give 0;
+- New York's totals leave these emissions out, so they equal the totals with a rate of 0;
+- `import_without_co2_rate_mwh` gives the energy they came with.
+
+A rate covers fossil CO2 only. The other five components of fixed-price imports are never modeled, and the totals leave
+them out.
+
+`--import-co2-rates` replaces all of the run's own rates, which `timing.json` records. The script stops if it names a
+neighbor without fixed-price ties, such as PJM in a run with modeled neighbors.
 
 ### Components
 
@@ -211,7 +234,7 @@ Gas`, `Fuel Oil 2`, `Fuel Oil 6`, `Kerosene`, `Coal`, `hydrogen` or `rng`.
 Each factor must be a number of at least 0. A fuel that the run does not burn gets a warning. Without the file, the
 upstream components are 0.
 
-The neighbors' fuel goes through the same factors, so each partner's imports carry its own CH4, N2O and upstream
+Modeled neighbors' fuel goes through the same factors, so their imports carry their own CH4, N2O and upstream
 emissions. Every accounting convention is a weighted sum of the components.
 
 ### Conventions
@@ -264,23 +287,30 @@ One row per convention, in the order of the conventions. The script prints the f
 |---|---|
 | `convention`, `scope`, `gwp_horizon`, `biogenic_co2`, `upstream`, `ch4_n2o` | the convention |
 | `upstream_factors` | the upstream factors used, `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or "none" |
+| `import_co2_rates` | the rates used for fixed-price imports, `<neighbor>=<t/MWh>`, or "none" |
+| `import_without_co2_rate_mwh` | the fixed-price imports without a rate, whose emissions the totals leave out |
 | `co2e_t` | its total over the hours, in t CO2e: production or consumption, by its scope |
 | `external_co2e_t`, `external_share` | the partners' part of `co2e_t`, in tonnes and as a fraction (0 with scope `production`) |
 | `ny_production_co2e_t` | New York's production, with the convention's weights whatever its scope |
 | `ny_consumption_co2e_t`, `ny_consumption_co2e_from_<origin>_t` | New York's consumption, in all and by origin, likewise |
 
-`upstream_factors` shows when a convention with `upstream` true had no factors.
+`upstream_factors` shows when a convention with `upstream` true had no factors. A partner's column is blank if its
+emissions are not modeled. If that holds for every partner, `external_co2e_t` and `external_share` are blank too, except
+with scope `production`, where they are 0.
 
 ### `co2_summary.csv`
 
 One row, with totals over the hours in `zonal.nc`. Each `<c>` is one of the six components, in tonnes of its gas.
+
+The emissions of a partner's imports are blank for the components that are not modeled.
+`ny_consumption_<c>_external_t` and its share are blank if no partner's are modeled.
 
 | Columns | Meaning |
 |---|---|
 | `hours` | the hours in `zonal.nc` |
 | `ny_generation_mwh`, `ny_served_load_mwh` | New York's generation (without storage) and served load |
 | `import_<partner>_mwh`, `export_<partner>_mwh` | each partner's imports and exports |
-| `sources_emissions` | "not modeled" with fixed-price trade; "0 (HQ)" with modeled neighbors |
+| `import_co2_rates`, `import_without_co2_rate_mwh` | the rates used for fixed-price imports, and the imports without one |
 | `upstream` | the upstream factors, `<fuel>=<kg CO2>,<kg CH4>` per MMBtu, or "none" |
 | `ny_production_<c>_t`, `production_<c>_<region>_t` | emissions of New York's units and of each other zone's or region's units |
 | `imported_<c>_<partner>_t` | the emissions each partner's imports carry |
@@ -300,7 +330,8 @@ unattributed emissions and the change in the stock. `excess_<c>_t` applies when 
 ### `co2_hourly.csv`
 
 One row per hour. Its `<c>` columns cover `fossil_co2`, `ch4` and `n2o`, with `biogenic_co2` when `zonal.nc` has
-`co2_biogenic_t` and the upstream gases when `--upstream` gives them factors.
+`co2_biogenic_t` and the upstream gases when `--upstream` gives them factors. As in
+`co2_summary.csv`, the emissions of a partner's imports are blank where they are not modeled.
 
 | Columns | Meaning |
 |---|---|
@@ -337,12 +368,11 @@ The pool trades with partners:
   an export.
 - A partner's intensity in an hour is its units' emissions over their generation, without its storage. Power that the
   partner itself imported is not followed further.
-- The fixed-price ties are one more partner, from `source_import_mw` and `source_export_mw` summed over the pool, at
-  an intensity of 0.
+- Each neighbor with fixed-price ties is a partner, with its imports and exports from `ties.csv`. Its intensity is its
+  rate in `import_co2_rates`. An import without a rate adds energy to the pool and no emissions.
 
-With modeled neighbors (read from `timing.json`), the fixed-price partner is Hydro-Québec, `HQ`. With fixed-price trade
-it is all four neighbors together, which the files call `Sources`. The model has no units behind those ties, so their
-emissions are not modeled, and `co2_summary.csv` gives their MWh with `sources_emissions` "not modeled".
+With modeled neighbors, Hydro-Québec (`HQ`) is the only partner with fixed-price ties. With fixed-price trade, the
+partners are `HQ`, `IESO`, `NEISO` and `PJM`.
 
 The pool's intensity is
 
