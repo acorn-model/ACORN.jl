@@ -1,6 +1,6 @@
 # Tests of the run options and the input check (src/options.jl, src/inputs.jl): the defaults, each option's check and
-# the checks of combinations, unknown and missing keys, the files a run reads for combinations of options, and the
-# batch check (scripts/check_inputs.jl). From the repository root:
+# the checks of combinations, unknown and missing keys, the options page (src/options_page.jl), the files a run reads
+# for combinations of options, and the batch check (scripts/check_inputs.jl). From the repository root:
 #
 #     julia --project=. tests/test_options.jl
 using Test
@@ -160,16 +160,35 @@ end
     @test_throws "has no \"fuel_price_file\"" ACORN.read_options(config_without("fuel_price_file"))
 end
 
-squeeze(text) = replace(text, r"\s+" => " ")
-
-@testset "docs/options.md describes every option" begin
-    docs = read(joinpath(REPO, "docs", "options.md"), String)
+@testset "docs/options.md is the page the table gives" begin
+    # after changing an option's description: julia --project=. scripts/write_options_page.jl
+    @test read(joinpath(REPO, "docs", "options.md"), String) == ACORN.options_page()
+    page = ACORN.options_page()
     for opt in ACORN.OPTIONS
-        @test occursin("`$(opt.name)`", docs)
-        @test occursin("## $(opt.section)\n", docs)
-        @test !isempty(strip(opt.doc)) && !startswith(opt.doc, " ")
-        # the page and the table have the same description, line breaks and indents aside
-        @test occursin(squeeze(opt.doc), squeeze(docs))
+        @test occursin("\n### `$(opt.name)`\n", page)
+        @test occursin("\n## $(opt.section)\n", page)
+        @test occursin("| [`$(opt.name)`](#$(opt.name)) |", page)
+        # a summary is one sentence, short enough for its section's table
+        summary = strip(opt.summary)
+        @test !isempty(summary) && endswith(summary, ".") && !occursin(". ", summary)
+        @test length(split(summary)) <= 20
+        # a default of `nothing` says what the run does without the key
+        opt.default === nothing && @test opt.shown !== nothing
+        # every link to another option names one
+        for text in [opt.summary; opt.needs; opt.details; opt.values; opt.notes]
+            for m in eachmatch(r"\]\(#(\w+)\)", text)
+                @test any(o -> o.name == m[1], ACORN.OPTIONS)
+            end
+        end
+    end
+end
+
+@testset "docs/options.md: the common setups are valid options" begin
+    for setup in ACORN.COMMON_SETUPS
+        o = ACORN.read_options(config_with(setup.settings...))
+        for (key, value) in setup.settings
+            key == "sim_years" || @test o[key] == value
+        end
     end
 end
 
