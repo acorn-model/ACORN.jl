@@ -33,7 +33,8 @@ Gurobi needs a license; HiGHS needs none. The other tools:
   its own. Its README shows how it writes ACORN's load files.
 
 The Julia tests are the scripts `tests/test_*.jl`, run one at a time (`julia --project=. tests/test_floors.jl`). The
-Python tests run with `uv run --with pytest pytest tests`.
+Python tests run with `uv run --with pytest pytest tests`. GitHub runs all of them on every pull request and on
+`main`.
 
 ## Repository layout
 
