@@ -252,9 +252,10 @@ end
     @test_throws "has no \"fuel_price_file\"" ACORN.read_options(config_without("fuel_price_file"))
 end
 
-@testset "docs/options.md is the page the table gives" begin
+@testset "docs/options.md and runs/example.toml are the files the table gives" begin
     # after changing an option's description: julia --project=. scripts/write_options_page.jl
     @test read(joinpath(REPO, "docs", "options.md"), String) == ACORN.options_page()
+    @test read(joinpath(REPO, "runs", "example.toml"), String) == ACORN.configuration_page()
     page = ACORN.options_page()
     for opt in ACORN.OPTIONS
         @test occursin("\n### `$(opt.name)`\n", page)

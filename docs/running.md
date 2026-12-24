@@ -63,8 +63,43 @@ tests/                       Python and Julia tests
 A run is a folder with two things: the tables in `config/`, and `simulation.json` with the weather years to
 simulate and the [options](options.md). `runs/test_run` is an example.
 
-To make your own, copy `config/` and `simulation.json` to a new folder, such as `runs/my_run`, and edit them.
-[Inputs](inputs.md) describes every table. The hourly series are in `time_series/<climate>/`.
+To make your own, write a configuration file and let a script make the folder. `runs/example.toml` is a configuration
+file with every option, its values and its default. Copy it:
+
+```
+cp runs/example.toml my_run.toml
+```
+
+Then set the run's name, the run to start from, the years, and the options you want to change. This file starts from
+`test_run`, and changes the solver and the cost of unserved load:
+
+```toml
+name = "my_run"
+from = "test_run"
+years = 1983
+
+[options]
+solver = "highs"
+load_shed_penalty = 10000
+```
+
+Write the run folder:
+
+```
+julia --project=. scripts/new_run.jl my_run.toml
+```
+
+This copies the tables of `test_run` to `runs/my_run/config/`, writes `runs/my_run/simulation.json`, and checks that
+the options are valid and that no input file is missing.
+
+- **Options:** an option you leave out keeps the value it has in `test_run`, or its default.
+- **Changes:** to change an option later, edit `my_run.toml` and run the script again.
+- **Tables:** edit the tables in `runs/my_run/config/` as you like. The script never overwrites them.
+  [Inputs](inputs.md) describes each one.
+- **A folder you already have:** leave out `from`, and give the folder's name. The script then sets the options over
+  those of the folder's own `simulation.json`, which it keeps as `simulation_before.json`.
+
+You can also edit `simulation.json` by hand, but running the script again replaces it. The hourly series are in `time_series/<climate>/`.
 
 The repository holds the series of one weather year, 1983. Other years need their series first.
 

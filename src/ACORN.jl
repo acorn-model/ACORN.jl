@@ -28,9 +28,10 @@ import NCDatasets
 import PowerSimulations as PSI
 import PowerSystems as PSY
 import TimeSeries
+import TOML
 
-export run_year, run_years, check_run, run_script, build_system, regional_co2, regional_co2_results, co2_accounting,
-       hydrogen_balance,
+export run_year, run_years, check_run, new_run, run_script, build_system, regional_co2, regional_co2_results,
+       co2_accounting, hydrogen_balance,
        transmission_security_margin, security_margin_summary, security_margin_days, penalty_hours, price_summary,
        limits_in_shedding, compare_results
 
@@ -45,6 +46,7 @@ include("options.jl")
 include("options_page.jl")
 include("inputs.jl")
 include("run.jl")
+include("new_run.jl")
 include("regional_co2.jl")
 include("regional_co2_results.jl")
 include(joinpath("queries", "hydrogen_balance.jl"))
