@@ -291,8 +291,8 @@ Vulnerability of Zero-Carbon Power Grids under Climate-Technological Changes"
 ([arXiv:2307.15079](https://arxiv.org/abs/2307.15079)), and to the scripts in
 [ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050).
 
-The weather behind the 1983 series is from TGW's historical simulation. How the series were made from it is not
-documented.
+The 1983 series use the weather of TGW's historical simulation. The wind and solar capacity factors were computed from
+it without bias correction.
 
 NYLoadModel.jl writes the load series from NYISO's historical zonal load, NREL's ResStock and ComStock load profiles,
 NREL's EVI-Pro Lite charging profiles, and zonal temperatures that
@@ -300,4 +300,5 @@ NREL's EVI-Pro Lite charging profiles, and zonal temperatures that
 
 The TGW simulations are: Jones, A. D., Rastogi, D., Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P., and
 Rice, J. S. (2022). IM3/HyperFACETS Thermodynamic Global Warming (TGW) Simulation Datasets [Data set].
-[doi.org/10.57931/1885756](https://doi.org/10.57931/1885756)
+[doi.org/10.57931/1885756](https://doi.org/10.57931/1885756). They are available under the
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license.
