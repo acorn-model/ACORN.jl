@@ -12,7 +12,7 @@
 """
     read_hydro_periods(s::SeriesYears, units)
 
-The period of every model hour for each unit in `units` that has a column in hydro_periods_<year>.csv (a datetime
+The period of every model hour for each unit in `units` that has a column in `hydro_periods_<year>.csv` (a datetime
 column, then one column of integer period numbers per unit, 8,760 rows). The year's periods keep their numbers, which
 must lie in 1 to 999; in the overlap, the previous year's period p becomes p - 1000 and the next year's p + 1000.
 Returns a Dict from unit name to the period numbers.
@@ -118,7 +118,7 @@ PSI.get_multiplier_value(::HydroLevelLimitParameter, d::PSY.HydroReservoir, ::Hy
 ACORN's decision problem: PowerSimulations' default build, then the period ends of the reservoirs, if the template
 has a HydroReservoir model, the cost on the flows with the neighbors, if `TIE_HURDLE` is above 0 (`add_tie_hurdle!` in
 neighbors.jl), the cuts of scheduled exports, if `EXPORT_CUT_COST` is above 0 (`add_export_cuts!` in
-network_options.jl), and the limit on each Shed_ unit, if the system has any (`add_shed_limits!`, in the same file). A
+`network_options.jl`), and the limit on each `Shed_` unit, if the system has any (`add_shed_limits!`, in the same file). A
 model built with `rebuild_model` stops the run: PowerSimulations would rebuild it after the first step without these
 additions.
 """
@@ -142,8 +142,8 @@ end
 """
     add_period_ends!(container, model, sys)
 
-For each reservoir and hour t of the horizon, with p_t its level limit (0 or 1) and E its maximum level: level_t <=
-E p_t, and spill_t <= E (1 - p_t). The reservoir empties at the end of each period and spills only then, so energy
+For each reservoir and hour t of the horizon, with `p_t` its level limit (0 or 1) and E its maximum level: `level_t` <=
+E `p_t`, and `spill_t` <= E (1 - `p_t`). The reservoir empties at the end of each period and spills only then, so energy
 left unused in a period is lost at the period's end rather than at an arbitrary hour: without the second limit,
 spilling and holding energy beyond the horizon would cost the same.
 """

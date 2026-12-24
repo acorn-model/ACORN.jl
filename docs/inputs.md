@@ -19,11 +19,9 @@ The repository holds one example of each: `runs/test_run` and the 1983 series in
 
 You will rarely need to edit the network tables, except to add a line or a tie.
 
-[GenXTools.jl](https://github.com/acorn-model/GenXTools.jl) writes a run folder from a GenX capacity-expansion
-solution: it places GenX's new capacity at buses and writes the unit tables and the limits. ACORN itself reads no GenX
-output.
-[ny-energy-transition](https://github.com/acorn-model/ny-energy-transition) is a study that builds its runs and their
-series this way, against a fixed commit of ACORN.jl.
+You can write the unit tables by hand or from the results of any capacity-expansion model. For the GenX model,
+[GenXTools.jl](https://github.com/acorn-model/GenXTools.jl) does this: it places the new capacity at buses and writes
+the unit tables and the limits.
 
 ## Network
 
@@ -108,11 +106,11 @@ Two of NYISO's groups are left out:
 
 ### The interface inside PJM
 
-`IF_14` (`PJM_East-PJM_Rest`) is outside New York. It limits the six lines between the buses of PJM_East (124, 125) and
-PJM_Rest (132, 134, 138) to the capacity of GenX's line between the two regions. In `test_run` that is 10,778 MW each
-way: 9,980 MW existing plus the 798 MW that GenX's least-cost solution builds.
+`IF_14` (`PJM_East-PJM_Rest`) is outside New York. It limits the six lines between the buses of `PJM_East` (124, 125)
+and `PJM_Rest` (132, 134, 138) to the transfer capability between the two regions. In `test_run` that is 10,778 MW each
+way: 9,980 MW today plus 798 MW that the example's portfolio adds.
 
-PJM_East and PJM_Rest are zones of `bus_config.csv`. `IF_14` is built only with the neighbors' buses, and its limits
+`PJM_East` and `PJM_Rest` are zones of `bus_config.csv`. `IF_14` is built only with the neighbors' buses, and its limits
 stay static even with `transmission_ratings: "dynamic"`. It is not NYISO's, so neither `"rna2026"` nor `"rna2020"` has
 it, and a run keeps its limits from `interfaceflow_limits.csv`.
 
@@ -148,9 +146,9 @@ and pumped storage. Wind and solar cost 0 $/MWh, as in NYgrid.
 A run stops if `COST_1` is missing from `nuclear_config.csv` or a unit has no value. `test_run` has no fossil-fuel
 units, so its CO2 is 0.
 
-In `test_run`, a nuclear unit's cost is that of GenX's nuclear resources in its Current Policy case. It is
-the uranium price (0.82 $/MMBtu) times the heat rate (10.45 MMBtu/MWh), plus variable operation and maintenance:
-2.47 $/MWh for the existing units and 2.86 $/MWh for new ones. That gives about 11.04 and 11.43 $/MWh.
+In `test_run`, a nuclear unit's cost is the one behind the example's portfolio, a GenX solution for New York's Current
+Policy case. It is the uranium price (0.82 $/MMBtu) times the heat rate (10.45 MMBtu/MWh), plus variable operation and
+maintenance: 2.47 $/MWh for the existing units and 2.86 $/MWh for new ones. That gives about 11.04 and 11.43 $/MWh.
 
 The fuel prices in `time_series/fuelPriceWeekly_2023.csv` are weekly, in $/MMBtu, with 2019 dates:
 
@@ -240,17 +238,16 @@ The conductor data in `preprocessing/data/conductor_types.csv` are
 ### Tie limits and schedules
 
 Hourly tie limits (`tie_limits_<YEAR>.csv`) and tie schedules (`tie_schedule_<YEAR>.csv`) are made outside this
-repository. GenXTools' `ties` writes the limits from a GenX solution's flows.
+repository. If your portfolio comes from GenX, GenXTools' `ties` can write them from the solution's flows.
 
 ### Temperatures
 
 `temperature_<YEAR>.csv` has a `datetime` column, then one column each for New York's zones A to K and the regions
-ISONE, IESO, PJM_East and PJM_Rest, in °C. ny-energy-transition's `workflow/load/temperature_series.jl` writes it from
-the corrected TGW zone temperatures that the load model reads. A region's temperature is the population-weighted mean
-of its zones'.
+ISONE, IESO, `PJM_East` and `PJM_Rest`, in °C. A region's temperature is the population-weighted mean of its zones'. Use
+the same temperatures that the load series were made from, so that hot and cold hours match.
 
-[`thermal_derating`](options.md#thermal_derating) `"ambient"` and `"both"` also need two things in `config/gen/`,
-which GenXTools writes:
+[`thermal_derating`](options.md#thermal_derating) `"ambient"` and `"both"` also need two things in `config/gen/`
+(GenXTools writes both):
 
 - the columns `summer_mw` and `winter_mw` in the unit tables: a unit's capacity in MW at the summer and winter peaks;
 - `rating_temperatures.csv`, with the columns `region`, `summer_c` and `winter_c`: the temperatures in °C at which
@@ -280,7 +277,7 @@ and climates, the weather itself and the hourly tie limits come from outside the
 | Input | Source |
 |---|---|
 | Network, units and load tables | nygrid2sienna |
-| 1983 wind, solar, hydro and load series | britols/sienna_ny |
+| 1983 wind, solar, hydro and load series | [`sienna_ny`](https://github.com/britols/sienna_ny), an earlier version of this model |
 | Load series for other years | NYLoadModel.jl |
 | Weather for ratings and temperatures, in the examples | the TGW simulations |
 
@@ -294,13 +291,13 @@ Vulnerability of Zero-Carbon Power Grids under Climate-Technological Changes"
 ([arXiv:2307.15079](https://arxiv.org/abs/2307.15079)), and to the scripts in
 [ny-clcpa2050](https://github.com/AndersonEnergyLab-Cornell/ny-clcpa2050).
 
-The 1983 series come from britols/sienna_ny, an earlier version of this model. The weather behind them is from TGW's
-historical simulation. sienna_ny does not document how the series were made from it.
+The weather behind the 1983 series is from TGW's historical simulation. How the series were made from it is not
+documented.
 
 NYLoadModel.jl writes the load series from NYISO's historical zonal load, NREL's ResStock and ComStock load profiles,
 NREL's EVI-Pro Lite charging profiles, and zonal temperatures that
 [acorn-julia](https://github.com/srikrishnan-lab/acorn-julia) computes from the TGW simulations.
 
-The TGW simulations are: Jones, A. D., Rastogi, D., Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P.,
-and Rice, J. S. (2022). IM3/HyperFACETS Thermodynamic Global Warming (TGW) Simulation Datasets [Data set].
-https://doi.org/10.57931/1885756
+The TGW simulations are: Jones, A. D., Rastogi, D., Vahmani, P., Stansfield, A., Reed, K., Thurber, T., Ullrich, P., and
+Rice, J. S. (2022). IM3/HyperFACETS Thermodynamic Global Warming (TGW) Simulation Datasets [Data set].
+[doi.org/10.57931/1885756](https://doi.org/10.57931/1885756)

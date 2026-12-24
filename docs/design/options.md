@@ -39,8 +39,15 @@ which would be 0.
 
 ## `neighbor_buses`
 
-`true` builds the network as britols/sienna_ny does. [Neighbors: design](neighbors.md) measures how the border lines'
-ratings then limit transfers inside New York.
+With fixed-price trade, New York buys and sells at its own border, so the buses in ISO-NE, PJM and Ontario have no load
+or generators. Building them only adds lines that New York's own power can take. Part of the power sent from Niagara to
+New York City then leaves over one border line and comes back over another, and the low ratings on those lines limit how
+much can be sent.
+
+The effect can be large, because the network model rates some border lines well below NYISO's limits: 200 MW on the line
+29-37, against 800 MW. In a test with one future portfolio and 2014 weather, Niagara produced 10.5 GWh on 22 April with
+the neighbors' buses and 14.6 GWh without them. The default is therefore `false`. The
+[design note on neighbors](neighbors.md) gives the measurements.
 
 ## `tie_limits`
 
@@ -59,11 +66,14 @@ to avoid involuntary load curtailment" in New York. The option differs from the 
 ## `flexible_demand`
 
 The formulation follows GenX's flexible demand. The `res` component is the load that residential heat pumps add
-(ResStock), so it takes NYSERDA's figures for residential heating.
+(ResStock), so it takes the State Energy Plan's figures for residential heating.
 
-The defaults are NYSERDA's values for 2040 in its Current Policy case, as the GenX team passed them on. NYSERDA gives
-the same values for 2050. For 2030 and 2035 it gives EV charging 0.125 with 6-hour windows and residential heating
-"0.033%" with 4-hour windows. As written that is a fraction of 0.00033; if the percent sign is a slip, it is 0.033.
+The defaults come from NYSERDA's State Energy Plan. They are its values for 2040 in the Current Policy case, which are
+the same for 2050. Of the EV charging, 20% can move by up to 6 hours, earlier or later. Of the residential heat-pump
+load, 10% can move by up to 4 hours.
+
+The plan's shares for 2030 and 2035 are lower, with the same hours. The share for EV charging is 0.125. The share for
+residential heating is given as "0.033%". As written, that is a fraction of 0.00033, but it may be a misprint for 0.033.
 
 A bus's flexible load is computed on its load before distributed solar and small hydro are subtracted. The components
 at a bus together take out at most the bus's load net of distributed solar and small hydro.
@@ -95,10 +105,10 @@ The availability factor in the practice floor is below 1 for refueling outages.
 
 ### The rates
 
-The rates are Table 5 of Murphy, Lavin and Apt (2020, Applied Energy 262, 114424,
-doi:10.1016/j.apenergy.2019.114424): capacity-weighted rates for PJM's generators in 1995 to 2018, from -15 to 35 °C in
-5 °C steps, with each forced derating counted by the capacity it takes. ACORN interpolates between the steps and holds
-the end values outside them.
+The rates are Table 5 of [Murphy, Lavin and Apt (2020)](https://doi.org/10.1016/j.apenergy.2019.114424), Applied
+Energy 262, 114424. They are capacity-weighted rates for PJM's generators in 1995 to 2018, from -15 to 35 °C in 5 °C
+steps, with each forced derating counted by the capacity it takes. ACORN interpolates between the steps and holds the
+end values outside them.
 
 The rates are shares of nameplate capacity. ACORN applies them to a unit's `Pmax`, or with `"both"` to its
 capacity at the hour's temperature. PJM's steam turbines are mostly coal.
@@ -108,10 +118,10 @@ not count as deratings. `"ambient"` models the loss in hot air.
 
 ### Fuel shortages
 
-The rates include outages for lack of fuel. The models behind the table (Murphy, Sowell and Apt 2019, Applied Energy
-253, 113513, doi:10.1016/j.apenergy.2019.113513) are fitted to all unscheduled outages and deratings in the generators'
-reports, with no exclusion by cause described. NERC's reporting instructions give fuel shortages their own cause codes
-(9130 and 9131).
+The rates include outages for lack of fuel. The models behind the table are from
+[Murphy, Sowell and Apt (2019)](https://doi.org/10.1016/j.apenergy.2019.113513), Applied Energy 253, 113513. They are
+fitted to all unscheduled outages and deratings in the generators' reports, with no exclusion by cause described. NERC's
+reporting instructions give fuel shortages their own cause codes (9130 and 9131).
 
 The 2020 paper attributes gas generators' lower availability in the cold partly to fuel shortages. Neither paper gives
 fuel's share of the rates, so it can't be taken out of them. Hydrogen units take the combined-cycle rates, so theirs

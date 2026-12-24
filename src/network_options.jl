@@ -25,9 +25,9 @@ const BRANCH_RATINGS = Dict{String, Float64}()
 """
     branch_rating_interfaces(df_branch, names)
 
-The interfaces that limit the flows of branch_config.csv's branches (`df_branch`, named `names`) to their ratings
-when the branches are built unrated, with transmission_ratings "static", branch_flow_limits "auto" and price_duals
-false. A branch with a rating (rating_A, MW; 0 or 99999 for none) gets `BR_<branch>`, over the branch alone, with
+The interfaces that limit the flows of `branch_config.csv`'s branches (`df_branch`, named `names`) to their ratings
+when the branches are built unrated, with `transmission_ratings` "static", `branch_flow_limits` "auto" and `price_duals`
+false. A branch with a rating (`rating_A`, MW; 0 or 99999 for none) gets `BR_<branch>`, over the branch alone, with
 limits of minus and plus its rating. Circuits that join the same two buses in the same direction, which
 PowerNetworkMatrices merges into one flow, get one interface, `BR_<first circuit>`, over all of them, with the
 lowest of their ratings (99999 MW for an unrated circuit): the limit PowerSimulations 0.33.5's StaticBranch puts on
@@ -56,7 +56,7 @@ _ts(name, values) =
 Attach the hourly derating of the internal interfaces, as fractions of their static limits, from `df` (`file`, read
 with `read_hourly_csv`). The same ratio scales both directions. An interface without a column keeps ratio 1 (it still
 needs the series: VariableMaxInterfaceFlow is applied to every internal interface), with a warning unless it is in
-`static`, as the interface between PJM_East and PJM_Rest is.
+`static`, as the interface between `PJM_East` and `PJM_Rest` is.
 """
 function attach_interface_ratings!(sys, df, file, internal_names; static=String[])
     for name in internal_names
@@ -80,8 +80,8 @@ end
 """
     attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
 
-Attach the hourly derating of individual Lines ("dynamic_line_ratings", a fraction of the static rating) from `df`
-(`file`, read with `read_hourly_csv`). Columns for the branches in `dropped` (not built because neighbor_buses is
+Attach the hourly derating of individual Lines (`"dynamic_line_ratings"`, a fraction of the static rating) from `df`
+(`file`, read with `read_hourly_csv`). Columns for the branches in `dropped` (not built because `neighbor_buses` is
 false) and in `replaced` (built unrated, since a tie table's limits replace their ratings) are skipped.
 """
 function attach_line_ratings!(sys, df, file; dropped=String[], replaced=String[])
@@ -106,12 +106,12 @@ end
     attach_tie_limits!(sys, df, file, static)
 
 Attach hourly import and export caps per Source from `df` (`file`, read with `read_hourly_csv`; MW columns
-<Source>_import and <Source>_export), checked against the static caps in `static` (columns source, import_mw,
-export_mw: the interconnect table).
+`<Source>_import` and `<Source>_export`), checked against the static caps in `static` (columns source, `import_mw`,
+`export_mw`: the interconnect table).
 
 PSI multiplies both series by the Source's `active_power_limits.max`, so they are stored as fractions of it. In
-FULL_SIMULATION.jl that field is given in MW on a 100 MVA device base, so it reads as 100 x the MW cap; the static
-caps are enforced by the offer curves' breakpoints ([0, import_mw], [0, export_mw]). Dividing by the field itself
+`FULL_SIMULATION.jl` that field is given in MW on a 100 MVA device base, so it reads as 100 x the MW cap; the static
+caps are enforced by the offer curves' breakpoints ([0, `import_mw`], [0, `export_mw`]). Dividing by the field itself
 gives the hourly caps in MW whatever value the field holds.
 """
 function attach_tie_limits!(sys, df, file, static)
@@ -145,13 +145,13 @@ const SCHEDULED_SOURCES = Set{String}()
     attach_source_schedules!(sys, df, file, static)
 
 Fix the hourly flow of each Source with a column in `df` (`file`, read with `read_hourly_csv`; MW, positive into New
-York, negative out of it) to that column, and return those columns. `static` (columns source, import_mw, export_mw)
+York, negative out of it) to that column, and return those columns. `static` (columns source, `import_mw`, `export_mw`)
 holds the Sources' static caps. Columns that name no Source in the system are left out.
 
 PowerSimulations 0.33.5 builds a Source only with ImportExportSourceModel, which bounds its import and export from
-above by the series max_active_power_out and max_active_power_in. Each scheduled Source gets the schedule's positive
+above by the series `max_active_power_out` and `max_active_power_in`. Each scheduled Source gets the schedule's positive
 part as the first and its negative part as the second (as fractions of `active_power_limits.max`, as in
-`attach_tie_limits!`), and the construct_device! method below bounds both from below by the same parameters, so the
+`attach_tie_limits!`), and the `construct_device!` method below bounds both from below by the same parameters, so the
 flow equals the schedule in every hour of every step. Its offer curves cost 0 \$/MWh and reach at least the schedule's
 peaks, so the objective has no import cost or export revenue for it, and a schedule above the static caps is
 followed, with a warning.
@@ -230,8 +230,8 @@ end
 # --- cut_scheduled_exports: cut a scheduled export before shedding load ---
 
 """
-The cost of cutting a scheduled export in \$/MWh, which FULL_SIMULATION.jl sets from `export_cut_cost` before the model
-is built and `ACORNProblem`'s build reads (src/hydro_periods.jl). At 0 the schedule holds in every hour.
+The cost of cutting a scheduled export in \$/MWh, which `FULL_SIMULATION.jl` sets from `export_cut_cost` before the model
+is built and `ACORNProblem`'s build reads (`src/hydro_periods.jl`). At 0 the schedule holds in every hour.
 """
 const EXPORT_CUT_COST = Ref(0.0)
 
@@ -250,8 +250,8 @@ struct ScheduledExportCut <: PSI.VariableType end
     add_export_cuts!(container, cost)
 
 Let the scheduled Sources export less than their schedules (`attach_source_schedules!`), at `cost` \$/MWh. For each
-Source and hour, the lower bound on the export x_t, which the schedule s_t sets, becomes x_t + c_t >= s_t, with the cut
-c_t >= 0 and cost × c_t in the objective. The upper bound x_t <= s_t stays, and so do the imports' bounds.
+Source and hour, the lower bound on the export `x_t`, which the schedule `s_t` sets, becomes `x_t` + `c_t` >= `s_t`, with the cut
+`c_t` >= 0 and cost × `c_t` in the objective. The upper bound `x_t` <= `s_t` stays, and so do the imports' bounds.
 """
 function add_export_cuts!(container, cost)
     PSI.get_resolution(container) == Dates.Millisecond(Dates.Hour(1)) ||
@@ -276,7 +276,7 @@ end
 """
     add_shed_units!(sys, bus_load, bus_zone, penalty)
 
-Add a Shed_<bus> unit at each load bus: 0 to the bus's peak load, linear cost `penalty` \$/MWh, no ramp limit. With
+Add a `Shed_<bus>` unit at each load bus: 0 to the bus's peak load, linear cost `penalty` \$/MWh, no ramp limit. With
 hard interfaces, load in a load pocket (NYC, Long Island) can only go unserved at its own buses: the network slack
 that PSI adds sits at the PTDF reference bus, and its injection would have to cross the same binding interface.
 `add_shed_limits!` limits each unit's output in each hour to its bus's load in that hour after flexible demand.
@@ -315,9 +315,9 @@ struct ShedLoadLimitConstraint <: PSI.ConstraintType end
 """
     add_shed_limits!(container, sys)
 
-For each Shed_<bus> unit (`add_shed_units!`) and hour t of the horizon, limit its output p_t to the bus's load after
-flexible demand: p_t + Σ (d_t - r_t) <= L_t, summed over the bus's flexible demand devices, with d_t, r_t and L_t as
-in src/flexible_demand.jl. L_t is the parameter of the bus's StandardLoad `load_<bus>`, which PowerSimulations updates
+For each `Shed_<bus>` unit (`add_shed_units!`) and hour t of the horizon, limit its output `p_t` to the bus's load after
+flexible demand: `p_t` + Σ (`d_t` - `r_t`) <= `L_t`, summed over the bus's flexible demand devices, with `d_t`, `r_t` and `L_t` as
+in `src/flexible_demand.jl`. `L_t` is the parameter of the bus's StandardLoad `load_<bus>`, which PowerSimulations updates
 at each step. Without the limit a unit could shed up to the bus's peak load in any hour, and shedding above the hour's
 load would act as generation at the shedding penalty. `ACORNProblem`'s build adds the limit for every value of
 `thermal_formulation`.
@@ -361,10 +361,10 @@ end
 """
     set_interface_models!(template, sys; dynamic, internal_slack, duals)
 
-Set one ServiceModel per interface. The interfaces of interfaceflow_limits.csv (IF_1..IF_16) are
-VariableMaxInterfaceFlow when `dynamic` is true (IF_14's hourly ratio stays 1), with or without slack; the import
-corridors (IF_<area>_corridor) keep ConstantMaxInterfaceFlow with slack; a tie table's limits (IF_<name>_tie) and the
-branch ratings (BR_<branch>) are ConstantMaxInterfaceFlow without slack.
+Set one ServiceModel per interface. The interfaces of `interfaceflow_limits.csv` (`IF_1..IF_16`) are
+VariableMaxInterfaceFlow when `dynamic` is true (`IF_14`'s hourly ratio stays 1), with or without slack; the import
+corridors (`IF_<area>_corridor`) keep ConstantMaxInterfaceFlow with slack; a tie table's limits (`IF_<name>_tie`) and the
+branch ratings (`BR_<branch>`) are ConstantMaxInterfaceFlow without slack.
 """
 function set_interface_models!(template, sys; dynamic::Bool, internal_slack::Bool, duals::Bool)
     for iface in PSY.get_components(PSY.TransmissionInterface, sys)
@@ -460,23 +460,23 @@ end
 """
     monitored_branch_set(sys; line_ratio=nothing)
 
-The names of the Lines and Transformer2Ws whose flows the model builds with monitored_branches "limited". It keeps a
+The names of the Lines and Transformer2Ws whose flows the model builds with `monitored_branches` "limited". It keeps a
 branch for any of five reasons; the first three cover every branch whose flow a constraint other than a 99999 MW limit
 uses:
 
 - "rating": a rating in the network data (below 99000 MW), whether the branch keeps it or a `BR_` interface holds it
-  (BRANCH_RATINGS);
+  (`BRANCH_RATINGS`);
 - "interface": a branch of a TransmissionInterface: the `BR_` interfaces, `IF_1` to `IF_16`, the tie table's `IF_`
   interfaces and the corridors;
-- "hourly rating": a column of `line_ratio`, the hourly ratings of transmission_ratings "dynamic";
+- "hourly rating": a column of `line_ratio`, the hourly ratings of `transmission_ratings` "dynamic";
 - "areas": a branch joining two areas (New York's zones or the neighbor regions), so that the flows between areas in
-  zone_flows.csv, zonal.nc, neighbors.csv and results.nc are the model's own;
+  `zone_flows.csv`, zonal.nc, neighbors.csv and results.nc are the model's own;
 - "parallel": a circuit joining the same two buses as another. PowerNetworkMatrices merges the circuits of one
   direction into one flow, `<first circuit>double_circuit`, which PowerSimulations builds if any of them is kept;
-  keeping them all keeps that merged flow in branch_flows.csv, as with "all".
+  keeping them all keeps that merged flow in `branch_flows.csv`, as with "all".
 
 A branch kept for none of them has a rating of 99999 MW, which never binds, and joins two buses of one area. Prints how
-many branches each reason keeps. Call it once the system has all its interfaces; check_monitored_branches checks the
+many branches each reason keeps. Call it once the system has all its interfaces; `check_monitored_branches` checks the
 built model.
 """
 function monitored_branch_set(sys; line_ratio=nothing)
@@ -537,7 +537,7 @@ end
 
 Stop the run if the built DecisionModel `model` lacks the flow of a branch whose flow a constraint uses: a branch
 with a rating in the network data, in a TransmissionInterface, or with an hourly rating (`line_ratio`), as
-monitored_branch_set lists them. PowerSimulations 0.33.5 sums an interface's flow over the branches that the branch
+`monitored_branch_set` lists them. PowerSimulations 0.33.5 sums an interface's flow over the branches that the branch
 models' filter keeps and leaves out the others without a warning, and it builds no flow limit for a branch that the
 filter drops. A merged parallel circuit's flow, `<first circuit>double_circuit`, counts for each of its circuits.
 """
@@ -574,7 +574,7 @@ end
 """
     write_price_inputs(ptdf, sys, dir)
 
-Write the inputs for nodal prices (scripts/nodal_prices.py) to `dir`: `ptdf.csv`, the PTDF of every branch (rows) for
+Write the inputs for nodal prices (`scripts/nodal_prices.py`) to `dir`: `ptdf.csv`, the PTDF of every branch (rows) for
 every bus (columns: bus numbers), and `interface_branches.csv`, each interface's branches and directions.
 """
 function write_price_inputs(ptdf, sys, dir)

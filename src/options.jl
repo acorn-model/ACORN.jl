@@ -9,8 +9,8 @@ struct Required end
 const REQUIRED = Required()
 
 """
-An input file that an option makes a run read. `file` is a path relative to RUN_DIR when `where` is `:run`, a series
-name read as `<file>_<year>.csv` from TIMESERIES_DIR when it is `:series`, and a path relative to PROJECT_DIR when it
+An input file that an option makes a run read. `file` is a path relative to `RUN_DIR` when `where` is `:run`, a series
+name read as `<file>_<year>.csv` from `TIMESERIES_DIR` when it is `:series`, and a path relative to `PROJECT_DIR` when it
 is `:project`; `required` is false for a file that the run reads only if it exists.
 """
 const Input = NamedTuple{(:where, :file, :required), Tuple{Symbol, String, Bool}}
@@ -57,7 +57,7 @@ const YEAR_HOURS = 8760
 """
     check_overlap_days(days)
 
-Stops unless `days`, simulation.json's `overlap_days`, is a whole number from 0 to MAX_OVERLAP_DAYS.
+Stops unless `days`, simulation.json's `overlap_days`, is a whole number from 0 to `MAX_OVERLAP_DAYS`.
 """
 function check_overlap_days(days)
     (days isa Integer && !(days isa Bool) && 0 <= days <= MAX_OVERLAP_DAYS) ||
@@ -278,7 +278,7 @@ const OPTIONS = [
                 run uses the table's and warns.""",
             "`\"interfaceflow_limits.csv\"` keeps the run's own limits.",
             """
-                The interface between PJM_East and PJM_Rest (`IF_14`) is not NYISO's, so it keeps its
+                The interface between `PJM_East` and `PJM_Rest` (`IF_14`) is not NYISO's, so it keeps its
                 limits from `interfaceflow_limits.csv`.""",
             "GenXTools writes a limits file from a GenX solution.",
             "[Inputs](inputs.md) lists the limits, and `src/data/README.md` gives their sources.",
@@ -352,7 +352,7 @@ const OPTIONS = [
             the `neighbor_*_<YEAR>.csv` series. [Neighbors](neighbors.md) lists them.""",
         notes=[
             """
-                With `"modeled"`, PJM is two regions, PJM_East and PJM_Rest, and the links in
+                With `"modeled"`, PJM is two regions, `PJM_East` and `PJM_Rest`, and the links in
                 `config/grid/hvdc_config.csv` are built.""",
             "Hydro-Québec stays fixed-price trade under both values.",
             """
@@ -556,7 +556,7 @@ const OPTIONS = [
             """
                 Flexible demand is on unless `simulation.json` sets both fractions to 0. A component or
                 field that the key leaves out takes its default.""",
-            "The defaults are NYSERDA's values for 2040 in its Current Policy case.",
+            "The defaults come from NYSERDA's State Energy Plan (2040, Current Policy case).",
             """
                 At each load bus, a component's flexible load in an hour is `fraction` times its part of
                 the bus's load. Moving it loses no energy.""",
@@ -732,8 +732,8 @@ const OPTIONS = [
             """
                 With `"outages"` and `"both"`, [`outage_severity`](#outage_severity) sets how much capacity
                 is out. The outage rates are those of PJM's generators in 1995 to 2018, by generator type and
-                temperature from -15 to 35 °C (Murphy, Lavin and Apt 2020,
-                doi:10.1016/j.apenergy.2019.114424, Table 5).""",
+                temperature from -15 to 35 °C (Table 5 of
+                [Murphy, Lavin and Apt 2020](https://doi.org/10.1016/j.apenergy.2019.114424)).""",
             """
                 Combined cycles and hydrogen units take the combined-cycle rates; combustion turbines
                 and jet engines the combustion-turbine rates; internal combustion units the diesel
@@ -1401,10 +1401,8 @@ end
 # flexible_demand (the formulation is in src/flexible_demand.jl)
 ###############################################################################
 
-# NYSERDA's values for 2040 (Current Policy case), as the GenX team passed them on, used for a component or field that
-# simulation.json leaves out. NYSERDA gives the same values for 2050. For 2030 and 2035 it gives an EV fraction of
-# 0.125 with 6-hour windows, and a residential heating fraction written as "0.033%" with 4-hour windows: as written, a
-# fraction of 0.00033, or 0.033 if the percent sign is a slip.
+# The State Energy Plan's values for 2040 (NYSERDA, Current Policy case), used for a component or field that simulation.json leaves out.
+# docs/design/options.md gives its values for other years.
 const FLEX_COMPONENTS = ("ev", "res")
 const FLEX_DEFAULTS = Dict(
     "ev" => (fraction=0.20, max_advance_hours=6, max_delay_hours=6),
@@ -1416,10 +1414,10 @@ const FLEX_FIELDS = ("fraction", "max_advance_hours", "max_delay_hours")
     flexible_demand_settings(spec, horizon)
 
 Read the settings of each flexible component (`ev`, `res`) from `spec`, simulation.json's `flexible_demand` object
-(`nothing` when the key is absent). A component or field that `spec` leaves out takes its value from FLEX_DEFAULTS.
+(`nothing` when the key is absent). A component or field that `spec` leaves out takes its value from `FLEX_DEFAULTS`.
 Stops with an error on an unknown component or field, a `fraction` outside [0, 1], or a window
 (`max_advance_hours`, `max_delay_hours`) that is not a whole number of hours from 0 to `horizon` - 1. Returns a Dict
-from component to (fraction, max_advance_hours, max_delay_hours).
+from component to (fraction, `max_advance_hours`, `max_delay_hours`).
 """
 function flexible_demand_settings(spec, horizon)
     spec === nothing && (spec = Dict{String, Any}())

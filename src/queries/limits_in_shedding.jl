@@ -78,7 +78,7 @@ in the zones at the two ends of an interface mean that raising its limit slightl
 # Arguments
 - `dir`: a year's results folder.
 - `zones`: the zones whose shedding counts, New York's by default; `zones=["A", "B", "C"]` counts the hours in which
-  zones A to C shed load. An hour counts when the zones together shed more than $(PENALTY_TOL_MW) MW.
+  zones A to C shed load. An hour counts when the zones together shed more than $(`PENALTY_TOL_MW`) MW.
 - `tol`: a flow within `tol` MW of a limit, or beyond it, is at the limit (1 MW by default).
 
 # Returns
@@ -207,7 +207,7 @@ A DataFrame with one row per quantity and item, and the columns `quantity`, `ite
 | `quantity` | Items |
 |:---|:---|
 | `unserved_mwh` | load shed in New York (`"NY"`), each zone and each modeled neighbor; `"reference bus"` |
-| `shedding_hours` | the hours New York sheds more than $(PENALTY_TOL_MW) MW |
+| `shedding_hours` | the hours New York sheds more than $(`PENALTY_TOL_MW`) MW |
 | `net_import_mwh` | New York's net imports from each modeled neighbor, and from fixed-price trade (`"Sources"`) |
 | `generation_mwh` | New York's generation by type |
 | `co2_t` | New York's fossil CO2 (t) |

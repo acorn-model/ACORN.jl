@@ -340,9 +340,9 @@ The pool trades with partners:
 - The fixed-price ties are one more partner, from `source_import_mw` and `source_export_mw` summed over the pool, at
   an intensity of 0.
 
-With modeled neighbors (read from `timing.json`), the fixed-price partner is Hydro-Québec, `HQ`. With fixed-price
-trade it is `Sources`. The model has no units behind those ties, so their emissions are not modeled, and
-`co2_summary.csv` gives their MWh with `sources_emissions` "not modeled".
+With modeled neighbors (read from `timing.json`), the fixed-price partner is Hydro-Québec, `HQ`. With fixed-price trade
+it is all four neighbors together, which the files call `Sources`. The model has no units behind those ties, so their
+emissions are not modeled, and `co2_summary.csv` gives their MWh with `sources_emissions` "not modeled".
 
 The pool's intensity is
 

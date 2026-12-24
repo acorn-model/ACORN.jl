@@ -19,7 +19,7 @@ const RUN_TABLES = vcat(
 """
     core_series_status(dir, year)
 
-Whether the series folder `dir` holds the core series (CORE_SERIES) of `year`. Returns `(status, lacking)`: `status`
+Whether the series folder `dir` holds the core series (`CORE_SERIES`) of `year`. Returns `(status, lacking)`: `status`
 is `:present` if the folder has all of them, `:absent` if it has none and `:partial` otherwise; `lacking` names those
 it lacks.
 """
@@ -136,7 +136,7 @@ missing_inputs(files) = filter(f -> f.required && !isfile(f.path), files)
 """
     print_missing_inputs(io, files; show_path=identity)
 
-Print `files` (from missing_inputs) grouped by the reason each is read, one path per line, as `show_path` gives it.
+Print `files` (from `missing_inputs`) grouped by the reason each is read, one path per line, as `show_path` gives it.
 """
 function print_missing_inputs(io, files; show_path=identity)
     for reason in unique(f.reason for f in files)

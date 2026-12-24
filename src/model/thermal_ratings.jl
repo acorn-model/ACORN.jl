@@ -7,8 +7,8 @@ const RATING_COLUMNS = ("summer_mw", "winter_mw")
 """
     unit_ratings(units; thermal, nuclear, hydrogen, neighbor_thermal=nothing)
 
-The summer and winter ratings of each unit of `units` (from derating_units) as shares of its capacity in the unit
-tables (`Pmax`, `pmax` in hydrogen_config.csv): a table with `unit`, `summer` and `winter`, in the order of `units`.
+The summer and winter ratings of each unit of `units` (from `derating_units`) as shares of its capacity in the unit
+tables (`Pmax`, `pmax` in `hydrogen_config.csv`): a table with `unit`, `summer` and `winter`, in the order of `units`.
 The tables give the ratings in MW (`summer_mw` and `winter_mw`). Stops if a table lacks a column, or if a rating is
 missing, is 0 or less, or is above the unit's capacity.
 """
@@ -42,7 +42,7 @@ end
 """
     check_rating_temperatures(points, columns)
 
-config/gen/rating_temperatures.csv: the temperatures (°C) at which the units' ratings hold, `summer_c` and `winter_c`,
+`config/gen/rating_temperatures.csv`: the temperatures (°C) at which the units' ratings hold, `summer_c` and `winter_c`,
 for each zone or region of `columns` (its column `region`). Returns a Dict from each region to its two temperatures.
 Stops if a region is missing or repeated, if its summer temperature is not above its winter temperature, or if either is
 outside -60 to 60 °C.
@@ -82,8 +82,8 @@ end
     rated_shares(units, ratings, at, temperature)
 
 `rated_share` for each hour (the rows of `temperature`, a table with a column for each of `units.column`) and each unit
-of `units` (from derating_units), with its `ratings` (from unit_ratings) and its zone's or region's rating
-temperatures (`at`, from check_rating_temperatures).
+of `units` (from `derating_units`), with its `ratings` (from `unit_ratings`) and its zone's or region's rating
+temperatures (`at`, from `check_rating_temperatures`).
 """
 function rated_shares(units::DataFrame, ratings::DataFrame, at, temperature::DataFrame)
     ratings.unit == units.unit || error("the ratings are not in the order of the units")
