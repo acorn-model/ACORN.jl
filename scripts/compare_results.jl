@@ -1,5 +1,5 @@
-# Compares two runs of the same hours, or two batches of runs: shedding, net imports, generation, CO2, and each
-# interface's limits and the hours at each limit (ACORN.compare_results). From the repository root:
+# Compares two runs of the same hours, or two batches of runs: the totals of ACORN.run_totals, and each interface's
+# limits and the hours at each limit (ACORN.compare_results). From the repository root:
 #
 #     julia --project=. scripts/compare_results.jl [--out <file.csv>] <results a> <results b>
 #
@@ -58,11 +58,12 @@ out === nothing || CSV.write(out, table)
 # Averages over the pairs in which either run has the item; a NaN in one of them makes the average NaN
 average(v) = sum(v) / length(v)
 means = combine(groupby(table, [:quantity, :item]; sort=false), [:a, :b] .=> average .=> [:a, :b])
+number(v) = abs(v) < 10 && !isinteger(v) ? @sprintf("%.3f", v) : @sprintf("%.1f", v)       # shares need the decimals
 println(length(runs), length(runs) == 1 ? " pair of year folders" : " pairs of year folders, averaged")
 for g in groupby(means, :quantity; sort=false)
     @printf("\n%-42s %14s %14s %14s\n", first(g.quantity), "a", "b", "change")
     for r in eachrow(g)
         r.a == 0 == r.b && continue
-        @printf("  %-40s %14.1f %14.1f %14.1f\n", r.item, r.a, r.b, r.b - r.a)
+        println("  ", rpad(r.item, 40), join(" " .* lpad.(number.((r.a, r.b, r.b - r.a)), 14)))
     end
 end

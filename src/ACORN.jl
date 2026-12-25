@@ -9,9 +9,9 @@ check a run before it starts or read a results folder after it ends.
 | Run a year | [`run_year`](@ref), [`run_years`](@ref), [`build_system`](@ref) |
 | Check a run | [`check_run`](@ref), [`read_options`](@ref), [`required_inputs`](@ref), [`missing_inputs`](@ref) |
 | Emissions | [`regional_co2_results`](@ref), [`co2_accounting`](@ref), [`regional_co2`](@ref), [`hydrogen_balance`](@ref) |
-| Reliability | [`transmission_security_margin`](@ref), [`security_margin_summary`](@ref), [`security_margin_days`](@ref), [`limits_in_shedding`](@ref) |
+| Reliability | [`transmission_security_margin`](@ref), [`security_margin_summary`](@ref), [`security_margin_days`](@ref), [`limits_in_shedding`](@ref), [`shedding_events`](@ref) |
 | Prices | [`price_summary`](@ref), [`penalty_hours`](@ref) |
-| Comparing runs | [`compare_results`](@ref) |
+| Totals and comparing runs | [`run_totals`](@ref), [`compare_results`](@ref) |
 
 `read_options`, `required_inputs` and `missing_inputs` are not exported: call them as `ACORN.read_options`.
 """
@@ -33,7 +33,7 @@ import TOML
 export run_year, run_years, check_run, new_run, run_script, build_system, regional_co2, regional_co2_results,
        co2_accounting, hydrogen_balance,
        transmission_security_margin, security_margin_summary, security_margin_days, penalty_hours, price_summary,
-       limits_in_shedding, compare_results
+       limits_in_shedding, shedding_events, run_totals, compare_results
 
 const SCRIPT = joinpath(@__DIR__, "FULL_SIMULATION.jl")
 
@@ -52,6 +52,7 @@ include("regional_co2_results.jl")
 include(joinpath("queries", "hydrogen_balance.jl"))
 include(joinpath("queries", "price_summary.jl"))
 include(joinpath("queries", "limits_in_shedding.jl"))
+include(joinpath("queries", "shedding_events.jl"))
 include(joinpath("model", "heat_rate_basis.jl"))   # after hydrogen_balance.jl, whose heating values it takes
 include(joinpath("queries", "transmission_security_margin.jl"))
 

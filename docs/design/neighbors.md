@@ -86,9 +86,7 @@ weights depend on each run's capacities while a climate's `neighbor_*_<year>.csv
 
 ### Outputs
 
-For results written before schema version 3, `scripts/compare_runs.py` takes New York's hydrogen peak from every
-thermal unit whose name starts with `Hydrogen_`, so a neighbor hydrogen unit needs a name that starts otherwise. ACORN
-reads `FuelType` Hydrogen as its own `hydrogen`, which `hydrogen_fuel: "rng"` counts as renewable natural gas.
+ACORN reads `FuelType` Hydrogen as its own `hydrogen`, which `hydrogen_fuel: "rng"` counts as renewable natural gas.
 
 ## The external buses in a run with fixed-price trade
 

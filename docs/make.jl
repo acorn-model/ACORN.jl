@@ -216,13 +216,15 @@ const API_GROUPS = [
         "security_margin_days" => "list the days with the lowest security margin",
         "ACORN.NYC_CONTINGENCIES" => "the pairs of losses that the security margin uses for New York City",
         "limits_in_shedding" => "count the hours each transmission limit is reached while load is shed",
+        "shedding_events" => "list the days on which each zone sheds load",
     ],
     "Prices" => [
         "price_summary" => "average each zone's prices by month, without the hours a penalty may set",
         "penalty_hours" => "flag the hours in which a penalty may set the prices",
     ],
-    "Comparing runs" => [
-        "compare_results" => "set two runs' totals side by side",
+    "Totals and comparing runs" => [
+        "run_totals" => "list the totals of one or more runs, side by side",
+        "compare_results" => "give the change in each total between two runs",
     ],
 ]
 

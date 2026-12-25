@@ -213,5 +213,5 @@ In `neighbors.csv`, each row balances: thermal + wind + solar + hydro + storage 
 load = load + net export to New York + net export to the other neighbors. The run prints the largest hourly residual.
 
 A batch job's `DONE` file and `batch/collect.py` report New York's unserved energy. `DONE` reports the neighbors'
-separately, as `unserved_neighbors_mwh`. `scripts/compare_runs.py` adds each region's hourly net flow into New York to
-the imports and exports.
+separately, as `unserved_neighbors_mwh`. `scripts/run_totals.jl` lists New York's imports from each region and its
+exports to it, calculated from the hourly net flow between them.
