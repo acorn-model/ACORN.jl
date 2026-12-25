@@ -9,7 +9,7 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 | `scripts/run_totals.jl` | totals of one or more runs, side by side |
 | `scripts/compare_results.jl` | the change in each total between two runs or two batches |
 | `scripts/shedding_events.jl` | the days on which each zone sheds load, for one or more runs |
-| `scripts/pockets.py` | the groups of zones that binding limits cut off from each other |
+| `scripts/zone_pockets.jl` | the groups of zones that transmission limits cut off from each other, for one or more runs |
 | `scripts/co2_attribution.jl` | the emissions from making the electricity New York uses, imports included |
 | `scripts/hydrogen_balance.jl` | hydrogen from curtailed wind and solar against hydrogen burned |
 | `scripts/transmission_security_margin.jl` | New York City's hourly transmission security margin |
@@ -17,8 +17,8 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 | `scripts/nodal_prices.jl` | hourly prices at each bus; needs `price_duals` and `results_detail: "full"` |
 
 Each script's docstring or header gives its usage. The Julia scripts below run as
-`julia --project=. scripts/<script>.jl <year folder> ...`. `run_totals.jl`, `compare_results.jl` and
-`shedding_events.jl` print their tables and write them to a file with `--out`; the others write beside the year's
+`julia --project=. scripts/<script>.jl <year folder> ...`. `run_totals.jl`, `compare_results.jl`,
+`shedding_events.jl` and `zone_pockets.jl` print their tables and write them to a file with `--out`; the others write beside the year's
 `zonal.nc`.
 
 ## Totals of a run
@@ -146,6 +146,44 @@ In a run with `price_duals`, compare the prices (`lmp_usd_per_mwh` in `zonal.nc`
 ends. Equal prices mean that a slightly higher limit would not have lowered the cost. Different prices mean that
 something separates the zones, but it may be another limit, such as that of an overlapping interface, or `tie_hurdle`
 at a border.
+
+## Zones cut off by limits
+
+`scripts/zone_pockets.jl` shows which of New York's zones transmission limits cut off from each other, and for how many
+hours. It takes one or more runs, as `run_totals.jl` does:
+
+```
+julia --project=. scripts/zone_pockets.jl --run runs/<run> <year folder>
+```
+
+Two zones are connected in an hour when a line joins them that is below its rating and belongs to no interface at its
+limit, or when a chain of such lines does. When the zones split, each group of connected zones is a pocket, including
+the largest.
+
+The script prints the most common ways the zones split, such as `AB | CDEFGHIJK`. For each pocket, it prints the hours
+importing and exporting, how many of them are hours in which New York sheds load, and the mean net import.
+
+`--run` names the run's folder, whose `config/` lists each interface's lines. It applies to every year folder given.
+Runs with `price_duals` don't need it, because their results list the lines.
+
+`ACORN.zone_pockets("<year folder>"; run_dir="runs/<run>")` returns a row for each pocket in each hour in which the
+zones split, and `ACORN.zone_pocket_summary` counts the hours. `--out <file.csv>` writes the rows, with the run's label
+in a first column, `run`.
+
+| Column | Meaning |
+|---|---|
+| `time` | the hour, in UTC |
+| `zones` | the pocket's zones, such as `AB` |
+| `net_import_mw` | the net flow into the pocket from New York's other zones; negative when it exports |
+| `ny_sheds` | whether any of New York's zones sheds load in that hour; always false with `shedding: "reference_bus"` |
+
+Notes on the pockets:
+
+- A flow within 1 MW of a limit, or past it, is at the limit.
+- The lines to the neighbors are left out. Paths through them join the two sides of most interfaces, but power cannot
+  be sent over such a path at will: it divides among parallel paths by their impedance.
+- A line with hourly ratings is compared with its fixed rating, because the results don't hold the hourly ones.
+- A limit that is reached cuts a line whether or not it changes the prices, so two pockets can have the same price.
 
 ## Prices at each bus
 

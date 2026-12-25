@@ -217,6 +217,8 @@ const API_GROUPS = [
         "ACORN.NYC_CONTINGENCIES" => "the pairs of losses that the security margin uses for New York City",
         "limits_in_shedding" => "count the hours each transmission limit is reached while load is shed",
         "shedding_events" => "list the days on which each zone sheds load",
+        "zone_pockets" => "find the groups of zones that limits cut off in each hour",
+        "zone_pocket_summary" => "count the hours of each of those groups",
     ],
     "Prices" => [
         "price_summary" => "average each zone's prices by month, without the hours a penalty may set",
