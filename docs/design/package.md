@@ -41,11 +41,10 @@ prime movers and fuels. The network, the interfaces and the fixed-price ties are
 The Python in `preprocessing/` computes weather-dependent ratings from TGW (`ratings.py`, `make_ratings.py`,
 `weather/tgw.py`), `batch/` runs years on clusters and AWS, and `scripts/` analyzes outputs.
 
-Mapping the code turned up five problems. Two are fixed: `Statistics` is now listed in `Project.toml`, and the links of
-`hvdc_config.csv` are built with modeled neighbors. Three remain:
+Mapping the code turned up five problems. Three are fixed: `Statistics` is now listed in `Project.toml`, the links of
+`hvdc_config.csv` are built with modeled neighbors, and the comment in `add_reserves` says that the load is net of
+distributed solar and small hydro. Two remain:
 
-- `add_reserves` runs after distributed PV and small hydro are netted from load, so the "gross load" in its comment
-  is net load.
 - The hydrogen units' comment gives a ramp of 38.4% of capacity per hour, but the code uses 10%.
 - `test_run`'s `thermal_config.csv` has a header and no rows, so `test_run` never uses fuel prices or fossil emissions.
 

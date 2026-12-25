@@ -50,7 +50,7 @@ mark_stage!("packages")
 function add_reserves(sys; base_power, reg_frac=0.05, spin_frac=0.10, keep=x -> true)
     PSY.set_units_base_system!(sys, UnitSystem.NATURAL_UNITS)
 
-    # --- Reg_Up: 5% of gross load ---
+    # --- Reg_Up: 5% of the buses' load, which is net of distributed solar and small hydro by now ---
     loads = collect(get_components(keep, StandardLoad, sys))
     ts_ts = get_time_series_timestamps(SingleTimeSeries, loads[1], "max_active_power")
     reg_ts = sum(get_time_series_values(SingleTimeSeries, l, "max_active_power") for l in loads) .* reg_frac

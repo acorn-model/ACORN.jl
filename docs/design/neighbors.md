@@ -42,8 +42,8 @@ Details that the table leaves out:
 - Storage has an efficiency of 0.92 each way and a state of charge between 10% and 100%, starting at 50%. It
   discharges at `storage_discharge_cost`.
 - New York's small hydro is subtracted from its zones' load; the neighbors' hydro is all dispatchable.
-- The `Reg_Up` requirement is 5% of New York's load and the `Flex_Up` requirement 10% of New York's available wind and
-  solar.
+- The `Reg_Up` requirement is 5% of New York's load, net of distributed solar and small hydro. The `Flex_Up`
+  requirement is 10% of New York's available wind and solar.
 
 The tie limits of `"rna2026"`, in MW into New York:
 

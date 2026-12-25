@@ -23,7 +23,7 @@ The file's attributes give `schema_version`, `run_name`, `year`, `reference_buse
 | `type` | the generation types, below |
 | `storage_type` | `battery` and `pumped_hydro` |
 | `fuel` | the fuels whose use is counted |
-| `reserve` | `Reg_Up` (5% of New York's load) and `Flex_Up` (10% of its available wind and solar output) |
+| `reserve` | `Reg_Up` (5% of New York's load, net of distributed solar and small hydro) and `Flex_Up` (10% of its available wind and solar output) |
 | `interface` | the transmission interfaces |
 | `zone_pair` | each pair of zones joined by a line or link, named `<from>-><to>` |
 

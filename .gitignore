@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 
-# macOS (upstream already tracks some .DS_Store files; this stops new ones)
+# macOS
 .DS_Store
 
 # Simulation results, logs and solver files
