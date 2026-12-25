@@ -17,7 +17,7 @@ between PJM_East and PJM_Rest (cut when IF_14 binds), for comparison. The script
 PJM was split, whose area is PJM.
 
 This tests which limits bind, not prices: two zones on opposite sides of a cut need not have different LMPs. With
-price_duals on, scripts/nodal_prices.py gives the prices to check against.
+price_duals on and results_detail "full", scripts/nodal_prices.jl gives the prices to check against.
 
 Prints the edges between zones with the limits that can cut each, then, for each results folder, the most common
 partitions, the hours each group smaller than NY imports or exports at its limits (groups with 20 h or more), and the

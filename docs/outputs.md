@@ -42,7 +42,7 @@ therefore never deletes a folder that it didn't write.
 | Which transmission limits were binding? | `interfaces.csv`, `branches.csv` |
 | How much did New York import and export? | `zonal.nc`: `import_mw`, `export_mw`; `ties.csv` |
 | What were the prices? | `zonal.nc`: `lmp_usd_per_mwh`, with `price_duals` |
-| What was the price at each bus? | `scripts/nodal_prices.py` writes `nodal_prices.csv`; needs `price_duals` and `results_detail: "full"` |
+| What was the price at each bus? | `scripts/nodal_prices.jl` writes `nodal_prices.csv`; needs `price_duals` and `results_detail: "full"` |
 | What did the modeled neighbors do? | `neighbors.csv`, `neighbor_ties.csv` |
 | Did the run finish, and how long did it take? | `status.json`, `timing.json` |
 
@@ -479,9 +479,11 @@ component `cut_<name>`. `src/load_cut_back.jl` gives the formulation.
 
 To read the tables elsewhere:
 
-- `scripts/psi_tables.py` reads a table in the long form that PowerSimulations exports (`DateTime`, `name`, `value`),
-  from `results.nc`, from a `<key>_UC.csv` beside it, or from the CSV files that older results hold.
-- In Julia, `ds = NCDataset("results.nc")` opens the file, and `ds["ActivePowerVariable__ThermalStandard_UC"][:, :]`
+- `ACORN.read_table("<year folder>", "ActivePowerVariable__ThermalStandard")` gives a table in the long form that
+  PowerSimulations exports (`DateTime`, `name`, `value`). It reads `results.nc`, a `<key>_UC.csv` beside it, or the CSV
+  files that older results hold. `ACORN.table_keys("<year folder>")` lists the tables.
+- `scripts/psi_tables.py` has the same two functions in Python; its `table_keys` also takes a pattern for the names.
+- To read an array directly, `ds = NCDataset("results.nc")` opens the file, and `ds["ActivePowerVariable__ThermalStandard_UC"][:, :]`
   reads one array as (component × time), since NCDatasets reverses the file's dimension order.
 
 ## Prices
@@ -505,7 +507,8 @@ LMP_b = (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l)
 | `PTDF_lb` | the change in line l's flow when 1 MW is injected at bus b and taken out at the reference bus (`ptdf.csv`) |
 | `base_power` | the option of that name |
 
-`bus_lmps` in `src/zonal_results.jl` and `scripts/nodal_prices.py` compute it the same way.
+A run computes the bus prices this way and writes their load-weighted mean over each zone to `zonal.nc`, or their plain
+mean in an hour when the zone has no load. `scripts/nodal_prices.jl` computes the bus prices from a results folder.
 [The design note](design/outputs.md) derives the formula and its signs.
 
 Two things to know when you use the prices:

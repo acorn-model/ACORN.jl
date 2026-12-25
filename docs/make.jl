@@ -221,10 +221,15 @@ const API_GROUPS = [
     "Prices" => [
         "price_summary" => "average each zone's prices by month, without the hours a penalty may set",
         "penalty_hours" => "flag the hours in which a penalty may set the prices",
+        "nodal_prices" => "compute the hourly price at each bus",
     ],
     "Totals and comparing runs" => [
         "run_totals" => "list the totals of one or more runs, side by side",
         "compare_results" => "give the change in each total between two runs",
+    ],
+    "PowerSimulations' tables" => [
+        "ACORN.read_table" => "read one of PowerSimulations' tables from a results folder",
+        "ACORN.table_keys" => "list the names of those tables",
     ],
 ]
 

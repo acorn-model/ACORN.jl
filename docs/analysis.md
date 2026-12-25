@@ -14,7 +14,7 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 | `scripts/hydrogen_balance.jl` | hydrogen from curtailed wind and solar against hydrogen burned |
 | `scripts/transmission_security_margin.jl` | New York City's hourly transmission security margin |
 | `scripts/price_summary.jl` | each zone's prices without the hours in which a penalty sets them |
-| `scripts/nodal_prices.py` | hourly prices at each bus, in `nodal_prices.csv`; needs `price_duals` and `results_detail: "full"` |
+| `scripts/nodal_prices.jl` | hourly prices at each bus; needs `price_duals` and `results_detail: "full"` |
 
 Each script's docstring or header gives its usage. The Julia scripts below run as
 `julia --project=. scripts/<script>.jl <year folder> ...`. `run_totals.jl`, `compare_results.jl` and
@@ -146,6 +146,23 @@ In a run with `price_duals`, compare the prices (`lmp_usd_per_mwh` in `zonal.nc`
 ends. Equal prices mean that a slightly higher limit would not have lowered the cost. Different prices mean that
 something separates the zones, but it may be another limit, such as that of an overlapping interface, or `tie_hurdle`
 at a border.
+
+## Prices at each bus
+
+`zonal.nc` has each zone's price. `scripts/nodal_prices.jl <year folder> ...` computes the price at every bus with
+`ACORN.nodal_prices` and writes `nodal_prices.csv`, rounded to three decimals. It prints the mean of each zone's lowest
+and highest bus price. The run needs `price_duals: true` and `results_detail: "full"`.
+
+| Column | Meaning |
+|---|---|
+| `DateTime` | the hour, in UTC |
+| `bus`, `zone` | the bus's number, and its zone or modeled neighbor |
+| `lmp` | the price, in $/MWh |
+
+For a run whose `base_power` is not 100, give it with `--base-power`. The script stops if a zone's price in `zonal.nc`
+is outside the range of its buses' prices, which happens when the base power is wrong.
+
+[Outputs](outputs.md#prices) says how the prices are computed.
 
 ## Prices without penalty hours
 

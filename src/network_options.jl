@@ -584,7 +584,7 @@ end
 """
     write_price_inputs(ptdf, sys, dir)
 
-Write the inputs for nodal prices (`scripts/nodal_prices.py`) to `dir`: `ptdf.csv`, the PTDF of every branch (rows) for
+Write the inputs for nodal prices (`ACORN.nodal_prices`) to `dir`: `ptdf.csv`, the PTDF of every branch (rows) for
 every bus (columns: bus numbers), and `interface_branches.csv`, each interface's branches and directions.
 """
 function write_price_inputs(ptdf, sys, dir)
