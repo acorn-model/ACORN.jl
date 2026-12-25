@@ -89,8 +89,6 @@ Version 5 adds the option `hydrogen_fuel`.
   `co2_t` and `co2_hourly_by_zone.csv` hold fossil CO2 only.
 - With `hydrogen_fuel: "rng"`, New York's hydrogen units' fuel is `rng` and their CO2 is biogenic. With the default,
   `"hydrogen"`, the new variable and columns are 0 and the other outputs are as in version 4.
-- `scripts/compare_runs.py` counts the units with fuel `rng` as hydrogen units, labels its CO2 row fossil CO2, and
-  adds a biogenic CO2 row for results that have it.
 
 ### Version 4
 
@@ -125,9 +123,7 @@ Version 3 adds `zonal.nc` and `unit_summary.csv` to every run and writes `result
   the limits even when the branch flows passed them.
 - `zone_flows.csv` now counts merged parallel circuits between zones. That changes its values only for a network where
   such a circuit joins two zones (none in `test_run`).
-- `scripts/compare_runs.py` reads New York's hydrogen generation from `co2_by_unit.csv` and its peak from `zonal.nc`,
-  and `scripts/plot_zone_flows.py` reads New York's load from `zonal.nc`. Both still read the results of earlier
-  versions.
+- `scripts/plot_zone_flows.py` reads New York's load from `zonal.nc`, and still reads the results of earlier versions.
 - `scripts/nodal_prices.py` reads the duals from `results.nc`, so it needs a run with `results_detail: "full"`.
 
 The other files are unchanged.

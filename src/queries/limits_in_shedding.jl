@@ -1,6 +1,6 @@
 # Counts the hours each interface and import is at its limit while New York sheds load (limits_in_shedding), and sets
-# two runs' totals side by side (compare_results), from results folders. scripts/compare_results.jl runs
-# compare_results on two year folders or on those that two batches have in common (docs/analysis.md).
+# runs' totals side by side (run_totals, and compare_results for two runs), from results folders. scripts/run_totals.jl
+# and scripts/compare_results.jl print these two tables (docs/analysis.md).
 
 """How close an interface's flow must be to its limit, in MW, to count as at the limit: 1, well above the solver's
 tolerance and small beside the interfaces' limits. A Source whose cap is 0 is at it in every such hour."""
@@ -146,39 +146,64 @@ function limits_in_shedding(dir::AbstractString; zones=nothing, tol::Real=AT_LIM
     return out
 end
 
+# Quantities whose missing value is 0: a run without a unit type, a tie or a limit has none of it
+const _ZERO_WITHOUT = ("generation_mwh", "hydrogen_mwh", "net_import_mwh", "import_mwh", "export_mwh",
+                       "hours_at_limit", "shedding_hours_at_limit")
+
 # A run's hours and weather year, its totals as (quantity, item) => value in the order they are listed, and the zones of
-# its limits' items, which are kept apart so that a run without them still matches one that has them
-function _run_totals(dir)
+# its limits' items, which are kept apart so that a run without them still matches one that has them. Without `limits`,
+# the totals leave out each limit's.
+function _run_totals(dir; limits=true)
     path = joinpath(dir, "zonal.nc")
     isfile(path) || error("$dir has no zonal.nc")
     totals = Pair{Tuple{String, String}, Float64}[]
+    add(quantity, item, v) = push!(totals, (quantity, item) => v)
+    ties = _results_csv(dir, "ties.csv")
     time, year = NCDatasets.NCDataset(path) do ds
         zones, in_ny = String.(ds["zone"][:]), ds["zone_in_new_york"][:] .== 1
-        add(quantity, item, v) = push!(totals, (quantity, item) => v)
         unserved = _zonal_array(ds, "unserved_mw")
         add("unserved_mwh", "NY", sum(unserved[:, in_ny]))
         foreach(i -> add("unserved_mwh", zones[i], sum(unserved[:, i])), eachindex(zones))
         add("unserved_mwh", "reference bus", sum(_zonal_array(ds, "reference_bus_unserved_mw")))
-        add("shedding_hours", "NY", count(>(PENALTY_TOL_MW), vec(sum(unserved[:, in_ny]; dims=2))))
-        # Net imports into New York: from each modeled neighbor over the lines and links, and from the Sources
+        haskey(ds, "reference_bus_excess_mw") &&
+            add("excess_mwh", "reference bus", sum(_zonal_array(ds, "reference_bus_excess_mw")))
+        shed = vcat("NY" => vec(sum(unserved[:, in_ny]; dims=2)), [zones[i] => unserved[:, i] for i in eachindex(zones)])
+        foreach(((item, mw),) -> add("shedding_hours", item, count(>(PENALTY_TOL_MW), mw)), shed)
+        foreach(((item, mw),) -> add("peak_shed_mw", item, maximum(mw; init=0.0)), shed)
+        # Hourly net imports into New York from each modeled neighbor over the lines and links, and from the Sources
         flow = _zonal_array(ds, "flow_mw")
         from, to = String.(ds["zone_pair_from"][:]), String.(ds["zone_pair_to"][:])
         ny = Set(zones[in_ny])
-        for region in zones[.!in_ny]
-            v = sum(sum(flow[:, p]) * ((to[p] in ny) - (from[p] in ny)) for p in eachindex(from)
-                    if region in (from[p], to[p]) && ((from[p] in ny) != (to[p] in ny)); init=0.0)
-            add("net_import_mwh", region, v)
+        net = map(zones[.!in_ny]) do region
+            joins = [p for p in eachindex(from)
+                     if region in (from[p], to[p]) && ((from[p] in ny) != (to[p] in ny))]
+            region => sum((flow[:, p] .* ((to[p] in ny) - (from[p] in ny)) for p in joins); init=zeros(size(flow, 1)))
         end
+        foreach(((region, mw),) -> add("net_import_mwh", region, sum(mw)), net)
         add("net_import_mwh", "Sources", sum(_zonal_array(ds, "source_import_mw")[:, in_ny]) -
                                           sum(_zonal_array(ds, "source_export_mw")[:, in_ny]))
-        gen = _zonal_array(ds, "generation_mw")
-        for (k, type) in enumerate(String.(ds["type"][:]))
+        by_source = groupby(ties, :source; sort=false)
+        foreach(((region, mw),) -> add("import_mwh", region, sum(max.(mw, 0))), net)
+        foreach(g -> add("import_mwh", first(g.source), sum(g.import_mw)), by_source)
+        foreach(((region, mw),) -> add("export_mwh", region, sum(max.(.-mw, 0))), net)
+        foreach(g -> add("export_mwh", first(g.source), sum(g.export_mw)), by_source)
+        gen, types = _zonal_array(ds, "generation_mw"), String.(ds["type"][:])
+        for (k, type) in enumerate(types)
             add("generation_mwh", type, sum(gen[:, in_ny, k]))
         end
+        k = findfirst(==("hydrogen"), types)
+        if k !== nothing
+            foreach(i -> in_ny[i] && add("hydrogen_mwh", zones[i], sum(gen[:, i, k])), eachindex(zones))
+            add("hydrogen_peak_mw", "NY", maximum(sum(gen[:, in_ny, k]; dims=2); init=0.0))
+        end
         add("co2_t", "NY", sum(_zonal_array(ds, "co2_t")[:, in_ny]))
+        haskey(ds, "co2_biogenic_t") && add("co2_biogenic_t", "NY", sum(_zonal_array(ds, "co2_biogenic_t")[:, in_ny]))
         return collect(ds["time"][:]), get(ds.attrib, "year", missing)
     end
+    _add_curtailment!(add, dir)
+    _add_solution!(add, dir)
     zones = Dict{String, String}()
+    limits || return (; time, year, totals, zones)
     for r in eachrow(limits_in_shedding(dir))
         item = "$(r.interface) $(r.side)"
         isempty(r.zone_pairs) || (zones[item] = " ($(r.zone_pairs))")
@@ -187,6 +212,93 @@ function _run_totals(dir)
     end
     return (; time, year, totals, zones)
 end
+
+# The energy that New York's wind, solar and hydro could have generated and did not, as a share of what was available
+function _add_curtailment!(add, dir)
+    isfile(joinpath(dir, "curtailment_summary.csv")) || return
+    for g in groupby(_results_csv(dir, "curtailment_summary.csv"), :type; sort=false)
+        available = sum(g.available_mwh)
+        available > 0 && add("curtailed_share", String(first(g.type)), sum(g.curtailed_mwh) / available)
+    end
+end
+
+# How the run went: its steps, those the solver did not solve to optimality, the objective and the time
+function _add_solution!(add, dir)
+    if isfile(joinpath(dir, "timing.json"))
+        t = JSON.parsefile(joinpath(dir, "timing.json"))
+        add("run", "steps", t["steps"])
+        add("run", "objective, summed over steps", t["objective_total"])
+        add("run", "seconds to simulate", t["execute_seconds"])
+    end
+    if isfile(joinpath(dir, "optimizer_stats.csv"))
+        stats = _results_csv(dir, "optimizer_stats.csv")
+        # MathOptInterface's termination status, as its number (1 is OPTIMAL)
+        add("run", "steps not optimal", count(!=(1), stats.termination_status))
+    end
+end
+
+# The totals of several runs as a table: `quantity`, `item`, then a column of values per run, in the order of `names`
+function _side_by_side(runs, names)
+    totals, zones = [Dict(r.totals) for r in runs], merge(reverse([r.zones for r in runs])...)
+    items = unique(reduce(vcat, [first.(r.totals) for r in runs]))
+    order = Dict(q => i for (i, q) in enumerate(unique(first.(items))))
+    sort!(items; by=k -> order[k[1]])                   # stable, so items keep the order of the runs' files
+    out = DataFrame(quantity=first.(items), item=[i * get(zones, i, "") for (_, i) in items])
+    for (name, t) in zip(names, totals)
+        out[!, name] = [get(t, k, k[1] in _ZERO_WITHOUT ? 0.0 : NaN) for k in items]
+    end
+    return out
+end
+
+"""
+    run_totals(dir) -> DataFrame
+    run_totals(label => dir, ...) -> DataFrame
+
+List the totals of a run, or of several side by side: load shed, trade, generation, CO2, curtailment, and the solver's
+results and run time.
+
+Use [`compare_results`](@ref) for the difference between two runs, which also lists the transmission limits.
+
+# Arguments
+- `dir`: a year's results folder.
+- `label => dir`: the name of a run's column and its folder. The runs can cover different hours or years.
+
+# Returns
+A DataFrame with one row per quantity and item: the columns `quantity` and `item`, then a column of values for each
+run (`value` for a single folder). The quantities are:
+
+| `quantity` | Items |
+|:---|:---|
+| `unserved_mwh` | load shed in New York's zones together (`"NY"`), each zone and each modeled neighbor; unserved load at the `"reference bus"`, which `"NY"` leaves out |
+| `excess_mwh` | generation beyond load at the `"reference bus"` |
+| `shedding_hours` | the hours in which New York, each zone and each modeled neighbor shed more than $(`PENALTY_TOL_MW`) MW |
+| `peak_shed_mw` | the most load that each of them sheds in an hour |
+| `net_import_mwh` | New York's net imports from each modeled neighbor, and from fixed-price trade (`"Sources"`) |
+| `import_mwh`, `export_mwh` | the same trade by direction: each modeled neighbor's hourly net flow, and each fixed-price tie |
+| `generation_mwh` | New York's generation by type |
+| `hydrogen_mwh` | generation of New York's hydrogen units, by zone |
+| `hydrogen_peak_mw` | the most that New York's hydrogen units together generate in an hour |
+| `co2_t`, `co2_biogenic_t` | New York's fossil and biogenic CO2 (t) |
+| `curtailed_share` | the fraction of New York's available energy that is curtailed, for `wind`, `solar_upv`, `hydro` and `behind_meter` (distributed solar and small hydro) |
+| `run` | the number of steps, the number not solved to optimality, the objective summed over steps (\$) and the seconds to simulate |
+
+For an item that a run does not have, its trade, generation and hydrogen are 0, and any other value is NaN. Each step's
+objective covers its whole `horizon`, so with a `horizon` of 48 hours and an `interval` of 24 most hours count twice in
+the sum, which is not the year's cost.
+
+# Example
+```julia
+ACORN.run_totals("base" => "out_a/1983", "more storage" => "out_b/1983", "new line" => "out_c/1983")
+```
+"""
+function run_totals(runs::Pair...)
+    isempty(runs) && error("run_totals needs a results folder")
+    labels = [string(label) for (label, _) in runs]
+    allunique(labels) && isdisjoint(labels, ("quantity", "item")) ||
+        error("each run needs a label of its own, other than \"quantity\" and \"item\"")
+    return _side_by_side([_run_totals(dir; limits=false) for (_, dir) in runs], labels)
+end
+run_totals(dir::AbstractString) = run_totals("value" => dir)
 
 """
     compare_results(a, b) -> DataFrame
@@ -204,18 +316,14 @@ options and input tables are not compared: check them before giving a cause for 
 A DataFrame with one row per quantity and item, and the columns `quantity`, `item`, `a`, `b` and `change` (`b` minus
 `a`). The quantities are:
 
-| `quantity` | Items |
-|:---|:---|
-| `unserved_mwh` | load shed in New York (`"NY"`), each zone and each modeled neighbor; `"reference bus"` |
-| `shedding_hours` | the hours New York sheds more than $(`PENALTY_TOL_MW`) MW |
-| `net_import_mwh` | New York's net imports from each modeled neighbor, and from fixed-price trade (`"Sources"`) |
-| `generation_mwh` | New York's generation by type |
-| `co2_t` | New York's fossil CO2 (t) |
-| `limit_mw`, `hours_at_limit`, `shedding_hours_at_limit` | each transmission limit, by side, from [`limits_in_shedding`](@ref) with its defaults |
+- those of [`run_totals`](@ref);
+- `limit_mw`, `hours_at_limit` and `shedding_hours_at_limit` for each transmission limit, by side, from
+  [`limits_in_shedding`](@ref) with its defaults.
 
 A lower limit is negative, so a negative change in it is a looser limit. For an item that only one run has, the
-other's generation and hours at a limit are 0, and any other value is NaN. The item `"reference bus"` is unserved
-load that the model did not place in a zone, which is all of it in a run with `shedding: "reference_bus"`.
+other's trade, generation, hydrogen and hours at a limit are 0, and any other value is NaN. The item
+`"reference bus"` is unserved load that the model did not place in a zone, which is all of it in a run with
+`shedding: "reference_bus"`.
 
 # Example
 ```julia
@@ -227,12 +335,7 @@ function compare_results(a::AbstractString, b::AbstractString)
     ra, rb = _run_totals(a), _run_totals(b)
     ra.time == rb.time || error("$a and $b do not have the same hours")
     isequal(ra.year, rb.year) || @warn("$a and $b simulate different years: $(ra.year) and $(rb.year)")
-    da, db, zones = Dict(ra.totals), Dict(rb.totals), merge(rb.zones, ra.zones)
-    keys_ab = unique(vcat(first.(ra.totals), first.(rb.totals)))
-    order = Dict(q => i for (i, q) in enumerate(unique(first.(keys_ab))))
-    sort!(keys_ab; by=k -> order[k[1]])                 # stable, so items keep the order of the runs' files
-    value(d, k) = get(d, k, k[1] in ("generation_mwh", "hours_at_limit", "shedding_hours_at_limit") ? 0.0 : NaN)
-    va, vb = value.(Ref(da), keys_ab), value.(Ref(db), keys_ab)
-    return DataFrame(quantity=first.(keys_ab), item=[i * get(zones, i, "") for (_, i) in keys_ab], a=va, b=vb,
-                     change=vb .- va)
+    out = _side_by_side((ra, rb), ("a", "b"))
+    out.change = out.b .- out.a
+    return out
 end

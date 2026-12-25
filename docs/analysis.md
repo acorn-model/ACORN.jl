@@ -6,9 +6,9 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 | Script | What it gives |
 |---|---|
 | `scripts/plot_zone_flows.py` | a plot of a week of zone-to-zone flows |
-| `scripts/compare_runs.py` | yearly totals of several runs, side by side |
+| `scripts/run_totals.jl` | totals of one or more runs, side by side |
 | `scripts/compare_results.jl` | the change in each total between two runs or two batches |
-| `scripts/shed_compare.py` | unserved-load events by zone, and the interfaces at a limit during them |
+| `scripts/shedding_events.jl` | the days on which each zone sheds load, for one or more runs |
 | `scripts/pockets.py` | the groups of zones that binding limits cut off from each other |
 | `scripts/co2_attribution.jl` | the emissions from making the electricity New York uses, imports included |
 | `scripts/hydrogen_balance.jl` | hydrogen from curtailed wind and solar against hydrogen burned |
@@ -17,27 +17,60 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 | `scripts/nodal_prices.py` | hourly prices at each bus, in `nodal_prices.csv`; needs `price_duals` and `results_detail: "full"` |
 
 Each script's docstring or header gives its usage. The Julia scripts below run as
-`julia --project=. scripts/<script>.jl <year folder> ...` and write beside the year's `zonal.nc`. `compare_results.jl`
-counts a flow as at its limit within 1 MW, and `shed_compare.py` within 0.1%.
+`julia --project=. scripts/<script>.jl <year folder> ...`. `run_totals.jl`, `compare_results.jl` and
+`shedding_events.jl` print their tables and write them to a file with `--out`; the others write beside the year's
+`zonal.nc`.
 
-## Comparing two runs
+## Totals of a run
 
-`ACORN.compare_results(<year folder a>, <year folder b>)` compares two runs of the same hours. It returns a row for
-each `quantity` and `item`, with the runs' values in `a` and `b` and the difference, `b` less `a`, in `change`.
+`scripts/run_totals.jl` prints the totals of one or more runs, with a column for each:
+
+```
+julia --project=. scripts/run_totals.jl base=<year folder> storage=<year folder>
+```
+
+The name before `=` heads the run's column. Without a name, the column has the folder's path. `--out <file.csv>` also
+writes the table.
+
+In Julia, `ACORN.run_totals("base" => dir_a, "storage" => dir_b)` returns the same table: the columns `quantity` and
+`item`, then one for each run. The runs can cover different hours or years.
 
 | Quantity | Items |
 |---|---|
-| `unserved_mwh` | New York (`NY`), each zone, each modeled neighbor, and the reference bus |
-| `shedding_hours` | New York's hours with unserved load, not counting the reference bus |
-| `net_import_mwh` | New York's net imports from each modeled neighbor, and from all the fixed-price ties together |
+| `unserved_mwh` | load shed in New York's zones together (`NY`), each zone and each modeled neighbor; unserved load at the `reference bus`, which `NY` leaves out |
+| `excess_mwh` | generation beyond load at the reference bus |
+| `shedding_hours` | the hours in which New York, each zone and each modeled neighbor shed more than 0.01 MW |
+| `peak_shed_mw` | the most load that each of them sheds in an hour |
+| `net_import_mwh` | New York's net imports from each modeled neighbor, and from all the fixed-price ties together (`Sources`) |
+| `import_mwh`, `export_mwh` | the same trade by direction, with each fixed-price tie on its own row |
 | `generation_mwh` | New York's generation by type |
-| `co2_t` | New York's fossil CO2 |
-| `limit_mw`, `hours_at_limit`, `shedding_hours_at_limit` | each interface limit, as in the next section |
+| `hydrogen_mwh` | generation of New York's hydrogen units, by zone |
+| `hydrogen_peak_mw` | the most that New York's hydrogen units together generate in an hour |
+| `co2_t`, `co2_biogenic_t` | New York's fossil and biogenic CO2 |
+| `curtailed_share` | the fraction of New York's available energy that is curtailed, for `wind`, `solar_upv`, `hydro` and `behind_meter` (distributed solar and small hydro) |
+| `run` | the number of steps, the number not solved to optimality, the objective summed over steps ($) and the seconds to simulate |
 
 Reading the table:
 
 - A run with `shedding: "reference_bus"` has all its unserved load in the item `reference bus`, and none in a zone.
-- For an item that only one run has, the other's generation and hours at a limit are 0, and any other value is NaN.
+- Imports from a modeled neighbor are the hourly net flow over all its lines and links, in the hours when that flow is
+  into New York. Exports are the net flow in the other hours.
+- Each step's objective covers its whole `horizon`. With a `horizon` of 48 hours and an `interval` of 24, most hours
+  count twice in the sum, which is not the year's cost.
+- For an item that a run does not have, its trade, generation and hydrogen are 0, and any other value is NaN.
+- The script leaves out the items that are 0 in every run.
+
+## Comparing two runs
+
+`ACORN.compare_results(<year folder a>, <year folder b>)` compares two runs of the same hours. It returns the rows of
+`run_totals`, with the runs' values in `a` and `b` and the difference, `b` less `a`, in `change`. It adds
+`limit_mw`, `hours_at_limit` and `shedding_hours_at_limit` for each interface limit
+([Interface limits during shedding](#interface-limits-during-shedding)).
+
+Reading the table:
+
+- For an item that only one run has, the other's trade, generation, hydrogen and hours at a limit are 0, and any other
+  value is NaN.
 - A lower limit is negative, so a negative `change` in it means a looser limit.
 - The function does not compare the runs' options or input tables, so check those before naming a cause.
 - It warns when the two runs simulate different years, since every run's hours are stamped 2019.
@@ -51,6 +84,28 @@ folders had no match. If any year folder in a batch has a `DONE` file, it uses o
 one.
 
 `--out` writes the table for every pair of year folders, before averaging, with the path in the column `run`.
+
+## Shedding events
+
+`scripts/shedding_events.jl` lists the days on which each of New York's zones sheds load. It takes one or more runs, as
+`run_totals.jl` does. It prints the energy each run sheds by zone and day, then the number of shedding hours that each
+pair of runs has in common.
+
+`ACORN.shedding_events(<year folder>)` returns a row for each zone and day with unserved load. An event is one zone's
+shedding on one day, so shedding that runs past midnight counts as two. It lists New York's zones by default;
+`zones=["ISONE"]` lists that modeled neighbor's days instead.
+
+| Column | Meaning |
+|---|---|
+| `zone`, `day` | the zone, and the date in New York's standard time |
+| `hours` | hours in which the zone sheds more than 0.01 MW |
+| `mwh`, `peak_mw` | the energy shed that day, and the most in an hour |
+| `first_hour`, `last_hour` | the first and last of those hours, 0 to 23 |
+
+The results' times are in UTC, five hours ahead of New York's standard time, and in 2019 whatever the weather year. The
+first five hours of a full year therefore fall on December 31, 2018.
+
+The function does not list unserved load at the reference bus.
 
 ## Interface limits during shedding
 

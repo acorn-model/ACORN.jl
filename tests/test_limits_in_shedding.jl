@@ -1,5 +1,5 @@
-# Tests of the shedding-limits and run-comparison queries (src/queries/limits_in_shedding.jl) on small results folders,
-# against values computed by hand. From the repository root:
+# Tests of the shedding and run-comparison queries (src/queries/limits_in_shedding.jl and shedding_events.jl) on small
+# results folders, against values computed by hand. From the repository root:
 #
 #     julia --project=. tests/test_limits_in_shedding.jl
 #
@@ -12,7 +12,7 @@ import CSV
 import Dates
 import NCDatasets
 import ACORN
-using ACORN: compare_results, limits_in_shedding
+using ACORN: compare_results, limits_in_shedding, run_totals, shedding_events
 using DataFrames
 
 const ZONES = ["E", "G", "PJM"]
@@ -69,7 +69,8 @@ function write_results(dir; eg_lower=-1600.0, unserved=UNSERVED, times=TIMES, ty
                                      ny_bus=2, rating_mw=repeat([line_rating, 315.0]; inner=T),
                                      flow_to_ny_mw=vcat(LINE, LINK)))
     CSV.write(joinpath(dir, "ties.csv"),
-              DataFrame(DateTime=times, source="Source_HQ", zone="E", import_mw=SOURCE, import_cap_mw=SOURCE_CAP))
+              DataFrame(DateTime=times, source="Source_HQ", zone="E", import_mw=SOURCE, import_cap_mw=SOURCE_CAP,
+                        export_mw=[0.0, 0.0, 0.0, 4.0, 0.0]))
     return dir
 end
 
@@ -119,6 +120,72 @@ item(t, quantity, item) = only(filter(r -> r.quantity == quantity && r.item == i
     @test calm.hours_at_limit == t.hours_at_limit
     late = write_results(mktempdir(); iface_times=TIMES .+ Dates.Hour(1))
     @test_throws "the hours of IF_6 are not zonal.nc's" limits_in_shedding(late)
+end
+
+# What the full results add for run_totals: the steps' outcomes, the run's time, curtailment and biogenic CO2
+function add_run_files(dir)
+    write(joinpath(dir, "timing.json"), """{"steps": 2, "objective_total": 5.5e6, "execute_seconds": 90}""")
+    CSV.write(joinpath(dir, "optimizer_stats.csv"), DataFrame(termination_status=[1, 7]))
+    CSV.write(joinpath(dir, "curtailment_summary.csv"),
+              DataFrame(zone=["E", "G", "E"], type=["solar_upv", "solar_upv", "wind"], available_mwh=[60.0, 40.0, 0.0],
+                        curtailed_mwh=[10.0, 0.0, 0.0]))
+    NCDatasets.NCDataset(joinpath(dir, "zonal.nc"), "a") do ds
+        NCDatasets.defVar(ds, "co2_biogenic_t", Float32[3 3 3 3 3; 0 0 0 0 0; 50 50 50 50 50], ("zone", "time"))
+        NCDatasets.defVar(ds, "reference_bus_excess_mw", Float32[0, 0, 0, 2, 0], ("time",))
+    end
+    return dir
+end
+
+@testset "run_totals" begin
+    dir = add_run_files(write_results(mktempdir(); types=["hydrogen", "gas_ct"]))
+    t = run_totals(dir)
+    value(quantity, name) = item(t, quantity, name).value
+    @test names(t) == ["quantity", "item", "value"] && allunique(eachrow(t[:, 1:2]))
+    @test [value("shedding_hours", z) for z in ("NY", "E", "G", "PJM")] == [2, 2, 1, 1]
+    @test [value("peak_shed_mw", z) for z in ("NY", "E", "G", "PJM")] == [200, 100, 150, 40]
+    @test (value("import_mwh", "PJM"), value("export_mwh", "PJM")) == (100, 0)
+    @test (value("import_mwh", "Source_HQ"), value("export_mwh", "Source_HQ")) == (70, 4)
+    @test value("hydrogen_mwh", "E") == 50 && value("hydrogen_mwh", "G") == 0 && value("hydrogen_peak_mw", "NY") == 10
+    @test !("PJM" in t.item[t.quantity .== "hydrogen_mwh"])
+    @test (value("co2_t", "NY"), value("co2_biogenic_t", "NY")) == (15, 15)         # not PJM's
+    @test value("curtailed_share", "solar_upv") ≈ 0.1
+    @test !("wind" in t.item[t.quantity .== "curtailed_share"])                       # none available
+    @test value("excess_mwh", "reference bus") == 2
+    @test [value("run", i) for i in ("steps", "objective, summed over steps", "seconds to simulate",
+                                     "steps not optimal")] == [2, 5.5e6, 90, 1]
+    @test !any(startswith("limit"), t.quantity)
+
+    # Runs of different hours, and items that one run lacks
+    later = write_results(mktempdir(); times=TIMES .+ Dates.Day(1), unserved=zeros(5, 3))
+    two = run_totals("base" => dir, :later => later)
+    @test names(two) == ["quantity", "item", "base", "later"]
+    @test all(r -> item(two, r.quantity, r.item).base == r.value, eachrow(t))
+    @test (item(two, "unserved_mwh", "PJM").base, item(two, "unserved_mwh", "PJM").later) == (40, 0)
+    @test item(two, "generation_mwh", "hydro").base == 0 && item(two, "hydrogen_mwh", "E").later == 0
+    @test isnan(item(two, "run", "steps").later)
+    @test_throws "label" run_totals("a" => dir, "a" => later)
+    @test_throws "label" run_totals("item" => dir)
+    @test_throws "needs a results folder" run_totals()
+    @test_throws "no zonal.nc" run_totals(mktempdir())
+end
+
+@testset "shedding_events" begin
+    # The first hour, midnight UTC on January 1, is 7 pm on December 31 in New York
+    dir = write_results(mktempdir())
+    e = shedding_events(dir)
+    @test e.zone == ["E", "G"] && all(==(Dates.Date(2018, 12, 31)), e.day)
+    @test (e.hours, e.mwh, e.peak_mw) == ([2, 1], [150, 150], [100, 150])
+    @test (e.first_hour, e.last_hour) == ([20, 21], [21, 21])
+    @test shedding_events(dir; tol=0.001).hours == [3, 1]
+    @test only(shedding_events(dir; zones="PJM").mwh) == 40
+
+    across = shedding_events(write_results(mktempdir(); times=TIMES .+ Dates.Hour(3)))      # from 3 am UTC
+    @test across.day[across.zone .== "E"] == [Dates.Date(2018, 12, 31), Dates.Date(2019, 1, 1)]
+    @test across.first_hour[across.zone .== "E"] == [23, 0]
+    @test isempty(shedding_events(write_results(mktempdir(); unserved=zeros(5, 3))))
+    @test_throws "no zone Z" shedding_events(dir; zones=["Z"])
+    @test_throws "tol must not be negative" shedding_events(dir; tol=-1)
+    @test_throws "NaN" shedding_events(write_results(mktempdir(); unserved=fill(NaN, 5, 3)))
 end
 
 @testset "compare_results" begin
@@ -177,6 +244,22 @@ end
     @test occursin(r"NY +150\.0 +0\.0 +-150\.0", printed)
     t = CSV.read(out, DataFrame)
     @test sort(unique(t.run)) == ["p1", "p2"]
+end
+
+@testset "run_totals.jl and shedding_events.jl" begin
+    a, b = write_results(mktempdir()), write_results(mktempdir(); unserved=[0 0 0; 0 0 0; 50 0 0; 0 0 0; 0 0 0])
+    calm = write_results(mktempdir(); unserved=zeros(5, 3))
+    script(name) = `$(Base.julia_cmd()) --startup-file=no --project=$(dirname(Base.active_project()))
+                    $(joinpath(@__DIR__, "..", "scripts", name))`
+    out = joinpath(mktempdir(), "out.csv")
+    printed = read(`$(script("run_totals.jl")) --out $out a=$a b=$b`, String)
+    @test occursin(r"unserved_mwh +a +b\n  NY +300\.0 +50\.0\n", printed) && !occursin(r"^  wind"m, printed)
+    @test names(CSV.read(out, DataFrame)) == ["quantity", "item", "a", "b"]
+    printed = read(`$(script("shedding_events.jl")) --out $out a=$a b=$b`, String)
+    @test occursin(r"E +12-31 +150\.0 +50\.0\n", printed) && occursin(r"G +12-31 +150\.0 +0\.0\n", printed)
+    @test occursin("Shedding hours: 2 in a, 1 in b, 1 in both", printed)
+    @test CSV.read(out, DataFrame).run == ["a", "a", "b"]
+    @test occursin("No New York zone sheds load", read(`$(script("shedding_events.jl")) $calm`, String))
 end
 
 for dir in ARGS
