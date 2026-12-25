@@ -41,12 +41,11 @@ prime movers and fuels. The network, the interfaces and the fixed-price ties are
 The Python in `preprocessing/` computes weather-dependent ratings from TGW (`ratings.py`, `make_ratings.py`,
 `weather/tgw.py`), `batch/` runs years on clusters and AWS, and `scripts/` analyzes outputs.
 
-Mapping the code turned up five problems. Three are fixed: `Statistics` is now listed in `Project.toml`, the links of
-`hvdc_config.csv` are built with modeled neighbors, and the comment in `add_reserves` says that the load is net of
-distributed solar and small hydro. Two remain:
-
-- The hydrogen units' comment gives a ramp of 38.4% of capacity per hour, but the code uses 10%.
-- `test_run`'s `thermal_config.csv` has a header and no rows, so `test_run` never uses fuel prices or fossil emissions.
+Mapping the code turned up five problems. Four are fixed: `Statistics` is now listed in `Project.toml`, the links of
+`hvdc_config.csv` are built with modeled neighbors, the comment in `add_reserves` says that the load is net of
+distributed solar and small hydro, and the hydrogen units' comment gives their ramp limit in the right units. One
+remains: `test_run`'s `thermal_config.csv` has a header and no rows, so `test_run` never uses fuel prices or fossil
+emissions.
 
 ## What Sienna provides
 

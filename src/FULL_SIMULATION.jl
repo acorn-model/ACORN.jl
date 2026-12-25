@@ -726,7 +726,8 @@ println("Building hydrogen generators...")
 
 for hg in eachrow(df_hydrogen)
     bus = first(get_components(x -> PSY.get_number(x) == hg.bus_id, Bus, sys))
-    # Ramp: 0.64%/min × 60 min/h = 38.4% of Pmax per hour
+    # In MW per minute: 10% of Pmax a minute, so the limit never binds from one hour to the next. The ramp limits of
+    # thermal_commitment are in its own table (commitment_parameters).
     ramp_rate = hg.pmax * 0.1
     hydrogen_fuel_cost_ts = fill(hg.hydrogen_fuel_price, n_hours)
     _add_thermal(sys, bus,
