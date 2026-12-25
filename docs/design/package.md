@@ -206,7 +206,7 @@ Python. Each script's tests move with it. The order is:
    before that one is removed.
 3. The batch runner in `batch/`, and `tests/reference/reference.py`, which checks the reference outputs. The runner goes
    late because long batches in progress use it, and a batch should come from one version of the code.
-4. The scripts in `docs/figures/` that draw the documentation's figures.
+4. The scripts in `docs/figures/` that draw the documentation's figures. This step is done.
 
 ## Reference outputs
 
