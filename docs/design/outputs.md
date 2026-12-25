@@ -123,7 +123,6 @@ Version 3 adds `zonal.nc` and `unit_summary.csv` to every run and writes `result
   the limits even when the branch flows passed them.
 - `zone_flows.csv` now counts merged parallel circuits between zones. That changes its values only for a network where
   such a circuit joins two zones (none in `test_run`).
-- `scripts/plot_zone_flows.py` reads New York's load from `zonal.nc`, and still reads the results of earlier versions.
 - `scripts/nodal_prices.jl` reads the duals from `results.nc`, so it needs a run with `results_detail: "full"`.
 
 The other files are unchanged.

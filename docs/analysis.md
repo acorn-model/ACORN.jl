@@ -5,7 +5,7 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 
 | Script | What it gives |
 |---|---|
-| `scripts/plot_zone_flows.py` | a plot of a week of zone-to-zone flows |
+| `scripts/plot_zone_flows.jl` | a plot of a week of flows between zones |
 | `scripts/run_totals.jl` | totals of one or more runs, side by side |
 | `scripts/compare_results.jl` | the change in each total between two runs or two batches |
 | `scripts/shedding_events.jl` | the days on which each zone sheds load, for one or more runs |
@@ -19,7 +19,7 @@ write are not part of the results schema. [Outputs](outputs.md) and [`zonal.nc`]
 Each script's docstring or header gives its usage. The Julia scripts below run as
 `julia --project=. scripts/<script>.jl <year folder> ...`. `run_totals.jl`, `compare_results.jl`,
 `shedding_events.jl` and `zone_pockets.jl` print their tables and write them to a file with `--out`; the others write beside the year's
-`zonal.nc`.
+`zonal.nc`. `plot_zone_flows.jl` runs with `--project=docs` and writes to the current folder unless `--out` gives a path.
 
 ## Totals of a run
 
@@ -146,6 +146,25 @@ In a run with `price_duals`, compare the prices (`lmp_usd_per_mwh` in `zonal.nc`
 ends. Equal prices mean that a slightly higher limit would not have lowered the cost. Different prices mean that
 something separates the zones, but it may be another limit, such as that of an overlapping interface, or `tie_hurdle`
 at a border.
+
+## Plot of the flows between zones
+
+`scripts/plot_zone_flows.jl` draws a heatmap of the hourly net flow between zones for one week. It has a row for each pair
+of New York's zones, or zone and neighbor, that lines join. Positive flow runs from the first to the second. A second
+panel shows the unserved load when there is any in those hours.
+
+```
+julia --project=docs scripts/plot_zone_flows.jl <year folder>
+```
+
+It runs in the documentation's environment, `docs/`, which has CairoMakie. The script's header says how to install the
+environment's packages.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--start` | centers the plot on the hour of New York's highest load | the first day, as `yyyy-mm-dd`; the results carry 2019 dates whatever the weather year |
+| `--days` | 7 | the number of days |
+| `--out` | `zone_flows.png` | the file; its ending sets the format: `.png`, `.pdf` or `.svg` |
 
 ## Zones cut off by limits
 

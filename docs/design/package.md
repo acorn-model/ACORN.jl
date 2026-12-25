@@ -200,9 +200,7 @@ and a list of units to retire in a run variant, for experiments that retire some
 The model is all in Julia. The Python around it is to move to Julia in version 1.8.0, so that ACORN no longer needs
 Python. Each script's tests move with it. The order is:
 
-1. The results scripts in `scripts/`. `run_totals` replaces `compare_runs.py`, and `shedding_events` and
-   `limits_in_shedding` replace `shed_compare.py`. `nodal_prices` replaces `nodal_prices.py`, and `zone_pockets`
-   replaces `pockets.py`. The plot of zone flows is still to be ported.
+1. The results scripts in `scripts/`. This step is done.
 2. The line and interface ratings in `preprocessing/`. The Julia version has to reproduce the Python version's ratings
    before that one is removed.
 3. The batch runner in `batch/`, and `tests/reference/reference.py`, which checks the reference outputs. The runner goes

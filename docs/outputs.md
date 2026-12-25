@@ -482,7 +482,6 @@ To read the tables elsewhere:
 - `ACORN.read_table("<year folder>", "ActivePowerVariable__ThermalStandard")` gives a table in the long form that
   PowerSimulations exports (`DateTime`, `name`, `value`). It reads `results.nc`, a `<key>_UC.csv` beside it, or the CSV
   files that older results hold. `ACORN.table_keys("<year folder>")` lists the tables.
-- `scripts/psi_tables.py` has the same two functions in Python; its `table_keys` also takes a pattern for the names.
 - To read an array directly, `ds = NCDataset("results.nc")` opens the file, and `ds["ActivePowerVariable__ThermalStandard_UC"][:, :]`
   reads one array as (component × time), since NCDatasets reverses the file's dimension order.
 

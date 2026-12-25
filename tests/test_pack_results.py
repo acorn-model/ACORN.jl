@@ -1,4 +1,4 @@
-"""Tests for reading and packing PowerSimulations' tables: scripts/psi_tables.py and batch/pack_results.py."""
+"""Tests for packing PowerSimulations' tables into results.nc: batch/pack_results.py."""
 import importlib.util
 import sys
 from pathlib import Path
@@ -19,7 +19,6 @@ def load(path):
     return mod
 
 
-psi_tables = load(ROOT / "scripts" / "psi_tables.py")
 pack_results = load(ROOT / "batch" / "pack_results.py")
 
 TIMES = pd.date_range("2019-01-01", periods=3, freq="h")
@@ -45,17 +44,24 @@ def long_sorted(df):
              .sort_values(["DateTime", "name"]).reset_index(drop=True)[["DateTime", "name", "value"]]
 
 
-def test_read_table_from_csv_and_packed_file(tmp_path):
+def packed(folder, key):
+    """The table `key` of a packed results.nc in long form, without the hours that have no value."""
+    with xr.open_dataset(folder / "results.nc") as ds:
+        wide = ds[f"{key}_UC"].to_pandas()
+    wide.index.name, wide.columns.name = "DateTime", "name"
+    return wide.stack().dropna().rename("value").reset_index()
+
+
+def test_packed_file_holds_the_tables(tmp_path):
     v1 = write_v1(tmp_path / "v1")
     out = tmp_path / "packed"
     stats = pack_results.pack(v1, out)
     assert stats["tables"] == 2 and (out / "results.nc").exists() and (out / "unserved_summary.csv").exists()
-    for folder in (v1, out):
-        for key, df in TABLES.items():
-            pd.testing.assert_frame_equal(long_sorted(psi_tables.read_table(folder, key)), long_sorted(df))
-        assert psi_tables.read_table(folder, "FuelCostParameter__ThermalStandard") is None
-        assert psi_tables.table_keys(folder, "ActivePowerReserveVariable__*") == \
-            ["ActivePowerReserveVariable__VariableReserve__Spin"]
+    for key, df in TABLES.items():
+        pd.testing.assert_frame_equal(long_sorted(packed(out, key)), long_sorted(df))
+    with xr.open_dataset(out / "results.nc") as ds:
+        assert sorted(v for v in ds.data_vars) == sorted(f"{key}_UC" for key in TABLES)
+        assert all(ds[f"{key}_UC"].attrs["source_file"] == f"{key}_UC.csv" for key in TABLES)
 
 
 def test_pack_copies_or_recasts_results_nc(tmp_path):
@@ -72,16 +78,12 @@ def test_pack_copies_or_recasts_results_nc(tmp_path):
 
 
 def test_version2_folder_with_a_table_as_csv(tmp_path):
-    """ACORN writes a table with no rows as <key>_UC.csv beside results.nc; reading and packing must accept it."""
+    """ACORN writes a table with no rows as <key>_UC.csv beside results.nc; packing must accept it."""
     v1 = write_v1(tmp_path / "v1")
     v2 = tmp_path / "v2"
     pack_results.pack(v1, v2)
     pd.DataFrame(columns=["DateTime", "name", "value"]).to_csv(v2 / "ActivePowerVariable__HydroDispatch_UC.csv",
                                                                 index=False)
-    t = psi_tables.read_table(v2, "ActivePowerVariable__HydroDispatch")
-    assert t is not None and len(t) == 0 and list(t.columns) == ["DateTime", "name", "value"]
-    assert psi_tables.table_keys(v2, "ActivePowerVariable__*") == \
-        ["ActivePowerVariable__HydroDispatch", "ActivePowerVariable__ThermalStandard"]
     stats = pack_results.pack(v2, tmp_path / "out")
     assert stats["tables"] == 2 and (tmp_path / "out" / "ActivePowerVariable__HydroDispatch_UC.csv").exists()
     assert (tmp_path / "out" / "results.nc").read_bytes() == (v2 / "results.nc").read_bytes()
@@ -89,7 +91,7 @@ def test_version2_folder_with_a_table_as_csv(tmp_path):
 
 def test_zonal_only_folder(tmp_path, capsys):
     """With results_detail "zonal" (schema version 3) a folder has zonal.nc and no tables: packing copies the files
-    and writes no results.nc, and read_table finds nothing."""
+    and writes no results.nc."""
     v3 = tmp_path / "v3"
     v3.mkdir()
     xr.Dataset({"generation_mw": (("time", "zone"), np.ones((3, 2)))},
@@ -102,5 +104,3 @@ def test_zonal_only_folder(tmp_path, capsys):
     assert not (out / "results.nc").exists()
     assert (out / "zonal.nc").read_bytes() == (v3 / "zonal.nc").read_bytes()
     assert (out / "unit_summary.csv").exists()
-    assert psi_tables.read_table(v3, "ActivePowerVariable__ThermalStandard") is None
-    assert psi_tables.table_keys(v3, "ActivePowerVariable__*") == []
