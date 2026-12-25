@@ -666,9 +666,12 @@ DataFrame([merge((bus=name,), against_base(dir)) for (name, dir) in ("Leeds" => 
 #
 # - A load that changes from hour to hour, such as a factory with shifts, leaves out `mw`. Its hourly values go into
 #   `load_added_<YEAR>.csv`, in the folder with the other series.
-# - An electrolyzer that runs steadily is a constant load at its bus. ACORN has no option for a load that runs only
-#   when power is cheap. What it can move in time is part of the electric vehicle and heat pump load, by a few
-#   hours (`flexible_demand`).
+# - An electrolyzer that runs only while power is cheap enough sets `value`, what a MWh is worth to it, in \$/MWh. It
+#   cuts back while power at its bus costs more. With `min_level`, it never cuts below that share.
+# - A data center that can postpone some of its computing sets `shift_fraction`, the share that can wait, and
+#   `max_delay_hours`, for how long.
+#
+# [Options](options.md#added_loads) has an example of each.
 #
 # ## Where to go next
 #

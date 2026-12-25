@@ -443,6 +443,11 @@ function export_zonal_results(res, sys, path; catalog, ny_zones, load_stages, fl
                         ("FlexLoadBacklog__ShiftablePowerLoad", "backlog"))
         _add_rows!(flex[name], pos, _read_long(res, key), flex_index; skipped=unknown)
     end
+    # what the added loads that cut back don't use (src/load_cut_back.jl), when the model has any
+    cut = zeros(nt, nz)
+    cut_long = _read_long(res, "LoadCut__InterruptiblePowerLoad")
+    _add_rows!(cut, pos, cut_long, Dict(PSY.get_name(l) => (zi[bus_zone_of(l)],)
+                                        for l in PSY.get_components(PSY.InterruptiblePowerLoad, sys)); skipped=unknown)
     # PowerSimulations 0.33.5 has one balance slack per subnetwork, named after the subnetwork's reference bus
     # (network_slack_variables.jl)
     ref_index = Dict(string(b) => (zi[z],) for (b, z) in zone_of_bus)
@@ -555,7 +560,7 @@ function export_zonal_results(res, sys, path; catalog, ny_zones, load_stages, fl
 
     # --- each zone's energy balance; the reference-bus slack belongs to the reference bus's zone ---
     supply = dropdims(sum(generation; dims=3); dims=3) .+ dropdims(sum(storage["discharge"]; dims=3); dims=3) .+
-             imports .+ unserved .+ flex["deferred"]
+             imports .+ unserved .+ flex["deferred"] .+ cut
     demand = load .+ dropdims(sum(storage["charge"]; dims=3); dims=3) .+ exports .+ flex["added"]
     supply .+= slack_up_z
     demand .+= slack_down_z
@@ -603,7 +608,10 @@ function export_zonal_results(res, sys, path; catalog, ny_zones, load_stages, fl
         put("flex_added_mw", flex["added"], tz, "MW", "load that flexible demand adds in the hour")
         put("flex_backlog_mwh", flex["backlog"], tz, "MWh",
             "flexible demand's backlog at the end of the hour (positive: owed; negative: served early)")
-        put("load_after_flex_mw", load .- flex["deferred"] .+ flex["added"], tz, "MW", "load after flexible demand")
+        cut_long === nothing ||
+            put("load_cut_mw", cut, tz, "MW", "added loads' cuts while power costs more than their value")
+        put("load_after_flex_mw", load .- flex["deferred"] .+ flex["added"] .- cut, tz, "MW",
+            cut_long === nothing ? "load after flexible demand" : "load after flexible demand and the added loads' cuts")
         put("unserved_mw", unserved, tz, "MW", "load shed by the Shed_ units")
         put("reference_bus_unserved_mw", slack_up, ("time",), "MW", "system balance slack up, at the reference bus")
         put("reference_bus_excess_mw", slack_down, ("time",), "MW",

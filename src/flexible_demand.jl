@@ -2,7 +2,8 @@
 # charging (the `ev` load component) and of the load that residential heat pumps add (`res`) can be served up to
 # `max_advance_hours` earlier or `max_delay_hours` later than its series gives. Each pair of load bus and flexible
 # component is one ShiftablePowerLoad, named `flex_<component>_<bus>` and modeled with ACORN's formulation
-# `FlexibleLoadShift`. For one device, in hour t of a step's horizon (t = 1, ..., T), let f_t be its flexible profile
+# `FlexibleLoadShift`. So is each load of the `added_loads` option that sets `shift_fraction`, as `flex_added_<name>`
+# (add_shifting_loads! in src/added_loads.jl). For one device, in hour t of a step's horizon (t = 1, ..., T), let f_t be its flexible profile
 # (the fraction times the component's part of the bus's load, before distributed PV and small hydro are subtracted),
 # F the largest f_t of the year, L_t the bus's load as built (after that subtraction and the clamp at 0),
 # D = max_delay_hours and A = max_advance_hours:
@@ -48,30 +49,34 @@ function add_flexible_demand!(sys, settings, component_load, bus_load, bus_zone,
     rows = DataFrame(device=String[], component=String[], bus=Int[], zone=String[], capacity_mw=Float64[],
                      fraction=Float64[], max_advance_hours=Int[], max_delay_hours=Int[])
     for c in FLEX_COMPONENTS, b in sort(collect(keys(bus_load)))
-        s = settings[c]
-        (s.fraction > 0 && haskey(component_load, (c, b))) || continue
-        f = s.fraction .* max.(component_load[(c, b)], 0.0)
-        load = max.(bus_load[b], 0.0)
-        cap, load_max = maximum(f), maximum(load)
-        (cap > 0 && load_max > 0) || continue
-        name = "flex_$(c)_$(b)"
-        bus = first(PSY.get_components(x -> PSY.get_number(x) == b, PSY.ACBus, sys))
-        # load_balance_time_horizon is not used by FlexibleLoadShift, which reads its windows from ext
-        device = PSY.ShiftablePowerLoad(; name=name, available=true, bus=bus, active_power=0.0,
-            active_power_limits=(min=0.0, max=cap / base_power), reactive_power=0.0,
-            max_active_power=cap / base_power, max_reactive_power=0.0, base_power=base_power,
-            load_balance_time_horizon=max(1, s.max_delay_hours),
-            operation_cost=PSY.LoadCost(; variable=PSY.CostCurve(PSY.LinearCurve(0.0)), fixed=0.0),
-            ext=Dict{String, Any}("component" => c, "max_advance_hours" => s.max_advance_hours,
-                                  "max_delay_hours" => s.max_delay_hours, "bus_load_max_mw" => load_max))
-        PSY.add_component!(sys, device)
-        PSY.add_time_series!(sys, device, PSY.SingleTimeSeries("max_active_power",
-            TimeArray(model_hours(), f ./ cap); scaling_factor_multiplier=PSY.get_max_active_power))
-        PSY.add_time_series!(sys, device, PSY.SingleTimeSeries("bus_load",
-            TimeArray(model_hours(), load ./ load_max)))
-        push!(rows, (name, c, b, string(bus_zone[b]), cap, s.fraction, s.max_advance_hours, s.max_delay_hours))
+        haskey(component_load, (c, b)) || continue
+        _add_shiftable_load!(rows, sys, "flex_$(c)_$(b)", c, b, bus_zone[b], component_load[(c, b)], bus_load[b],
+                             settings[c], base_power)
     end
     return rows
+end
+
+# Add the device `name` for the load series `series` (MW) at bus `b`, with the settings `s` (fraction, max_advance_hours,
+# max_delay_hours), and its row to `rows`; none if the series or the bus's load `load` (MW) is never above 0
+function _add_shiftable_load!(rows, sys, name, component, b, zone, series, load, s, base_power)
+    f, load = s.fraction .* max.(series, 0.0), max.(load, 0.0)
+    cap, load_max = maximum(f), maximum(load)
+    (cap > 0 && load_max > 0) || return
+    bus = first(PSY.get_components(x -> PSY.get_number(x) == b, PSY.ACBus, sys))
+    # load_balance_time_horizon is not used by FlexibleLoadShift, which reads its windows from ext
+    device = PSY.ShiftablePowerLoad(; name=name, available=true, bus=bus, active_power=0.0,
+        active_power_limits=(min=0.0, max=cap / base_power), reactive_power=0.0,
+        max_active_power=cap / base_power, max_reactive_power=0.0, base_power=base_power,
+        load_balance_time_horizon=max(1, s.max_delay_hours),
+        operation_cost=PSY.LoadCost(; variable=PSY.CostCurve(PSY.LinearCurve(0.0)), fixed=0.0),
+        ext=Dict{String, Any}("component" => component, "max_advance_hours" => s.max_advance_hours,
+                              "max_delay_hours" => s.max_delay_hours, "bus_load_max_mw" => load_max))
+    PSY.add_component!(sys, device)
+    PSY.add_time_series!(sys, device, PSY.SingleTimeSeries("max_active_power",
+        TimeArray(model_hours(), f ./ cap); scaling_factor_multiplier=PSY.get_max_active_power))
+    PSY.add_time_series!(sys, device, PSY.SingleTimeSeries("bus_load", TimeArray(model_hours(), load ./ load_max)))
+    push!(rows, (name, component, b, string(zone), cap, s.fraction, s.max_advance_hours, s.max_delay_hours))
+    return
 end
 
 ###############################################################################
@@ -266,7 +271,7 @@ end
 """
     export_flexible_demand(res, path, devices)
 
-Write `flexible_demand.csv`, one row per device: `device`, `component` (`ev` or `res`), `bus` (number), `zone`,
+Write `flexible_demand.csv`, one row per device: `device`, `component` (`ev`, `res` or an added load's name), `bus` (number), `zone`,
 `capacity_mw` (F, the device's largest flexible load over the run), `fraction`, `max_advance_hours`,
 `max_delay_hours`, and, over the output hours (the year's, or the window's), `deferred_mwh`, the energy the device took
 out of its hours (the sum of `d_t`); `added_mwh`, the energy it added (the sum of `r_t`); and `backlog_end_mwh`, its
@@ -290,9 +295,10 @@ function export_flexible_demand(res, path, devices)
     by_name = Dict(zip(final.name, final.value))
     out.backlog_end_mwh = [get(by_name, n, 0.0) for n in out.device]
     CSV.write(joinpath(path, "flexible_demand.csv"), out)
-    shifted = Dict(c => sum(out.deferred_mwh[out.component .== c]; init=0.0) for c in FLEX_COMPONENTS)
+    components = union(FLEX_COMPONENTS, out.component)
+    shifted = Dict(c => sum(out.deferred_mwh[out.component .== c]; init=0.0) for c in components)
     println("Flexible demand: $(nrow(out)) devices moved " *
-            join(["$(c) $(round(shifted[c]; digits=1)) MWh" for c in FLEX_COMPONENTS], " and ") *
+            join(["$(c) $(round(shifted[c]; digits=1)) MWh" for c in components], " and ") *
             " out of their hours, and added $(round(sum(out.added_mwh); digits=1)) MWh")
     return shifted
 end

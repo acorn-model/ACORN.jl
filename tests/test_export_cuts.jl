@@ -16,6 +16,7 @@ include(joinpath(@__DIR__, "..", "src", "neighbors.jl"))           # TIE_HURDLE,
 include(joinpath(@__DIR__, "..", "src", "year_overlap.jl"))        # hydro_periods.jl's SeriesYears
 include(joinpath(@__DIR__, "..", "src", "hydro_periods.jl"))       # ACORNProblem
 include(joinpath(@__DIR__, "..", "src", "flexible_demand.jl"))     # FlexLoadDeferred, which add_shed_limits! reads
+include(joinpath(@__DIR__, "..", "src", "load_cut_back.jl"))       # LoadCut, which it reads too
 
 base_power = 100.0
 MODEL_HOURS[] = DateTime(2019, 1, 1):Hour(1):DateTime(2019, 1, 1, 3)

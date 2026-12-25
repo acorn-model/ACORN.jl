@@ -89,7 +89,9 @@ read them and the files those scripts write.
 | `curtailment_by_unit.csv` | always | unit |
 | `curtailment_hourly.csv` | always | hour, zone and type |
 | `curtailment_summary.csv` | always | zone and type |
-| `flexible_demand.csv` | flexible demand with a fraction above 0 (the default) | load bus and component |
+| `flexible_demand.csv` | flexible demand with a fraction above 0 (the default), or an added load with `shift_fraction` | load bus and component |
+| `added_loads.csv` | `added_loads` | added load |
+| `added_loads_hourly.csv` | `added_loads` | hour |
 | `hydro_energy_periods.csv` | `hydro_energy_periods` | large hydro unit and period |
 | `neighbors.csv` | `neighbors: "modeled"` | hour and region |
 | `neighbor_ties.csv` | `neighbors: "modeled"` | hour and border line or link |
@@ -260,13 +262,34 @@ in which more than 0.001 MW of the type was curtailed in the zone. The files cov
 
 ## Files that one option adds
 
-### `flexible_demand.csv`
+### `added_loads.csv` and `added_loads_hourly.csv`
 
-One row per flexible demand device: a load bus and a component.
+`added_loads.csv` has one row per load of the option [`added_loads`](options.md#added_loads).
 
 | Column | Unit | Meaning |
 |---|---|---|
-| `device`, `component` | | the device, and `ev` or `res` |
+| `name`, `bus`, `zone` | | the load, its bus and its zone |
+| `full_mwh` | MWh | the energy it would use without cutting back |
+| `cut_mwh` | MWh | the energy it cut, for a load with `value` |
+| `hours_cut` | h | the hours in which it cut more than 0.001 MW |
+| `moved_mwh` | MWh | the energy served earlier or later than its own hour, for a load with `shift_fraction` |
+| `used_mwh` | MWh | the energy it used |
+
+`used_mwh` is `full_mwh` less `cut_mwh`. For a load that moves, `full_mwh` and `used_mwh` also differ by the energy
+moved into or out of the output hours, such as energy still owed after the last one.
+
+`added_loads_hourly.csv` has the column `datetime` and one column per load, with the MW it used in each hour.
+
+If load goes unserved at the bus of an added load, the files don't show it, because the model doesn't say which of the
+bus's loads is unserved. `unserved_by_bus.csv` has those hours.
+
+### `flexible_demand.csv`
+
+One row per flexible demand device: a load bus and a component, or an added load that can move.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `device`, `component` | | the device, and `ev`, `res` or the added load's name |
 | `bus`, `zone` | | its bus and zone |
 | `capacity_mw` | MW | its largest flexible load over the run |
 | `fraction`, `max_advance_hours`, `max_delay_hours` | | the settings the run used |
@@ -437,8 +460,8 @@ With `monitored_branches: "limited"` (the default), `PTDFBranchFlow__Line_UC` an
 hold the flows of the monitored lines only. With `price_duals`, the `FlowRateConstraint` arrays hold their shadow
 prices only. `branch_flows.csv` has every line's flow.
 
-With flexible demand on, the file also holds five arrays whose components are the flexible demand devices,
-`flex_<component>_<bus>`:
+With flexible demand on, or an added load that can move, the file also holds five arrays whose components are the
+flexible demand devices, `flex_<component>_<bus>`, and `flex_added_<name>` for an added load that can move:
 
 | Array | Unit | Value in each hour |
 |---|---|---|
@@ -450,6 +473,9 @@ With flexible demand on, the file also holds five arrays whose components are th
 
 `L_t` is net of distributed solar and small hydro, and at least 0. A bus's load after shifting is `L_t` minus the sum of
 its devices' `d_t` plus the sum of their `r_t`. `src/flexible_demand.jl` gives the formulation.
+
+With an added load that cuts back, `LoadCut__InterruptiblePowerLoad_UC` gives what it cut in each hour, in MW, for the
+component `cut_<name>`. `src/load_cut_back.jl` gives the formulation.
 
 To read the tables elsewhere:
 
