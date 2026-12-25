@@ -192,6 +192,7 @@ Some options read further series:
 | `hydro_periods_<YEAR>.csv` | [`hydro_energy_periods`](options.md#hydro_energy_periods) |
 | `temperature_<YEAR>.csv` | [`thermal_derating`](options.md#thermal_derating) |
 | `neighbor_*_<YEAR>.csv` | [`neighbors: "modeled"`](options.md#neighbors) |
+| `load_added_<YEAR>.csv` | [`added_loads`](options.md#added_loads), for a load that changes from hour to hour |
 
 Each file starts with a `datetime` column, in UTC on the 2019 calendar. There is no leap day: every file has exactly
 8760 rows.

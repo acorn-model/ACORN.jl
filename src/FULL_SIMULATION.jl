@@ -34,6 +34,7 @@ include(joinpath(@__DIR__, "post_process.jl"))
 include(joinpath(@__DIR__, "neighbors.jl"))
 include(joinpath(@__DIR__, "hydro_periods.jl"))
 include(joinpath(@__DIR__, "flexible_demand.jl"))
+include(joinpath(@__DIR__, "added_loads.jl"))
 include(joinpath(@__DIR__, "zonal_results.jl"))
 
 # timing.json records each stage's seconds and the process's peak memory up to the stage's end. Sys.maxrss() never
@@ -151,6 +152,7 @@ branch_flow_limits   = options["branch_flow_limits"]
 monitored_branches   = options["monitored_branches"]
 results_detail       = options["results_detail"]
 flexible_demand      = options["flexible_demand"]
+added_loads          = options["added_loads"]
 overlap_days         = options["overlap_days"]
 hydrogen_fuel        = options["hydrogen_fuel"]
 ny_gas_fuel          = options["ny_gas_fuel"]
@@ -881,23 +883,35 @@ for (b, ts) in bus_load
     ts .-= share .* offset_z[z]
 end
 
+# 5. Loads added at single buses (src/added_loads.jl). They come after step 4, so they don't change how the distributed
+# solar and small hydro are shared over the zone's buses.
+let zones = Dict(Int(r.busIdx) => string(r.zone) for r in eachrow(df_bus))
+    hourly() = read_series(year_series, "load_added")
+    added = add_loads!(bus_load, bus_zone, zone_totals, added_loads, zones, hourly)
+    for r in eachrow(added)
+        println("  Added load $(r.name) at bus $(r.bus), zone $(r.zone): $(round(r.mean_mw; digits=1)) MW on " *
+                "average, $(round(r.peak_mw; digits=1)) MW at most")
+    end
+end
+
 # Step 4 subtracts from each bus a share of its zone's distributed solar and small hydro equal to the bus's share of
 # the zone's gross load, so in hours when that output exceeds the zone's gross load, every bus in the zone goes
-# negative. Step 5 clamps them at 0, dropping the excess; export_curtailment reports it as behind_meter curtailment.
+# negative, except one with a large enough added load. Step 6 clamps them at 0, dropping the excess; export_curtailment
+# reports it as behind_meter curtailment.
 behind_meter = Dict(string(z) => (available=v, dropped=zeros(length(v))) for (z, v) in offset_z)
 for (b, ts) in bus_load
     z = string(bus_zone[b])
     haskey(behind_meter, z) && (behind_meter[z].dropped .+= max.(.-ts, 0.0))
 end
 
-# 5. Add to system (clamp ≥ 0)
+# 6. Add to system (clamp ≥ 0)
 for (b, ts) in bus_load
     bus = first(get_components(x -> PSY.get_number(x) == b, Bus, sys))
     _build_load(sys, bus, "load_$(b)", max.(ts, 0.0))
 end
 println("  Added $(length(bus_load)) loads")
 
-# 6. Flexible demand (src/flexible_demand.jl): a ShiftablePowerLoad per load bus and flexible component
+# 7. Flexible demand (src/flexible_demand.jl): a ShiftablePowerLoad per load bus and flexible component
 flex_devices = add_flexible_demand!(sys, flexible_demand, flex_component_load, bus_load, bus_zone, base_power)
 if nrow(flex_devices) > 0
     println("  Added $(nrow(flex_devices)) flexible demand devices, with flexible capacity " *
@@ -1476,7 +1490,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "commitment_parameters" => options["commitment_parameters"],
                           "heat_rate_basis" => heat_rate_basis,
                           "one_way_trade" => one_way_trade, "price_duals" => price_duals,
-                          "ny_load_multiplier" => ny_load_multiplier,
+                          "ny_load_multiplier" => ny_load_multiplier, "added_loads" => added_loads,
                           "import_prices" => options["import_prices"], "export_price" => export_price,
                           "import_co2_rates" => options["import_co2_rates"],
                           "neighbors" => neighbors_mode,
