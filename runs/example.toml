@@ -27,18 +27,6 @@ years = 1983
 
 # --- Every run needs these --------------------------------------------------------------------------
 
-# How many hours ahead each optimization looks.
-#   - a number of hours: 48 in test_run
-# horizon = 48
-
-# The hours from the start of one optimization to the start of the next.
-#   - a number of hours: 24 in test_run
-# interval = 24
-
-# The base power of the system and its generators, in MVA.
-#   - a number, usually 100
-# base_power = 100
-
 # Multipliers for the four load series, all four of which a run needs.
 #   - base: multiplies load_baseline_<YEAR>.csv
 #   - res: multiplies load_resstock_<YEAR>.csv
@@ -306,6 +294,14 @@ years = 1983
 #   - a whole number of at least 1; PowerSimulations' own default is 1024
 # results_cache_mib = 128
 
+# How many hours ahead each optimization looks.
+#   - a whole number of hours, at least interval
+# horizon = 48
+
+# The hours from the start of one optimization to the start of the next.
+#   - a whole number of hours above 0, at most horizon
+# interval = 24
+
 # The first step to simulate.
 #   - a whole number, counting steps of interval hours from 1 January
 # start_step = 1
@@ -323,6 +319,10 @@ years = 1983
 #   - false: no starting point is passed
 #   - true: the previous step's solution is the starting point
 # warm_start = false
+
+# The base power of the system and its generators, in MVA.
+#   - a number above 0
+# base_power = 100
 
 # --- Outputs ----------------------------------------------------------------------------------------
 

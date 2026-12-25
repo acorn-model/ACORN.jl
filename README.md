@@ -68,7 +68,7 @@ The repository holds one example run (`runs/test_run`) and its series for one we
 
 ACORN solves one optimization per day, with PowerSimulations.jl. Each daily optimization is a step. It chooses the
 hourly output of every unit over the next 48 hours at the lowest cost, which includes fuel, imports and penalties. The
-48 hours and the daily step are the example's settings (`horizon` and `interval`).
+48 hours and the daily step are the defaults of `horizon` and `interval`.
 
 Each optimization must keep the flow on each interface and each tie within its limit, and respect each unit's limits,
 such as a storage unit's energy and a hydro plant's available water. By default these limits always hold.

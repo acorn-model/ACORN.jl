@@ -197,7 +197,7 @@ and a list of units to retire in a run variant, for experiments that retire some
 
 ## Moving the Python to Julia
 
-The model is all in Julia. The Python around it is to move to Julia in version 1.7.0, so that ACORN no longer needs
+The model is all in Julia. The Python around it is to move to Julia in version 1.8.0, so that ACORN no longer needs
 Python. Each script's tests move with it. The order is:
 
 1. The results scripts in `scripts/`. Parts of `compare_runs.py` and `shed_compare.py` are already in

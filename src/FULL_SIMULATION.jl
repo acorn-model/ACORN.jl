@@ -232,8 +232,8 @@ if isdir(year_output_dir) && !isempty(readdir(year_output_dir)) && !isfile(joinp
           "move it before running $(sim_year)")
 end
 run_name = ENV["RUN_NAME"]
-horizon    = config["horizon"]
-interval   = config["interval"]
+horizon    = options["horizon"]
+interval   = options["interval"]
 
 # The model's hours: the year's, with overlap_days of the neighboring years' series before and after them where the
 # series folder has those years (src/year_overlap.jl)

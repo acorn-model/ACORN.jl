@@ -37,6 +37,9 @@ end
     @test o["start_step"] === 1 && o["ny_load_multiplier"] === 1.0
     @test o["solver"] == "gurobi" && o["neighbors"] == "fixed_price" && o["overlap_days"] == 0
     @test o["fuel_price_file"] == "time_series/fuelPriceWeekly_2023.csv"
+    # without the steps and the base power, a run takes the values that test_run sets
+    @test ACORN.read_options(config_without("horizon", "interval", "base_power")) == o
+    @test (o["horizon"], o["interval"]) === (48, 24)
     # conversions
     o = ACORN.read_options(config_with("solver" => "HiGHS", "mip_gap" => 0, "start_step" => 15.0,
                                        "ny_load_multiplier" => 2, "thermal_formulation" => "full_load_dispatch",
@@ -52,6 +55,9 @@ end
 
 @testset "each option's check" begin
     cases = [
+        "horizon" => (0, "horizon must be a whole number of hours above 0, not 0"),
+        "interval" => (1.5, "interval must be a whole number of hours above 0, not 1.5"),
+        "base_power" => ("100", "base_power must be a number above 0, not \"100\""),
         "transmission_ratings" => ("hourly", "transmission_ratings must be \"static\" or \"dynamic\""),
         "branch_flow_limits" => ("never", "branch_flow_limits must be \"auto\" or \"always\""),
         "monitored_branches" => ("some", "monitored_branches must be \"limited\" or \"all\""),
@@ -107,7 +113,7 @@ end
         @test_throws message ACORN.read_options(config_with(key => value))
     end
     # a value that Float64 or Int can't convert throws Julia's own error
-    @test_throws MethodError ACORN.read_options(config_with("base_power" => "100"))
+    @test_throws MethodError ACORN.read_options(config_with("time_limit" => "100"))
     @test_throws InexactError ACORN.read_options(config_with("start_step" => 1.5))
 end
 
@@ -189,6 +195,7 @@ end
 @testset "combinations of options" begin
     nodes = ("neighbors" => "modeled", "shedding" => "every_bus")
     @test ACORN.read_options(config_with(nodes...))["neighbors"] == "modeled"
+    @test_throws "horizon (12 h) must be at least interval (24 h)" ACORN.read_options(config_with("horizon" => 12))
     @test_throws "neighbors \"modeled\" needs shedding \"every_bus\"" ACORN.read_options(
         config_with("neighbors" => "modeled", "shedding" => "reference_bus"))
     @test_throws "so neighbor_buses can't be false" ACORN.read_options(config_with(nodes..., "neighbor_buses" => false))
@@ -245,10 +252,10 @@ end
     # keys that start with "_" and sim_years are accepted (test_run has both)
     @test haskey(TEST_RUN, "_comment") && haskey(TEST_RUN, "sim_years")
     @test ACORN.read_options(config_with("_note" => "anything"))["sim_years"] == TEST_RUN["sim_years"]
-    @test_throws "simulation.json has no \"horizon\", which every run needs" ACORN.read_options(
-        config_without("horizon"))
-    @test_throws "simulation.json has no \"horizon\" or \"interval\"" ACORN.read_options(
-        config_without("horizon", "interval"))
+    @test_throws "simulation.json has no \"load_scaling\", which every run needs" ACORN.read_options(
+        config_without("load_scaling"))
+    @test_throws "simulation.json has no \"load_scaling\" or \"import_prices\"" ACORN.read_options(
+        config_without("load_scaling", "import_prices"))
     @test_throws "has no \"fuel_price_file\"" ACORN.read_options(config_without("fuel_price_file"))
 end
 
