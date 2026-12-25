@@ -1237,7 +1237,7 @@ const OPTIONS = [
             """
                 `true` also writes `ptdf.csv` and `interface_branches.csv`, the tables that turn the limits'
                 shadow prices into prices at each bus.""",
-            "With `results_detail: \"full\"`, `scripts/nodal_prices.py` turns them into hourly prices at each bus.",
+            "With `results_detail: \"full\"`, `scripts/nodal_prices.jl` turns them into hourly prices at each bus.",
             "[Outputs](outputs.md) says how the prices are computed.",
         ]),
     option("results_detail", "zonal", "Outputs";
@@ -1247,7 +1247,7 @@ const OPTIONS = [
             "`\"full\"`: also PowerSimulations' tables, in `results.nc`",
         ],
         notes=[
-            "`scripts/nodal_prices.py` needs `results.nc`.",
+            "`scripts/nodal_prices.jl` needs `results.nc`.",
             "For a year of a 2040 portfolio, `results.nc` takes about 37 MB.",
         ],
         check=(v, s) -> (v in ("zonal", "full") || error("results_detail must be \"zonal\" or \"full\""); v)),

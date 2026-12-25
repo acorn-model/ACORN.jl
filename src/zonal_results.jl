@@ -211,33 +211,14 @@ function _hourly(res, key, pos)
     return x
 end
 
-# The PTDF row (one entry per bus in `buses`) of the flow that a FlowRateConstraint dual is named after: a branch, or
-# PowerNetworkMatrices' merged parallel circuits "<name>double_circuit", whose flow is the sum of its circuits' flows
-function _ptdf_row(ptdf, name, branch_names, buses)
-    if endswith(name, "double_circuit")
-        stem = chop(name; tail=length("double_circuit"))
-        circuits = [b for b in branch_names if b == stem || startswith(b, stem * "~")]
-        isempty(circuits) && error("no branches for the merged parallel circuits $(name)")
-        return [sum(ptdf[c, b] for c in circuits) for b in buses]
-    end
-    return [ptdf[name, b] for b in buses]
-end
-
 """
     bus_lmps(res, sys, ptdf, base_power, times)
 
-Each bus's LMP in each of `times`, in \$/MWh, from the duals that `price_duals` records, as `scripts/nodal_prices.py`
-computes them:
-
-    (lambda + sum_l PTDF_lb (mu_ub_l + mu_lb_l) + sum_i (sum_(l in i) d_il PTDF_lb) (nu_ub_i + nu_lb_i)
-     - sum_g (sum_(l in g) d_gl PTDF_lb) eta_g) / base_power
-
-where l is a branch, i an interface and g a neighbor with its border branches. lambda is the dual of CopperPlateBalanceConstraint, mu of FlowRateConstraint, nu
-of InterfaceFlowLimit and eta of TieNetFlowConstraint (with `tie_hurdle`), `d_il` the direction of branch l in interface i,
-and `d_gl` that of border branch l into New York. docs/design/outputs.md derives the formula and its signs from
-PowerSimulations 0.33.5's constraints and the docstring of `shadow_price` in JuMP 1.30.0, and says how penalties
-enter the prices. The links of an interface have no PTDF and add nothing. Returns `(buses, lmp, lambda)`, or nothing
-without the balance duals or with more than one subnetwork.
+Each bus's LMP in each of `times`, in \$/MWh, from the duals that `price_duals` records. `ACORN.bus_prices` has the
+formula; `ACORN.nodal_prices` applies it to a results folder. docs/design/outputs.md derives the formula and its signs
+from PowerSimulations 0.33.5's constraints and the docstring of `shadow_price` in JuMP 1.30.0, and says how penalties
+enter the prices. The links of an interface have no PTDF and add nothing. Returns `(buses, lmp, lambda)`, or nothing without
+the balance duals or with more than one subnetwork.
 """
 function bus_lmps(res, sys, ptdf, base_power, times)
     lam = _read_long(res, "CopperPlateBalanceConstraint__System")
@@ -254,8 +235,7 @@ function bus_lmps(res, sys, ptdf, base_power, times)
     branch_names = vcat(PSY.get_name.(PSY.get_components(PSY.Line, sys)),
                         PSY.get_name.(PSY.get_components(PSY.Transformer2W, sys)))
     lambda = _hourly(res, "CopperPlateBalanceConstraint__System", pos)
-    lmp = repeat(lambda, 1, length(buses))
-    branch_row(n) = _ptdf_row(ptdf, n, branch_names, buses)
+    branch_row(n) = ACORN.merged_branch_row(b -> [ptdf[b, bus] for bus in buses], n, branch_names)
     # an interface's row is the directed sum of its branches' rows; its links (direction 0 here) have no PTDF
     function interface_row(n)
         row = zeros(length(buses))
@@ -271,25 +251,9 @@ function bus_lmps(res, sys, ptdf, base_power, times)
         borders === nothing && (borders = tie_borders(sys))
         return tie_price_row(borders[g].branches, branch_row)
     end
-    keys_rows = [("FlowRateConstraint__Line__ub", branch_row), ("FlowRateConstraint__Line__lb", branch_row),
-                 ("FlowRateConstraint__Transformer2W__ub", branch_row),
-                 ("FlowRateConstraint__Transformer2W__lb", branch_row),
-                 ("InterfaceFlowLimit__TransmissionInterface__ub", interface_row),
-                 ("InterfaceFlowLimit__TransmissionInterface__lb", interface_row),
-                 ("TieNetFlowConstraint__Area", tie_row)]
-    for (key, row_of) in keys_rows
-        df = _read_long(res, key)
-        df === nothing && continue
-        # each constraint's duals over the hours, times the PTDF row of the flow it limits
-        for g in DataFrames.groupby(df, :name)
-            mu = zeros(length(times))
-            for (t, v) in zip(g.DateTime, g.value)
-                mu[pos[t]] += v
-            end
-            any(!iszero, mu) && (lmp .+= mu * transpose(row_of(first(g.name))))
-        end
-    end
-    return (buses=buses, lmp=lmp ./ base_power, lambda=lambda ./ base_power)
+    lmp = ACORN.bus_prices(key -> _read_long(res, key), lambda, times, buses, base_power; branch_row, interface_row,
+                           tie_row)
+    return (buses=buses, lmp=lmp, lambda=lambda ./ base_power)
 end
 
 """
