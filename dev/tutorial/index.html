@@ -1,170 +1,170 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Tutorial · ACORN.jl</title><meta name="title" content="Tutorial · ACORN.jl"/><meta property="og:title" content="Tutorial · ACORN.jl"/><meta property="twitter:title" content="Tutorial · ACORN.jl"/><meta name="description" content="Documentation for ACORN.jl."/><meta property="og:description" content="Documentation for ACORN.jl."/><meta property="twitter:description" content="Documentation for ACORN.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">ACORN.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li class="is-active"><a class="tocitem" href>Tutorial</a><ul class="internal"><li><a class="tocitem" href="#Setup"><span>Setup</span></a></li><li><a class="tocitem" href="#The-example-system"><span>The example system</span></a></li><li><a class="tocitem" href="#Choose-the-options"><span>Choose the options</span></a></li><li><a class="tocitem" href="#Run-the-week"><span>Run the week</span></a></li><li><a class="tocitem" href="#Read-the-results"><span>Read the results</span></a></li><li><a class="tocitem" href="#Add-a-new-load:-a-data-center"><span>Add a new load: a data center</span></a></li><li><a class="tocitem" href="#Where-to-go-next"><span>Where to go next</span></a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../running/">Running ACORN</a></li><li><a class="tocitem" href="../inputs/">Inputs</a></li><li><a class="tocitem" href="../options/">Options</a></li><li><a class="tocitem" href="../nuclear/">Nuclear output</a></li><li><a class="tocitem" href="../neighbors/">Neighbors</a></li><li><a class="tocitem" href="../outputs/">Outputs</a></li><li><a class="tocitem" href="../zonal/">Hourly results (zonal.nc)</a></li><li><a class="tocitem" href="../analysis/">Analysis scripts</a></li><li><a class="tocitem" href="../batch/">Batch runs</a></li></ul></li><li><span class="tocitem">Design notes</span><ul><li><a class="tocitem" href="../design/options/">Options</a></li><li><a class="tocitem" href="../design/neighbors/">Neighbors</a></li><li><a class="tocitem" href="../design/outputs/">Outputs</a></li><li><a class="tocitem" href="../design/package/">Package</a></li></ul></li><li><a class="tocitem" href="../api/">API reference</a></li><li><span class="tocitem">For developers</span><ul><li><a class="tocitem" href="../internals/">Internal functions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Tutorial</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Tutorial</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/acorn-model/ACORN.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/acorn-model/ACORN.jl/blob/main/docs/tutorial.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Tutorial:-a-week-of-the-example-system"><a class="docs-heading-anchor" href="#Tutorial:-a-week-of-the-example-system">Tutorial: a week of the example system</a><a id="Tutorial:-a-week-of-the-example-system-1"></a><a class="docs-heading-anchor-permalink" href="#Tutorial:-a-week-of-the-example-system" title="Permalink"></a></h1><p>ACORN simulates the hourly operation of New York&#39;s power grid. This tutorial runs one week of the example that comes with the repository, reads the results, then adds a new load in two places and compares the runs.</p><p>You will:</p><ul><li>look at the example system and its weather;</li><li>set the options and check the run;</li><li>run a week, and read the generation, storage, flows, imports, curtailment and prices;</li><li>add a new load, a data center, upstate and then in New York City, and compare.</li></ul><p>The tutorial simulates the week three times. The first run takes two to three minutes on a laptop, most of it Julia compiling the model, and the other two about half a minute each.</p><p>You can <a href="../tutorial.ipynb">download this page as a notebook</a> and run it yourself.</p><h2 id="Setup"><a class="docs-heading-anchor" href="#Setup">Setup</a><a id="Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Setup" title="Permalink"></a></h2><p>Install ACORN.jl as the README describes. The plots use CairoMakie, which is not one of ACORN&#39;s dependencies, so add it to your default environment once:</p><pre><code class="nohighlight hljs">julia -e &#39;using Pkg; Pkg.add(&quot;CairoMakie&quot;)&#39;</code></pre><p>Then start Julia in the repository root with <code>julia --project=.</code> (a notebook started in the repository does the same) and load the packages.</p><pre><code class="language-julia hljs">import ACORN, CSV, JSON, NCDatasets
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Tutorial · ACORN.jl</title><meta name="title" content="Tutorial · ACORN.jl"/><meta property="og:title" content="Tutorial · ACORN.jl"/><meta property="twitter:title" content="Tutorial · ACORN.jl"/><meta name="description" content="Documentation for ACORN.jl."/><meta property="og:description" content="Documentation for ACORN.jl."/><meta property="twitter:description" content="Documentation for ACORN.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">ACORN.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li class="is-active"><a class="tocitem" href>Tutorial</a><ul class="internal"><li><a class="tocitem" href="#Setup"><span>Setup</span></a></li><li><a class="tocitem" href="#The-example-system"><span>The example system</span></a></li><li><a class="tocitem" href="#Choose-the-options"><span>Choose the options</span></a></li><li><a class="tocitem" href="#Run-the-week"><span>Run the week</span></a></li><li><a class="tocitem" href="#Read-the-results"><span>Read the results</span></a></li><li><a class="tocitem" href="#Add-a-new-load:-a-data-center"><span>Add a new load: a data center</span></a></li><li><a class="tocitem" href="#Where-to-go-next"><span>Where to go next</span></a></li></ul></li><li><span class="tocitem">User guide</span><ul><li><a class="tocitem" href="../running/">Running ACORN</a></li><li><a class="tocitem" href="../inputs/">Inputs</a></li><li><a class="tocitem" href="../options/">Options</a></li><li><a class="tocitem" href="../nuclear/">Nuclear output</a></li><li><a class="tocitem" href="../neighbors/">Neighbors</a></li><li><a class="tocitem" href="../outputs/">Outputs</a></li><li><a class="tocitem" href="../zonal/">Hourly results (zonal.nc)</a></li><li><a class="tocitem" href="../analysis/">Analysis scripts</a></li><li><a class="tocitem" href="../batch/">Batch runs</a></li></ul></li><li><span class="tocitem">Design notes</span><ul><li><a class="tocitem" href="../design/options/">Options</a></li><li><a class="tocitem" href="../design/neighbors/">Neighbors</a></li><li><a class="tocitem" href="../design/outputs/">Outputs</a></li><li><a class="tocitem" href="../design/package/">Package</a></li></ul></li><li><a class="tocitem" href="../api/">API reference</a></li><li><span class="tocitem">For developers</span><ul><li><a class="tocitem" href="../internals/">Internal functions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Tutorial</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Tutorial</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/acorn-model/ACORN.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/acorn-model/ACORN.jl/blob/main/docs/tutorial.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Tutorial:-a-week-of-the-example-system"><a class="docs-heading-anchor" href="#Tutorial:-a-week-of-the-example-system">Tutorial: a week of the example system</a><a id="Tutorial:-a-week-of-the-example-system-1"></a><a class="docs-heading-anchor-permalink" href="#Tutorial:-a-week-of-the-example-system" title="Permalink"></a></h1><p>ACORN simulates the hourly operation of New York&#39;s power grid. This tutorial runs one week of the example that comes with the repository, reads the results, then adds a new load in two places and compares the runs.</p><p>You will:</p><ul><li>look at the example system and its weather;</li><li>set the options and check the run;</li><li>run a week, and read the generation, storage, flows, imports, curtailment and prices;</li><li>add a new load, a data center, upstate and then on Long Island, and compare.</li></ul><p>The tutorial simulates the week five times. The first run takes two to three minutes on a laptop, most of it Julia compiling the model, and the other four about half a minute each.</p><p>You can <a href="../tutorial.ipynb">download this page as a notebook</a> and run it yourself.</p><h2 id="Setup"><a class="docs-heading-anchor" href="#Setup">Setup</a><a id="Setup-1"></a><a class="docs-heading-anchor-permalink" href="#Setup" title="Permalink"></a></h2><p>Install ACORN.jl as the README describes. The plots use CairoMakie, which is not one of ACORN&#39;s dependencies, so add it to your default environment once:</p><pre><code class="nohighlight hljs">julia -e &#39;using Pkg; Pkg.add(&quot;CairoMakie&quot;)&#39;</code></pre><p>Then start Julia in the repository root with <code>julia --project=.</code> (a notebook started in the repository does the same) and load the packages.</p><pre><code class="language-julia hljs">import ACORN, CSV, JSON, NCDatasets
 using CairoMakie, DataFrames, Dates, Statistics
 set_theme!(fontsize=13, size=(760, 380), Axis=(xgridvisible=false, ygridvisible=false))
 CairoMakie.activate!(type=&quot;png&quot;, px_per_unit=2)</code></pre><pre><code class="nohighlight hljs">Precompiling packages...
-   2909.2 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
-   2351.4 ms  ✓ SignedDistanceFields
-              ✗ ConstructionBase → ConstructionBaseIntervalSetsExt
+   3469.7 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
+   1909.1 ms  ✓ SignedDistanceFields
               ✗ LogExpFunctions → LogExpFunctionsChainRulesCoreExt
-    750.3 ms  ✓ StructUtils → StructUtilsTablesExt
-   1098.5 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
-   1651.1 ms  ✓ SimpleTraits
-   3773.8 ms  ✓ StructArrays
-   6160.9 ms  ✓ FixedPointNumbers
-   1737.7 ms  ✓ CoreMath_jll
+              ✗ ConstructionBase → ConstructionBaseIntervalSetsExt
+    949.7 ms  ✓ StructUtils → StructUtilsTablesExt
+    909.3 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
+   1223.7 ms  ✓ SimpleTraits
+   3958.6 ms  ✓ StructArrays
+   2959.5 ms  ✓ AdaptiveArrayPools
               ✗ Accessors → IntervalSetsExt
-   3350.3 ms  ✓ AdaptiveArrayPools
-   1000.5 ms  ✓ Libmount_jll
-   1137.2 ms  ✓ LLVMOpenMP_jll
-   1731.0 ms  ✓ Graphite2_jll
-   1391.9 ms  ✓ Xorg_libXau_jll
-   3820.0 ms  ✓ ComputePipeline
-    974.9 ms  ✓ libpng_jll
-   1180.7 ms  ✓ libfdk_aac_jll
-   1467.9 ms  ✓ Imath_jll
-   1189.1 ms  ✓ libdrm_jll
-   1356.7 ms  ✓ EarCut_jll
-   1282.4 ms  ✓ libdeflate_jll
-   1731.6 ms  ✓ Giflib_jll
-    993.6 ms  ✓ Xorg_libXdmcp_jll
-   1611.2 ms  ✓ CRlibm_jll
-   1645.5 ms  ✓ Ogg_jll
-   1151.2 ms  ✓ x265_jll
-   1990.5 ms  ✓ x264_jll
-   1151.1 ms  ✓ Opus_jll
-   1038.0 ms  ✓ Xorg_xtrans_jll
-   1606.4 ms  ✓ libaom_jll
-   1553.8 ms  ✓ Libffi_jll
-   1158.2 ms  ✓ isoband_jll
-   1094.2 ms  ✓ Libuuid_jll
-   1582.1 ms  ✓ FriBidi_jll
-   1800.5 ms  ✓ OpenBLASConsistentFPCSR_jll
-   1645.6 ms  ✓ MuladdMacro
-   1903.0 ms  ✓ CodecZstd
-   1699.5 ms  ✓ FilePaths
+   6784.0 ms  ✓ FixedPointNumbers
+   1840.4 ms  ✓ CoreMath_jll
+   1069.9 ms  ✓ Libmount_jll
+   1388.3 ms  ✓ Graphite2_jll
+   3681.7 ms  ✓ ComputePipeline
+   1392.9 ms  ✓ LLVMOpenMP_jll
+   1045.7 ms  ✓ libpng_jll
+   1320.3 ms  ✓ libfdk_aac_jll
+   1632.3 ms  ✓ Xorg_libXau_jll
+   1643.2 ms  ✓ Imath_jll
+   1132.4 ms  ✓ Giflib_jll
+   1124.7 ms  ✓ EarCut_jll
+   1708.1 ms  ✓ libdrm_jll
+   1736.9 ms  ✓ libdeflate_jll
+   1354.7 ms  ✓ CRlibm_jll
+   1192.9 ms  ✓ Ogg_jll
+   1330.7 ms  ✓ Xorg_libXdmcp_jll
+   1535.8 ms  ✓ x265_jll
+   1327.6 ms  ✓ x264_jll
+   1257.4 ms  ✓ Opus_jll
+   1757.2 ms  ✓ libaom_jll
+   1077.3 ms  ✓ Libffi_jll
+   1513.3 ms  ✓ Xorg_xtrans_jll
+   1406.0 ms  ✓ isoband_jll
+   1072.1 ms  ✓ Libuuid_jll
+   1596.9 ms  ✓ FriBidi_jll
+   1621.3 ms  ✓ OpenBLASConsistentFPCSR_jll
+   1634.8 ms  ✓ MuladdMacro
+   1760.3 ms  ✓ CodecZstd
+   1638.8 ms  ✓ FilePaths
               ✗ StaticArrays → StaticArraysChainRulesCoreExt
-   4540.0 ms  ✓ LERC_jll
-   7291.5 ms  ✓ SIMD
-   5156.4 ms  ✓ mpg123_jll
-   3385.9 ms  ✓ JpegTurbo_jll
-   1719.9 ms  ✓ FreeType2_jll
+   3870.2 ms  ✓ mpg123_jll
+   4836.3 ms  ✓ LERC_jll
+   7616.8 ms  ✓ SIMD
+   1456.4 ms  ✓ FreeType2_jll
               ✗ SpecialFunctions → SpecialFunctionsChainRulesCoreExt
+   4272.7 ms  ✓ JpegTurbo_jll
               ✗ Roots → RootsChainRulesCoreExt
-   1506.0 ms  ✓ GettextRuntime_jll
-    770.6 ms  ✓ StructArrays → LinearAlgebraExt
-    864.7 ms  ✓ StructArrays → AdaptExt
-   1086.8 ms  ✓ StructArrays → SparseArraysExt
+   1464.1 ms  ✓ GettextRuntime_jll
+    850.1 ms  ✓ StructArrays → AdaptExt
+    912.3 ms  ✓ StructArrays → LinearAlgebraExt
+   1204.9 ms  ✓ StructArrays → SparseArraysExt
               ✗ Distributions → DistributionsChainRulesCoreExt
               ✗ Accessors → StructArraysExt
-    873.5 ms  ✓ Ratios → RatiosFixedPointNumbersExt
-   3618.8 ms  ✓ StructArrays → StaticArraysExt
-   1163.6 ms  ✓ CoreMath
-   1467.9 ms  ✓ Pixman_jll
-   5048.0 ms  ✓ ColorTypes
-   1636.7 ms  ✓ CRlibm
-   1800.8 ms  ✓ libvorbis_jll
-   5132.8 ms  ✓ Xorg_libxcb_jll
-   1139.6 ms  ✓ Isoband
-   3515.8 ms  ✓ FFTA
-  26017.2 ms  ✓ Automa
-   1613.4 ms  ✓ Libtiff_jll
-   3944.9 ms  ✓ LAME_jll
-   1070.0 ms  ✓ libsixel_jll
-   1448.4 ms  ✓ FreeType
-   1615.5 ms  ✓ Fontconfig_jll
-   1863.2 ms  ✓ Glib_jll
-  11019.5 ms  ✓ Interpolations
-   1072.4 ms  ✓ ColorTypes → StyledStringsExt
-  20500.2 ms  ✓ FastInterpolations
-   6014.0 ms  ✓ ColorVectorSpace
-   2016.8 ms  ✓ Xorg_libX11_jll
-   1331.8 ms  ✓ OpenJPH_jll
-   2418.4 ms  ✓ Interpolations → InterpolationsUnitfulExt
-   7953.1 ms  ✓ IntervalArithmetic
-  10364.6 ms  ✓ Colors
-   4519.2 ms  ✓ QOI
-   2047.4 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
-   1380.8 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
-   1417.8 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
-  31004.2 ms  ✓ GeometryBasics
-   1610.6 ms  ✓ Xorg_libXrender_jll
-   1398.8 ms  ✓ Xorg_libXext_jll
-   1615.2 ms  ✓ Xorg_libXfixes_jll
-   1853.8 ms  ✓ OpenEXR_jll
-   1643.1 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
-   1351.7 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
-   1081.5 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
-    884.7 ms  ✓ Animations
-   1864.8 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
-   1096.6 ms  ✓ ColorBrewer
-   2966.9 ms  ✓ Graphics
-  19460.3 ms  ✓ KernelDensity
-   1834.7 ms  ✓ GeometryBasics → IntervalSetsExt
-   8382.2 ms  ✓ ColorSchemes
-   2445.9 ms  ✓ Packing
-   4503.6 ms  ✓ ShaderAbstractions
-  13337.5 ms  ✓ GridLayoutBase
-   2005.6 ms  ✓ Cairo_jll
-   5002.5 ms  ✓ FreeTypeAbstraction
-   2340.9 ms  ✓ Libglvnd_jll
-   1598.1 ms  ✓ libva_jll
-   3145.2 ms  ✓ OpenEXR
-   2340.6 ms  ✓ HarfBuzz_jll
-   9084.2 ms  ✓ ExactPredicates
-   1879.4 ms  ✓ libwebp_jll
-   1329.1 ms  ✓ libass_jll
-   1861.7 ms  ✓ Pango_jll
-  13678.3 ms  ✓ MathTeXEngine
-   4312.9 ms  ✓ FFMPEG_jll
-  26030.6 ms  ✓ PlotUtils
-   6007.6 ms  ✓ Cairo
-  46162.4 ms  ✓ ImageCore
-  16375.3 ms  ✓ DelaunayTriangulation
-   4666.3 ms  ✓ ImageBase
-   5683.5 ms  ✓ Sixel
-   8257.1 ms  ✓ JpegTurbo
-   9331.2 ms  ✓ PNGFiles
-   5151.8 ms  ✓ WebP
-   3645.0 ms  ✓ ImageAxes
-   1555.2 ms  ✓ ImageMetadata
-  68477.5 ms  ✓ TiffImages
-   1507.5 ms  ✓ Netpbm
- 188275.1 ms  ✓ Makie
-   5058.5 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
-   5614.3 ms  ✓ IntervalSets → IntervalSetsMakieExt
-  49691.1 ms  ✓ CairoMakie
-  123 dependencies successfully precompiled in 369 seconds. 165 already precompiled.
+   3444.0 ms  ✓ StructArrays → StaticArraysExt
+   1365.4 ms  ✓ Ratios → RatiosFixedPointNumbersExt
+    957.7 ms  ✓ CoreMath
+   2026.4 ms  ✓ Pixman_jll
+   5413.3 ms  ✓ ColorTypes
+   2120.2 ms  ✓ CRlibm
+   1881.7 ms  ✓ libvorbis_jll
+   1429.4 ms  ✓ Isoband
+   3519.9 ms  ✓ Xorg_libxcb_jll
+  23750.6 ms  ✓ Automa
+   2484.3 ms  ✓ FFTA
+   2113.1 ms  ✓ FreeType
+   3669.4 ms  ✓ LAME_jll
+   1707.6 ms  ✓ Fontconfig_jll
+   1612.7 ms  ✓ Libtiff_jll
+   1677.8 ms  ✓ libsixel_jll
+   1837.8 ms  ✓ Glib_jll
+    990.3 ms  ✓ ColorTypes → StyledStringsExt
+   9252.3 ms  ✓ Interpolations
+  20570.6 ms  ✓ FastInterpolations
+   1713.2 ms  ✓ Xorg_libX11_jll
+   2246.9 ms  ✓ OpenJPH_jll
+   6186.8 ms  ✓ ColorVectorSpace
+   2523.9 ms  ✓ QOI
+   8679.1 ms  ✓ IntervalArithmetic
+  25806.6 ms  ✓ GeometryBasics
+   2830.8 ms  ✓ Interpolations → InterpolationsUnitfulExt
+   1480.6 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
+  11305.3 ms  ✓ Colors
+   1575.0 ms  ✓ Xorg_libXrender_jll
+   1199.3 ms  ✓ Xorg_libXext_jll
+   1314.6 ms  ✓ Xorg_libXfixes_jll
+    990.1 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
+   2137.6 ms  ✓ OpenEXR_jll
+   1388.8 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
+   1238.0 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
+   1746.2 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
+   1144.1 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
+   1642.5 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
+   1572.5 ms  ✓ GeometryBasics → IntervalSetsExt
+   1704.2 ms  ✓ Packing
+   3535.4 ms  ✓ ShaderAbstractions
+   1072.7 ms  ✓ Animations
+   3101.0 ms  ✓ Graphics
+   1244.8 ms  ✓ ColorBrewer
+   4637.5 ms  ✓ FreeTypeAbstraction
+  18253.2 ms  ✓ KernelDensity
+  12583.9 ms  ✓ GridLayoutBase
+   1701.4 ms  ✓ Cairo_jll
+   1999.3 ms  ✓ Libglvnd_jll
+   1657.8 ms  ✓ libva_jll
+   3122.9 ms  ✓ OpenEXR
+   9006.3 ms  ✓ ColorSchemes
+   2343.8 ms  ✓ HarfBuzz_jll
+   9098.9 ms  ✓ ExactPredicates
+   2384.8 ms  ✓ libwebp_jll
+   1787.8 ms  ✓ libass_jll
+  11682.5 ms  ✓ MathTeXEngine
+   2061.7 ms  ✓ Pango_jll
+   3601.1 ms  ✓ FFMPEG_jll
+   4650.1 ms  ✓ Cairo
+  10702.1 ms  ✓ DelaunayTriangulation
+  40306.8 ms  ✓ ImageCore
+  23112.3 ms  ✓ PlotUtils
+   4877.4 ms  ✓ ImageBase
+   4287.0 ms  ✓ Sixel
+   7302.0 ms  ✓ JpegTurbo
+  64753.0 ms  ✓ TiffImages
+   3931.0 ms  ✓ WebP
+   3348.4 ms  ✓ ImageAxes
+   9010.3 ms  ✓ PNGFiles
+   1095.9 ms  ✓ ImageMetadata
+   1665.3 ms  ✓ Netpbm
+ 191091.5 ms  ✓ Makie
+   5673.4 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
+   6242.9 ms  ✓ IntervalSets → IntervalSetsMakieExt
+  51604.1 ms  ✓ CairoMakie
+  123 dependencies successfully precompiled in 370 seconds. 165 already precompiled.
   118 dependencies precompiled but different versions are currently loaded (AbstractTrees, Accessors, Accessors → LinearAlgebraExt, Accessors → StaticArraysExt, Accessors → UnitfulExt, AliasTables, ArgTools, Base64, Bzip2_jll, CommonSolve, Compat, Compat → CompatLinearAlgebraExt, CompilerSupportLibraries_jll, CompositionsBase, CompositionsBase → CompositionsBaseInverseFunctionsExt, ConstructionBase, ConstructionBase → ConstructionBaseLinearAlgebraExt, ConstructionBase → ConstructionBaseStaticArraysExt, DataAPI, DataStructures, DataValueInterfaces, Dates, Distributed, Distributions, DocStringExtensions, Downloads, Expat_jll, FilePathsBase, FilePathsBase → FilePathsBaseMmapExt, FillArrays, FillArrays → FillArraysPDMatsExt, FillArrays → FillArraysSparseArraysExt, FillArrays → FillArraysStaticArraysExt, FillArrays → FillArraysStatisticsExt, Gamma, HypergeometricFunctions, InteractiveUtils, InverseFunctions, InverseFunctions → InverseFunctionsDatesExt, IrrationalConstants, IteratorInterfaceExtensions, JLLWrappers, JSON, JuliaSyntaxHighlighting, LaTeXStrings, LibCURL, LibCURL_jll, LibGit2, LibGit2_jll, LibSSH2_jll, Libiconv_jll, LogExpFunctions, LogExpFunctions → LogExpFunctionsInverseFunctionsExt, Logging, MacroTools, Markdown, Missings, Mmap, MozillaCACerts_jll, NaNMath, NetworkOptions, OffsetArrays, OpenLibm_jll, OpenSSL_jll, OpenSpecFun_jll, OrderedCollections, PCRE2_jll, PDMats, PDMats → StatsBaseExt, Parsers, Pkg, Pkg → REPLExt, PrecompileTools, Preferences, Printf, ProgressMeter, PtrArrays, QuadGK, REPL, Reexport, Requires, Rmath, Rmath_jll, Roots, Roots → RootsUnitfulExt, Serialization, SortingAlgorithms, SparseArrays, SpecialFunctions, StaticArrays, StaticArrays → StaticArraysStatisticsExt, StaticArraysCore, Statistics, Statistics → SparseArraysExt, StatsAPI, StatsBase, StatsFuns, StyledStrings, SuiteSparse, SuiteSparse_jll, TOML, TableTraits, Tables, Tar, TranscodingStreams, UUIDs, Unicode, Unitful, Unitful → ConstructionBaseUnitfulExt, Unitful → InverseFunctionsUnitfulExt, Unitful → NaNMathExt, Unitful → PrintfExt, XZ_jll, Xorg_libpciaccess_jll, Zlib_jll, Zstd_jll, nghttp2_jll and p7zip_jll). Restart julia to access the new versions. Otherwise, 156 dependents of these packages may trigger further precompilation to work with the unexpected versions.
 Precompiling packages...
-   1982.1 ms  ✓ ADTypesChainRulesCoreExt (serial)
+   2092.7 ms  ✓ ADTypesChainRulesCoreExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-    433.6 ms  ✓ DifferentiationInterfaceChainRulesCoreExt (serial)
+    681.3 ms  ✓ DifferentiationInterfaceChainRulesCoreExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    419.5 ms  ✓ ArrayInterfaceChainRulesCoreExt (serial)
-  1 dependency successfully precompiled in 0 seconds
-Precompiling packages...
-    445.1 ms  ✓ DistancesChainRulesCoreExt (serial)
+    489.7 ms  ✓ ArrayInterfaceChainRulesCoreExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    918.3 ms  ✓ InterpolationsForwardDiffExt (serial)
+    514.0 ms  ✓ DistancesChainRulesCoreExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-   2158.9 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
+   1016.8 ms  ✓ InterpolationsForwardDiffExt (serial)
+  1 dependency successfully precompiled in 1 seconds
+Precompiling packages...
+   2380.0 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-    577.0 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
+    645.5 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    496.9 ms  ✓ IntervalSetsRecipesBaseExt (serial)
+    598.8 ms  ✓ IntervalSetsRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    670.9 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
+    755.0 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    569.5 ms  ✓ FastInterpolationsForwardDiffExt (serial)
+    650.5 ms  ✓ FastInterpolationsForwardDiffExt (serial)
   1 dependency successfully precompiled in 1 seconds
 </code></pre><p>The example is the run folder <code>runs/test_run</code>. Its hourly series are in <code>time_series/historical</code>, for one weather year, 1983.</p><pre><code class="language-julia hljs">repo = pkgdir(ACORN)
 run_dir = joinpath(repo, &quot;runs&quot;, &quot;test_run&quot;)
@@ -331,8 +331,8 @@ readdir(base)</code></pre><pre><code class="nohighlight hljs">23-element Vector{
  &quot;unserved_by_zone.csv&quot;
  &quot;unserved_summary.csv&quot;
  &quot;zonal.nc&quot;
- &quot;zone_flows.csv&quot;</code></pre><p>By default <code>run_year</code> runs the model in a separate Julia process, which compiles the model again on every call. With <code>new_process=false</code> the model runs in this session, so the two later runs take half a minute each and not two to three. The drawback is that the model&#39;s own variables stay in <code>Main</code>, where they replace any of yours with the same name, such as <code>options</code> and <code>results</code>. This tutorial uses none of those names.</p><p>The model writes what it prints to <code>logs/1983.log</code> in <code>output_dir</code>. The log has a few hundred lines, most of them notes from the packages that build the model. These are the lines worth reading.</p><pre><code class="language-julia hljs">function useful_lines(dir)
-    starts = (&quot;Options:&quot;, &quot;  Import prices&quot;, &quot;Building simulation&quot;, &quot;  Executed in&quot;,
+ &quot;zone_flows.csv&quot;</code></pre><p>By default <code>run_year</code> runs the model in a separate Julia process, which compiles the model again on every call. With <code>new_process=false</code> the model runs in this session, so the later runs take half a minute each and not two to three. The drawback is that the model&#39;s own variables stay in <code>Main</code>, where they replace any of yours with the same name, such as <code>options</code> and <code>results</code>. This tutorial uses none of those names.</p><p>The model writes what it prints to <code>logs/1983.log</code> in <code>output_dir</code>. The log has a few hundred lines, most of them notes from the packages that build the model. These are the lines worth reading.</p><pre><code class="language-julia hljs">function useful_lines(dir)
+    starts = (&quot;Options:&quot;, &quot;  Import prices&quot;, &quot;  Added load&quot;, &quot;Building simulation&quot;, &quot;  Executed in&quot;,
               &quot;Curtailment (&quot;, &quot;Total simulation objective&quot;)
     log = joinpath(dirname(dir), &quot;logs&quot;, &quot;$(year).log&quot;)
     foreach(println, filter(l -&gt; any(s -&gt; startswith(l, s), starts), readlines(log)))
@@ -340,9 +340,9 @@ end
 useful_lines(base)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, soft interface limits=false, shedding=every_bus, thermal=full_load_dispatch, neighbors=fixed_price, thermal derating=none, commitment=none, heat rates=HHV, solver=highs, results=zonal
   Import prices ($/MWh): HQ 50.0, IESO 50.0, NEISO 50.0, PJM 50.0; exports earn 0.01 $/MWh; hydrogen marginal cost 177.9 to 177.9 $/MWh
 Building simulation for year 1983 (7 steps from 2019-03-22T00:00:00, 48h horizon)...
-  Executed in 77.0 s
-Total simulation objective value: 4.179826723e7
-Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 205974.5 of 373511.2; solar_upv 358729.6 of 888899.6; wind 62026.7 of 1.0718869e6
+  Executed in 81.4 s
+Total simulation objective value: 4.220525348e7
+Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 204566.0 of 373511.2; solar_upv 359049.4 of 888899.6; wind 62931.9 of 1.0718869e6
 </code></pre><p>Imports cost 50 <span>$</span>/MWh from every neighbor, well below the hydrogen units&#39; 178 <span>$</span>/MWh. The curtailment line shows that 40% of the available utility solar energy was not used.</p><h2 id="Read-the-results"><a class="docs-heading-anchor" href="#Read-the-results">Read the results</a><a id="Read-the-results-1"></a><a class="docs-heading-anchor-permalink" href="#Read-the-results" title="Permalink"></a></h2><p>The results folder holds one NetCDF file of hourly results by zone, <code>zonal.nc</code>, and CSV files by unit, branch, interface and tie. <a href="../outputs/">Outputs</a> describes them all.</p><pre><code class="language-julia hljs">zonal(dir, name) = NCDatasets.NCDataset(ds -&gt; Array(ds[name]), joinpath(dir, &quot;zonal.nc&quot;))
 zonal(dir) = NCDatasets.NCDataset(ds -&gt; sort(collect(keys(ds))), joinpath(dir, &quot;zonal.nc&quot;))
 print(join(zonal(base), &quot;, &quot;))</code></pre><pre><code class="nohighlight hljs">available_mw, behind_meter_curtailed_mw, co2_biogenic_t, co2_t, curtailed_mw, dpv_mw, export_mw, flex_added_mw, flex_backlog_mwh, flex_deferred_mw, flow_mw, fuel, fuel_mmbtu, generation_mw, import_mw, interface, interface_kind, interface_slack_down_mw, interface_slack_up_mw, lmp_usd_per_mwh, load_after_flex_mw, load_gross_mw, load_mw, production_cost_usd, reference_bus_excess_mw, reference_bus_unserved_mw, reserve, reserve_provision_mw, reserve_requirement_mw, reserve_shortfall_mw, small_hydro_mw, source_cost_usd, source_export_mw, source_import_mw, storage_charge_mw, storage_cost_usd, storage_discharge_mw, storage_energy_mwh, storage_type, system_lambda_usd_per_mwh, time, type, unserved_cost_usd, unserved_mw, zone, zone_in_new_york, zone_pair, zone_pair_from, zone_pair_to</code></pre><p>NCDatasets returns each array with its dimensions in the reverse of the order that <a href="../outputs/">Outputs</a> lists them. <code>generation_mw</code>, for example, comes back as type × zone × hour.</p><pre><code class="language-julia hljs">types = zonal(base, &quot;type&quot;)
@@ -382,11 +382,11 @@ supply_plot(base)</code></pre><p><img src="../tutorial-40.png" alt/></p><p>Read 
      │ String             Float32
 ─────┼────────────────────────────
    1 │ Nuclear             1210.7
-   2 │ Hydro                167.5
-   3 │ Wind                1009.9
-   4 │ Solar                530.2
-   5 │ Storage discharge    215.2
-   6 │ Imports              150.3
+   2 │ Hydro                168.9
+   3 │ Wind                1009.0
+   4 │ Solar                529.9
+   5 │ Storage discharge    214.9
+   6 │ Imports              150.5
    7 │ Hydrogen               0.0</code></pre><h3 id="Storage"><a class="docs-heading-anchor" href="#Storage">Storage</a><a id="Storage-1"></a><a class="docs-heading-anchor-permalink" href="#Storage" title="Permalink"></a></h3><p><code>zonal.nc</code> gives charging, discharging and stored energy for two kinds of storage: batteries and pumped hydro.</p><pre><code class="language-julia hljs">storage_types = zonal(base, &quot;storage_type&quot;)
 storage_gw(dir, name) = dropdims(sum(zonal(dir, name); dims=2); dims=2)&#39; ./ 1000   # hour × storage type
 
@@ -431,15 +431,14 @@ end
 flow_plot(flows)</code></pre><p><img src="../tutorial-46.png" alt/></p><p>A positive flow runs from the first zone to the second. An interface without a dashed line on one side has no limit in that direction.</p><p>The flow from E to G sits at its 2.3 GW limit for most of the week and never goes above it: the limits are hard. Most of the solar and onshore wind is upstate, in zones A to F, and E to G is one of the two interfaces from there to the zones around New York City.</p><p>The other, F to G, carries at most 0.6 GW against a limit of 4.1 GW. That does not make it a spare route. In a network, power sent from one place to another divides between the paths in fixed shares. Here, of each MWh sent from upstate to New York City, between a half and three quarters crosses E to G. Once E to G is full, no more can be sent south over F to G either.</p><p>This counts the hours each interface is within 1 MW of its upper limit.</p><pre><code class="language-julia hljs">at_limit = combine(groupby(flows, :interface),
                    [:flow_mw, :ub_mw] =&gt; ((flow, limit) -&gt; count(flow .&gt;= limit .- 1)) =&gt; :hours_at_upper_limit)
 at_limit.zones = [between[i] for i in at_limit.interface]
-at_limit[at_limit.hours_at_upper_limit .&gt; 0, :]</code></pre><pre><code class="nohighlight hljs">3×3 DataFrame
+at_limit[at_limit.hours_at_upper_limit .&gt; 0, :]</code></pre><pre><code class="nohighlight hljs">4×3 DataFrame
  Row │ interface  hours_at_upper_limit  zones
      │ String7    Int64                 String31
 ─────┼───────────────────────────────────────────
-   1 │ IF_11                         3  I-K
-   2 │ IF_13                         4  K-J
-   3 │ IF_6                        108  E-G</code></pre><p>With <code>&quot;soft_interface_limits&quot;: true</code> the model may exceed these limits at a cost per MWh, which the option <code>interface_overload_cost</code> sets.</p><h3 id="Imports-and-exports"><a class="docs-heading-anchor" href="#Imports-and-exports">Imports and exports</a><a id="Imports-and-exports-1"></a><a class="docs-heading-anchor-permalink" href="#Imports-and-exports" title="Permalink"></a></h3><p><code>ties.csv</code> has the hourly import and export of each tie to a neighbor, with its limits.</p><pre><code class="language-julia hljs">tie_flows = CSV.read(joinpath(base, &quot;ties.csv&quot;), DataFrame)
-neighbor = Dict(&quot;Source_$(r.name)_$(r.bus_id)&quot; =&gt; r.interface for r in eachrow(ties))
-tie_flows.neighbor = [neighbor[s] for s in tie_flows.source]
+   1 │ IF_10                         3  I-J
+   2 │ IF_11                         7  I-K
+   3 │ IF_13                         1  K-J
+   4 │ IF_6                        104  E-G</code></pre><p>With <code>&quot;soft_interface_limits&quot;: true</code> the model may exceed these limits at a cost per MWh, which the option <code>interface_overload_cost</code> sets.</p><h3 id="Imports-and-exports"><a class="docs-heading-anchor" href="#Imports-and-exports">Imports and exports</a><a id="Imports-and-exports-1"></a><a class="docs-heading-anchor-permalink" href="#Imports-and-exports" title="Permalink"></a></h3><p><code>ties.csv</code> has the hourly import and export of each tie to a neighbor, with its limits.</p><pre><code class="language-julia hljs">tie_flows = CSV.read(joinpath(base, &quot;ties.csv&quot;), DataFrame)
 trade = combine(groupby(tie_flows, [:neighbor, :DateTime]),
                 [:import_mw, :export_mw] =&gt; ((i, e) -&gt; sum(i) - sum(e)) =&gt; :net_import_mw,
                 :import_cap_mw =&gt; sum =&gt; :import_cap_mw, :export_cap_mw =&gt; sum =&gt; :export_cap_mw)
@@ -464,10 +463,10 @@ combine(groupby(tie_flows, :neighbor), :import_mw =&gt; tie_gwh =&gt; :import_gw
  Row │ neighbor  import_gwh  export_gwh
      │ String7   Float64     Float64
 ─────┼──────────────────────────────────
-   1 │ HQ              30.0        42.4
-   2 │ IESO            18.9        43.9
-   3 │ NEISO           23.4        31.0
-   4 │ PJM             78.0        45.0</code></pre><h3 id="Unserved-energy-and-curtailment"><a class="docs-heading-anchor" href="#Unserved-energy-and-curtailment">Unserved energy and curtailment</a><a id="Unserved-energy-and-curtailment-1"></a><a class="docs-heading-anchor-permalink" href="#Unserved-energy-and-curtailment" title="Permalink"></a></h3><p><code>unserved_summary.csv</code> gives the load that the model could not serve, by zone.</p><pre><code class="language-julia hljs">unserved = CSV.read(joinpath(base, &quot;unserved_summary.csv&quot;), DataFrame)
+   1 │ HQ              31.7        42.4
+   2 │ IESO            20.5        43.9
+   3 │ NEISO           25.9        31.1
+   4 │ PJM             72.5        45.0</code></pre><h3 id="Unserved-energy-and-curtailment"><a class="docs-heading-anchor" href="#Unserved-energy-and-curtailment">Unserved energy and curtailment</a><a id="Unserved-energy-and-curtailment-1"></a><a class="docs-heading-anchor-permalink" href="#Unserved-energy-and-curtailment" title="Permalink"></a></h3><p><code>unserved_summary.csv</code> gives the load that the model could not serve, by zone.</p><pre><code class="language-julia hljs">unserved = CSV.read(joinpath(base, &quot;unserved_summary.csv&quot;), DataFrame)
 sum(unserved.unserved_mwh)</code></pre><pre><code class="nohighlight hljs">0.0</code></pre><p>No load goes unserved in this week. If some did, this file would say in which zones, and <code>unserved_by_bus.csv</code> at which buses and hours.</p><p>Curtailment is the wind, solar and hydro energy that was available and not used. <code>curtailment_summary.csv</code> adds it up by zone and type.</p><pre><code class="language-julia hljs">curtailed = CSV.read(joinpath(base, &quot;curtailment_summary.csv&quot;), DataFrame)
 total_gwh(x) = round(sum(x) / 1000; digits=1)
 by_type = combine(groupby(curtailed, :type), :available_mwh =&gt; total_gwh =&gt; :available_gwh,
@@ -478,9 +477,9 @@ by_type</code></pre><pre><code class="nohighlight hljs">4×4 DataFrame
      │ String15      Float64        Float64        Float64
 ─────┼─────────────────────────────────────────────────────
    1 │ behind_meter          468.7            0.9     0.0
-   2 │ hydro                 373.5          206.0     0.55
-   3 │ solar_upv             888.9          358.7     0.4
-   4 │ wind                 1071.9           62.0     0.06</code></pre><p><code>behind_meter</code> is distributed solar and small hydro. It counts as curtailed in the hours when it exceeds its zone&#39;s load. The hourly values of all four types are in <code>zonal.nc</code>.</p><pre><code class="language-julia hljs">cut = zonal(base, &quot;curtailed_mw&quot;)
+   2 │ hydro                 373.5          204.6     0.55
+   3 │ solar_upv             888.9          359.0     0.4
+   4 │ wind                 1071.9           62.9     0.06</code></pre><p><code>behind_meter</code> is distributed solar and small hydro. It counts as curtailed in the hours when it exceeds its zone&#39;s load. The hourly values of all four types are in <code>zonal.nc</code>.</p><pre><code class="language-julia hljs">cut = zonal(base, &quot;curtailed_mw&quot;)
 cut_gw(names...) = vec(sum(cut[in.(types, Ref(names)), :, :]; dims=(1, 2))) ./ 1000
 fig = Figure()
 ax = week_axis(fig[1, 1]; ylabel=&quot;Curtailed power (GW)&quot;)
@@ -500,36 +499,405 @@ prices[prices.period .== &quot;year&quot;, [:zone, :hours, :flagged_hours, :mean
  Row │ zone    hours  flagged_hours  mean_usd_per_mwh  load_weighted_usd_per_mwh
      │ String  Int64  Int64          Float64           Float64
 ─────┼───────────────────────────────────────────────────────────────────────────
-   1 │ A         168              0           13.5262                    14.5032
-   2 │ B         168              0           13.5159                    16.5765
-   3 │ C         168              0           13.1695                    18.6366
-   4 │ D         168              0           14.3432                    15.8374
-   5 │ E         168              0           14.3264                    14.7073
-   6 │ F         168              0           15.1111                    18.7171
-   7 │ G         168              0           27.1345                    28.1712
-   8 │ H         168              0           30.0035                    30.2301
-   9 │ I         168              0           30.0035                    30.3103
-  10 │ J         168              0           30.0035                    30.2567
-  11 │ K         168              0           30.0035                    30.2893
-  12 │ NY        168              0           24.0826                    24.7212</code></pre><p>The period <code>year</code> covers the hours that were simulated, here the week. No hour is flagged, since no load is shed. The load-weighted price is 15 to 19 <span>$</span>/MWh upstate and 29 to 31 <span>$</span>/MWh from G to K.</p><h2 id="Add-a-new-load:-a-data-center"><a class="docs-heading-anchor" href="#Add-a-new-load:-a-data-center">Add a new load: a data center</a><a id="Add-a-new-load:-a-data-center-1"></a><a class="docs-heading-anchor-permalink" href="#Add-a-new-load:-a-data-center" title="Permalink"></a></h2><p>A new load needs no new kind of input. This section adds a data center that draws a steady 1,000 MW, first upstate in zone C and then in New York City, zone J, and compares each week with the one above.</p><p>The data center goes into the baseline load series, which has one column per zone. The function copies the example&#39;s series to a new folder and adds the load to one zone&#39;s column. The example&#39;s <code>load_scaling</code> for the baseline is 1.0, so 1,000 MW added to the series is 1,000 MW of load.</p><pre><code class="language-julia hljs">function series_with_load(zone, mw)
-    folder = joinpath(work, &quot;series_$(zone)&quot;)
-    cp(series_dir, folder)
-    file = joinpath(folder, &quot;load_baseline_$(year).csv&quot;)
-    load = CSV.read(file, DataFrame; types=Dict(1 =&gt; String))
-    load[!, zone] .+= mw
-    CSV.write(file, load)
-    return folder
-end
+   1 │ A         168              0           13.5429                    14.5187
+   2 │ B         168              0           13.5329                    16.5933
+   3 │ C         168              0           13.1844                    18.655
+   4 │ D         168              0           14.3656                    15.8587
+   5 │ E         168              0           14.3488                    14.7285
+   6 │ F         168              0           15.1387                    18.7419
+   7 │ G         168              0           27.2419                    28.2671
+   8 │ H         168              0           30.1295                    30.3678
+   9 │ I         168              0           30.1295                    30.4556
+  10 │ J         168              0           30.1295                    30.3999
+  11 │ K         168              0           30.1295                    30.4178
+  12 │ NY        168              0           24.1702                    24.8109</code></pre><p>The period <code>year</code> covers the hours that were simulated, here the week. No hour is flagged, since no load is shed. The load-weighted price is 15 to 19 <span>$</span>/MWh upstate and 29 to 31 <span>$</span>/MWh from G to K.</p><h2 id="Add-a-new-load:-a-data-center"><a class="docs-heading-anchor" href="#Add-a-new-load:-a-data-center">Add a new load: a data center</a><a id="Add-a-new-load:-a-data-center-1"></a><a class="docs-heading-anchor-permalink" href="#Add-a-new-load:-a-data-center" title="Permalink"></a></h2><p>This section adds a data center that draws a steady 1,000 MW, first upstate and then on Long Island, and compares each week with the one above. The option <a href="../options/#added_loads"><code>added_loads</code></a> adds a load at one bus of the network. Here the buses are 50 (Clay, in zone C) and 80 (Northport, in zone K).</p><pre><code class="language-julia hljs">data_center(bus) = [(name=&quot;data center&quot;, bus=bus, mw=1000)]
 
-upstate = ACORN.run_year(run_dir, year; series_dir=series_with_load(&quot;C&quot;, 1000),
-                         output_dir=joinpath(work, &quot;center_C&quot;), new_process=false, week...)
-city = ACORN.run_year(run_dir, year; series_dir=series_with_load(&quot;J&quot;, 1000),
-                      output_dir=joinpath(work, &quot;center_J&quot;), new_process=false, week...)
-runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW in C&quot; =&gt; upstate, &quot;1,000 MW in J&quot; =&gt; city]
-first.(runs)</code></pre><pre><code class="nohighlight hljs">3-element Vector{String}:
- &quot;No data center&quot;
- &quot;1,000 MW in C&quot;
- &quot;1,000 MW in J&quot;</code></pre><p>ACORN spreads a zone&#39;s baseline load over the zone&#39;s buses by fixed shares (<code>config/load/load_baseline_config.csv</code>). The data center is therefore spread over the zone&#39;s buses too, not placed at one of them.</p><p>Over the week the data center uses 168 GWh. This table shows where each run&#39;s energy comes from, in GWh.</p><pre><code class="language-julia hljs">function week_totals(dir)
+upstate = ACORN.run_year(run_dir, year; added_loads=data_center(50), output_dir=joinpath(work, &quot;center_50&quot;),
+                         new_process=false, week...)
+island = ACORN.run_year(run_dir, year; added_loads=data_center(80), output_dir=joinpath(work, &quot;center_80&quot;),
+                        new_process=false, week...)
+runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW at bus 50 (C)&quot; =&gt; upstate, &quot;1,000 MW at bus 80 (K)&quot; =&gt; island];</code></pre><pre><code class="nohighlight hljs">1983: running; the model&#39;s messages go to /tmp/jl_i6fJ8m/center_50/logs/1983.log
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+┌ Warning: rating 99999.0 MW for 37-38 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 37-39 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 37-40 per-unit reactance 0.0315 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 37-40 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 37-43 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 38-69 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 38-77 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 39-73 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 39-73~2 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 40-41 per-unit reactance 0.0161 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 40-41 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 40-44 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 41-42 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 41-45 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 43-38 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 43-44 per-unit reactance 0.011 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 43-44 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 43-50 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 44-45 per-unit reactance 0.0205 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 44-45 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 44-48 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 45-46 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 45-51 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 45-71 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 46-47 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 46-49 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 47-48 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 49-48 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 50-51 per-unit reactance 0.0207 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 50-51 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 50-52 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 51-53 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 51-72 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 52-53 per-unit reactance 0.0388 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 52-53 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 53-55 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 53-65 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 54-52 per-unit reactance 0.0233 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 54-52 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 54-55 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 54-56 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 54-62 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 55-57 per-unit reactance 0.04 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 55-57 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 55-59 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 56-57 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 56-58 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 57-59 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 58-59 per-unit reactance 0.0093 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 58-59 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 58-60 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 58-62 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 59-61 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 60-61 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 62-63 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 63-64 per-unit reactance 0.046 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 63-64 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 63-67 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 64-65 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 64-68 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 66-67 per-unit reactance 0.0231 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 66-67 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 66-69 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 67-68 per-unit reactance 0.049 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 67-68 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 67-70 is 2x larger than the max expected rating 797.0 MW for Line at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 68-71 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 69-71 per-unit reactance 0.0375 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 69-71 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 70-71 per-unit reactance 0.049 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 70-71 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 71-72 is 2x larger than the max expected rating 255.0 MW for Line at a 115.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 73-74 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 74-77 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 74-78 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 75-76 per-unit reactance 0.0074 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 75-76 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 76-77 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 78-79 per-unit reactance 0.0153 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 78-79 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 78-80 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 78-81 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 78-82 per-unit reactance 0.0308 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 78-82 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 79-82 is 2x larger than the max expected rating 115.0 MW for Line at a 69.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+[ Info: Unit System changed to UnitSystem.SYSTEM_BASE = 0
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+[ Info: Unit System changed to UnitSystem.SYSTEM_BASE = 0
+[ Info: Finding subnetworks via iterative union find
+┌ Warning: Overwriting ThermalStandard existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting Transformer2W existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting Line existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting RenewableDispatch existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting (&quot;&quot;, Symbol(&quot;VariableReserve{ReserveUp}&quot;)) existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/service_model.jl:127
+┌ Warning: TapTransformer is included in the template but no available components exist in the system
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/operation/problem_template.jl:361
+┌ Info: 
+│ ─────────────────────────────────────────────────────────────────────────────────────────────
+│                                                     Time                    Allocations      
+│                                            ───────────────────────   ────────────────────────
+│              Tot / % measured:                  3.49s / 100.0%            593MiB / 100.0%    
+│ 
+│ Section                            ncalls     time    %tot     avg     alloc    %tot      avg
+│ ─────────────────────────────────────────────────────────────────────────────────────────────
+│ Build Simulation                        1    3.49s  100.0%   3.49s    593MiB  100.0%   593MiB
+│   Build Decision Problems               1    3.31s   94.7%   3.31s    584MiB   98.6%   584MiB
+│     Problem UC                          1    3.31s   94.7%   3.31s    584MiB   98.6%   584MiB
+│       ShiftablePowerLoad                2    1.35s   38.7%   675ms    104MiB   17.5%  51.8MiB
+│       EnergyReservoirStorage            2    663ms   19.0%   332ms    112MiB   18.9%  56.1MiB
+│       Services                          2    259ms    7.4%   130ms    146MiB   24.6%  72.8MiB
+│       Line                              2    197ms    5.6%  98.6ms    101MiB   17.1%  50.6MiB
+│       RenewableDispatch                 2    132ms    3.8%  65.8ms   45.6MiB    7.7%  22.8MiB
+│       Transformer2W                     2    118ms    3.4%  59.0ms   19.8MiB    3.3%  9.88MiB
+│       Source                            2    104ms    3.0%  51.8ms   13.9MiB    2.3%  6.95MiB
+│       StandardLoad                      2   33.3ms    1.0%  16.6ms   8.19MiB    1.4%  4.10MiB
+│       ThermalStandard                   2   25.7ms    0.7%  12.8ms   12.2MiB    2.1%  6.10MiB
+│       HydroDispatch                     2   4.77ms    0.1%  2.39ms   1.16MiB    0.2%   595KiB
+│       PTDFPowerModel                    1   2.58ms    0.1%  2.58ms   1.81MiB    0.3%  1.81MiB
+│       Objective                         1   2.41ms    0.1%  2.41ms   3.55MiB    0.6%  3.55MiB
+│       Build pre-step                    1   1.62ms    0.0%  1.62ms   70.1KiB    0.0%  70.1KiB
+│       Model Initialization              1    113μs    0.0%   113μs   9.22KiB    0.0%  9.22KiB
+│       Power Flow Initialization         1   89.4μs    0.0%  89.4μs   1.88KiB    0.0%  1.88KiB
+│       TwoTerminalGenericHVDCLine        2   29.8μs    0.0%  14.9μs      944B    0.0%     472B
+│       RenewableNonDispatch              2   28.8μs    0.0%  14.4μs      944B    0.0%     472B
+│       PowerLoad                         2   23.0μs    0.0%  11.5μs      944B    0.0%     472B
+│       TapTransformer                    2   20.1μs    0.0%  10.0μs      704B    0.0%     352B
+│       InterruptiblePowerLoad            2   19.7μs    0.0%  9.87μs      944B    0.0%     472B
+│   Initialize Simulation State           1   3.76ms    0.1%  3.76ms   1.06MiB    0.2%  1.06MiB
+│   Serializing Simulation Files          1    637μs    0.0%   637μs   24.8KiB    0.0%  24.8KiB
+│   Check Steps                           1   8.62μs    0.0%  8.62μs      368B    0.0%     368B
+└ ─────────────────────────────────────────────────────────────────────────────────────────────
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+1983: finished after 1.0 min; results in /tmp/jl_i6fJ8m/center_50/1983
+1983: running; the model&#39;s messages go to /tmp/jl_i6fJ8m/center_80/logs/1983.log
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+┌ Warning: rating 99999.0 MW for 37-38 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 37-39 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 37-40 per-unit reactance 0.0315 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 37-40 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 37-43 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 38-69 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 38-77 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: rating 99999.0 MW for 39-73 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
+┌ Warning: Transformer 40-41 per-unit reactance 0.0161 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 40-41 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 43-44 per-unit reactance 0.011 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 43-44 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 44-45 per-unit reactance 0.0205 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 44-45 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 46-47 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 49-48 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 50-51 per-unit reactance 0.0207 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 50-51 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 52-53 per-unit reactance 0.0388 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 52-53 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 53-55 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 54-52 per-unit reactance 0.0233 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 54-52 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 55-57 per-unit reactance 0.04 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 55-57 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 55-59 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 56-57 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 58-59 per-unit reactance 0.0093 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 58-59 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 60-61 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 63-64 per-unit reactance 0.046 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 63-64 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 66-67 per-unit reactance 0.0231 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 66-67 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 67-68 per-unit reactance 0.049 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 67-68 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 69-71 per-unit reactance 0.0375 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 69-71 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 70-71 per-unit reactance 0.049 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 70-71 is 2x larger than the max expected rating 470.0 MW for Transformer at a 230.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 75-76 per-unit reactance 0.0074 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 75-76 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 78-79 per-unit reactance 0.0153 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 78-79 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: rating 99999.0 MW for 78-80 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+┌ Warning: Transformer 78-82 per-unit reactance 0.0308 is lower than the typical range (min = 0.05, max = 0.2). Check if the reactance source data is correct.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:224
+┌ Warning: rating 99999.0 MW for 78-82 is 2x larger than the max expected rating 702.0 MW for Transformer at a 345.0 kV Voltage level.
+└ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:208
+[ Info: Unit System changed to UnitSystem.SYSTEM_BASE = 0
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+[ Info: Unit System changed to UnitSystem.SYSTEM_BASE = 0
+[ Info: Finding subnetworks via iterative union find
+┌ Warning: Overwriting ThermalStandard existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting Transformer2W existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting Line existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting RenewableDispatch existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/device_model.jl:111
+┌ Warning: Overwriting (&quot;&quot;, Symbol(&quot;VariableReserve{ReserveUp}&quot;)) existing model
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/core/service_model.jl:127
+┌ Warning: TapTransformer is included in the template but no available components exist in the system
+└ @ PowerSimulations ~/.julia/packages/PowerSimulations/XifR6/src/operation/problem_template.jl:361
+┌ Info: 
+│ ─────────────────────────────────────────────────────────────────────────────────────────────
+│                                                     Time                    Allocations      
+│                                            ───────────────────────   ────────────────────────
+│              Tot / % measured:                  3.50s / 100.0%            592MiB / 100.0%    
+│ 
+│ Section                            ncalls     time    %tot     avg     alloc    %tot      avg
+│ ─────────────────────────────────────────────────────────────────────────────────────────────
+│ Build Simulation                        1    3.50s  100.0%   3.50s    592MiB  100.0%   592MiB
+│   Build Decision Problems               1    3.31s   94.7%   3.31s    583MiB   98.6%   583MiB
+│     Problem UC                          1    3.31s   94.7%   3.31s    583MiB   98.6%   583MiB
+│       ShiftablePowerLoad                2    1.37s   39.1%   684ms    104MiB   17.5%  51.9MiB
+│       EnergyReservoirStorage            2    503ms   14.4%   252ms    112MiB   19.0%  56.1MiB
+│       Services                          2    343ms    9.8%   171ms    145MiB   24.5%  72.5MiB
+│       Line                              2    198ms    5.7%  99.0ms    101MiB   17.0%  50.4MiB
+│       RenewableDispatch                 2    140ms    4.0%  69.8ms   45.6MiB    7.7%  22.8MiB
+│       Transformer2W                     2    123ms    3.5%  61.6ms   19.7MiB    3.3%  9.85MiB
+│       Source                            2    105ms    3.0%  52.5ms   13.9MiB    2.4%  6.95MiB
+│       StandardLoad                      2   33.4ms    1.0%  16.7ms   7.94MiB    1.3%  3.97MiB
+│       ThermalStandard                   2   25.8ms    0.7%  12.9ms   11.9MiB    2.0%  5.97MiB
+│       HydroDispatch                     2   4.97ms    0.1%  2.48ms   1.16MiB    0.2%   595KiB
+│       Objective                         1   2.51ms    0.1%  2.51ms   3.55MiB    0.6%  3.55MiB
+│       PTDFPowerModel                    1   2.44ms    0.1%  2.44ms   1.80MiB    0.3%  1.80MiB
+│       Build pre-step                    1   1.66ms    0.0%  1.66ms   70.1KiB    0.0%  70.1KiB
+│       Model Initialization              1    113μs    0.0%   113μs   9.22KiB    0.0%  9.22KiB
+│       Power Flow Initialization         1   93.7μs    0.0%  93.7μs   1.88KiB    0.0%  1.88KiB
+│       TwoTerminalGenericHVDCLine        2   30.9μs    0.0%  15.4μs      944B    0.0%     472B
+│       RenewableNonDispatch              2   28.0μs    0.0%  14.0μs      944B    0.0%     472B
+│       PowerLoad                         2   23.5μs    0.0%  11.8μs      944B    0.0%     472B
+│       TapTransformer                    2   19.7μs    0.0%  9.83μs      704B    0.0%     352B
+│       InterruptiblePowerLoad            2   18.4μs    0.0%  9.21μs      944B    0.0%     472B
+│   Initialize Simulation State           1   3.71ms    0.1%  3.71ms   1.06MiB    0.2%  1.06MiB
+│   Serializing Simulation Files          1    635μs    0.0%   635μs   24.8KiB    0.0%  24.8KiB
+│   Check Steps                           1   8.02μs    0.0%  8.02μs      368B    0.0%     368B
+└ ─────────────────────────────────────────────────────────────────────────────────────────────
+[ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
+1983: finished after 1.1 min; results in /tmp/jl_i6fJ8m/center_80/1983
+</code></pre><p>The log of the run with the data center on Long Island names the added load.</p><pre><code class="language-julia hljs">useful_lines(island)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, soft interface limits=false, shedding=every_bus, thermal=full_load_dispatch, neighbors=fixed_price, thermal derating=none, commitment=none, heat rates=HHV, solver=highs, results=zonal
+  Import prices ($/MWh): HQ 50.0, IESO 50.0, NEISO 50.0, PJM 50.0; exports earn 0.01 $/MWh; hydrogen marginal cost 177.9 to 177.9 $/MWh
+  Added load data center at bus 80, zone K: 1000.0 MW on average, 1000.0 MW at most
+Building simulation for year 1983 (7 steps from 2019-03-22T00:00:00, 48h horizon)...
+  Executed in 33.0 s
+Total simulation objective value: 5.394335608e7
+Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 188285.2 of 373511.2; solar_upv 370033.7 of 888899.6; wind 66990.4 of 1.0718869e6
+</code></pre><p>In a run&#39;s <code>simulation.json</code>, the same load is <code>&quot;added_loads&quot;: [{&quot;name&quot;: &quot;data center&quot;, &quot;bus&quot;: 80, &quot;mw&quot;: 1000}]</code>. <code>config/grid/bus_config.csv</code> lists the buses with their names and zones.</p><p>Over the week the data center uses 168 GWh. This table shows where each run&#39;s energy comes from, in GWh.</p><pre><code class="language-julia hljs">function week_totals(dir)
     gen = zonal(dir, &quot;generation_mw&quot;)
     gwh(x) = round(sum(x) / 1000; digits=1)
     type_gwh(names...) = gwh(gen[in.(types, Ref(names)), :, :])
@@ -541,12 +909,12 @@ first.(runs)</code></pre><pre><code class="nohighlight hljs">3-element Vector{St
             co2_t=round(sum(zonal(dir, &quot;co2_t&quot;)); digits=1))
 end
 totals_by_run = DataFrame([merge((run=name,), week_totals(dir)) for (name, dir) in runs])</code></pre><pre><code class="nohighlight hljs">3×12 DataFrame
- Row │ run             load     unserved  nuclear  hydro    wind     solar    hydrogen  imports  exports  storage_losses  co2_t
-     │ String          Float32  Float32   Float32  Float32  Float32  Float32  Float32   Float32  Float32  Float32         Float32
-─────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   1 │ No data center   2874.1       0.0   1210.7    167.5   1009.9    530.2       0.0    150.3    162.4            32.0      0.0
-   2 │ 1,000 MW in C    3041.4       0.0   1210.7    189.3   1021.2    567.5       0.0    205.3    115.5            37.1      0.0
-   3 │ 1,000 MW in J    3042.3       0.0   1210.7    189.6   1002.0    510.5       0.1    267.2    106.4            31.3      0.0</code></pre><pre><code class="language-julia hljs">change = DataFrame(source=[&quot;Wind, solar and hydro&quot;, &quot;Imports&quot;, &quot;Exports avoided&quot;, &quot;Hydrogen&quot;, &quot;Unserved load&quot;])
+ Row │ run                     load     unserved  nuclear  hydro    wind     solar    hydrogen  imports  exports  storage_losses  co2_t
+     │ String                  Float32  Float32   Float32  Float32  Float32  Float32  Float32   Float32  Float32  Float32         Float32
+─────┼────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   1 │ No data center           2874.1       0.0   1210.7    168.9   1009.0    529.9       0.0    150.5    162.5            32.4      0.0
+   2 │ 1,000 MW at bus 50 (C)   3042.3       0.0   1210.7    189.1   1021.1    567.0       0.0    207.9    115.4            38.1      0.0
+   3 │ 1,000 MW at bus 80 (K)   3042.3       0.0   1210.7    185.2   1004.9    518.9       0.0    267.7    113.9            31.1      0.0</code></pre><pre><code class="language-julia hljs">change = DataFrame(source=[&quot;Wind, solar and hydro&quot;, &quot;Imports&quot;, &quot;Exports avoided&quot;, &quot;Hydrogen&quot;, &quot;Unserved load&quot;])
 for (name, dir) in runs[2:end]
     a, b = week_totals(base), week_totals(dir)
     change[!, name] = [b.wind + b.solar + b.hydro - a.wind - a.solar - a.hydro, b.imports - a.imports,
@@ -559,46 +927,65 @@ for (k, (name, color)) in enumerate(zip(first.(runs[2:end]), [&quot;#0072b2&quot
 end
 hlines!(ax, 0; color=:black, linewidth=1)
 axislegend(ax; position=:rt, framevisible=false)
-fig</code></pre><p><img src="../tutorial-67.png" alt/></p><p>Neither data center causes unserved load. The hydrogen units, which made 0.1 GWh in the week without a data center, make none with either. CO2 is zero in all three runs, because no unit in the example burns a fossil fuel. Imports are bought at a fixed price here, with no generators behind them, so their emissions are not counted. With <a href="../neighbors/">modeled neighbors</a>, <code>scripts/co2_attribution.jl</code> counts them, except Hydro-Québec&#39;s. Each hour&#39;s imports carry the average emissions per MWh of the neighbor&#39;s own generators, as <a href="../analysis/">Analysis scripts</a> explains.</p><p>What differs between the runs is where the 168 GWh comes from.</p><ul><li>Upstate, wind, solar and hydro produce 70 GWh more, energy that was curtailed before. Another 55 GWh is imported, and 47 GWh is energy that New York no longer exports.</li><li>In New York City, wind, solar and hydro produce 6 GWh less. Imports rise by 114 GWh, twice as much as upstate, and 57 GWh is no longer exported.</li></ul><p>The three sources add up to 172 GWh upstate and 164 GWh in the city, not 168, because the storage losses change too. Since exporting and curtailing are worth almost the same to the model, they are best compared together: the data center upstate uses 117 GWh that was exported or curtailed before, and the one in the city about 50.</p><p>The surplus is upstate, and the E to G interface limits how much of it can go south. A load upstate can use it at midday. A load in the city can use less of it, so more of its energy is imported.</p><p><code>ACORN.compare_results</code> sets the totals of two runs of the same hours side by side: unserved energy, net imports, generation by type, CO2 and the hours each limit is reached. These are the limits between zones whose hours changed when the data center went into New York City.</p><pre><code class="language-julia hljs">comparison = ACORN.compare_results(base, city)
+fig</code></pre><p><img src="../tutorial-69.png" alt/></p><p>Neither data center causes unserved load. The hydrogen units, which made 0.1 GWh in the week without a data center, make none with either. CO2 is zero in all three runs, because no unit in the example burns a fossil fuel. Imports are bought at a fixed price here, with no generators behind them, so their emissions are not counted. The option <a href="../options/#import_co2_rates"><code>import_co2_rates</code></a> can give them an emission rate, which <code>scripts/co2_attribution.jl</code> then counts (<a href="../analysis/#emissions-of-new-yorks-consumption">Analysis scripts</a>).</p><p>What differs between the runs is where the 168 GWh comes from.</p><ul><li>Upstate, wind, solar and hydro produce 69.4 GWh more, energy that was curtailed before. Another 53.4 GWh is imported, and 47.1 GWh is energy that New York no longer exports.</li><li>On Long Island, wind, solar and hydro produce only 4.7 GWh more. Imports rise by 115.8 GWh, more than twice as much as upstate, and 45.3 GWh is no longer exported.</li></ul><p>The three sources add up to 169.9 GWh upstate and 165.8 GWh on Long Island, not 168, because the storage losses change too. Since exporting and curtailing are worth almost the same to the model, they are best compared together: the data center upstate uses 116.5 GWh that was exported or curtailed before, and the one on Long Island 50.0 GWh.</p><p>The surplus is upstate, and the E to G interface limits how much of it can go south. A load upstate can use it at midday. A load on Long Island can use less of it, so more of its energy is imported.</p><p><code>ACORN.compare_results</code> sets the totals of two runs of the same hours side by side: unserved energy, net imports, generation by type, CO2 and the hours each limit is reached. These are the limits between zones whose hours changed when the data center went to Long Island.</p><pre><code class="language-julia hljs">comparison = ACORN.compare_results(base, island)
 limits = filter(r -&gt; r.quantity == &quot;hours_at_limit&quot; &amp;&amp; startswith(r.item, &quot;IF_&quot;) &amp;&amp; r.change != 0, comparison)
 limits[:, [:item, :a, :b, :change]]</code></pre><pre><code class="nohighlight hljs">6×4 DataFrame
- Row │ item               a        b        change
-     │ String             Float64  Float64  Float64
-─────┼──────────────────────────────────────────────
-   1 │ IF_1 lower (A-B)      23.0     19.0     -4.0
-   2 │ IF_10 upper (I-J)      0.0      3.0      3.0
-   3 │ IF_11 upper (I-K)      3.0      0.0     -3.0
-   4 │ IF_13 upper (K-J)      4.0     18.0     14.0
-   5 │ IF_13 lower (K-J)      2.0      1.0     -1.0
-   6 │ IF_6 upper (E-G)     108.0    127.0     19.0</code></pre><pre><code class="language-julia hljs">comparison = ACORN.compare_results(base, upstate)
+ Row │ item                   a        b        change
+     │ String                 Float64  Float64  Float64
+─────┼──────────────────────────────────────────────────
+   1 │ IF_1 lower (A-B)          23.0     20.0     -3.0
+   2 │ IF_10 upper (I-J)          3.0      0.0     -3.0
+   3 │ IF_11 upper (I-K)          7.0     70.0     63.0
+   4 │ IF_13 upper (K-J)          1.0      3.0      2.0
+   5 │ IF_15 upper (I-K+J-K)      0.0      1.0      1.0
+   6 │ IF_6 upper (E-G)         104.0    121.0     17.0</code></pre><pre><code class="language-julia hljs">comparison = ACORN.compare_results(base, upstate)
 limits = filter(r -&gt; r.quantity == &quot;hours_at_limit&quot; &amp;&amp; startswith(r.item, &quot;IF_&quot;) &amp;&amp; r.change != 0, comparison)
 limits[:, [:item, :a, :b, :change]]</code></pre><pre><code class="nohighlight hljs">6×4 DataFrame
  Row │ item               a        b        change
      │ String             Float64  Float64  Float64
 ─────┼──────────────────────────────────────────────
    1 │ IF_1 lower (A-B)      23.0     11.0    -12.0
-   2 │ IF_10 upper (I-J)      0.0      2.0      2.0
-   3 │ IF_11 upper (I-K)      3.0      5.0      2.0
-   4 │ IF_13 upper (K-J)      4.0      2.0     -2.0
-   5 │ IF_2 upper (B-C)       0.0      2.0      2.0
-   6 │ IF_6 upper (E-G)     108.0     90.0    -18.0</code></pre><p>The first table is for the data center in New York City and the second for the one upstate. With the load in the city, the E to G interface is at its limit in 127 hours, up from 107, and the interface from Long Island into the city (K to J) in 16 hours, up from 1. With the load upstate, E to G is at its limit in 96 hours: less of the surplus has to leave.</p><p>The prices show the same difference between the two places.</p><pre><code class="language-julia hljs">price_by_run = DataFrame(zone=ny_zones)
+   2 │ IF_10 upper (I-J)      3.0      1.0     -2.0
+   3 │ IF_11 upper (I-K)      7.0      8.0      1.0
+   4 │ IF_13 upper (K-J)      1.0      3.0      2.0
+   5 │ IF_13 lower (K-J)      1.0      2.0      1.0
+   6 │ IF_6 upper (E-G)     104.0    100.0     -4.0</code></pre><p>The first table is for the data center on Long Island and the second for the one upstate. With the load on Long Island, the interface that brings power to it from the north (I to K) is at its limit in 67 hours, up from 5, and the E to G interface in 120 hours, up from 107. With the load upstate, E to G is at its limit in 93 hours: less of the surplus has to leave.</p><p>The prices show the same difference between the two places.</p><pre><code class="language-julia hljs">price_by_run = DataFrame(zone=ny_zones)
 for (name, dir) in runs
     p = ACORN.price_summary(dir)
     p = p[p.period .== &quot;year&quot;, :]
     price_by_run[!, name] = [round(only(p.load_weighted_usd_per_mwh[p.zone .== z]); digits=1) for z in ny_zones]
 end
 price_by_run</code></pre><pre><code class="nohighlight hljs">11×4 DataFrame
- Row │ zone    No data center  1,000 MW in C  1,000 MW in J
-     │ String  Float64         Float64        Float64
-─────┼──────────────────────────────────────────────────────
-   1 │ A                 14.5           22.9           24.9
-   2 │ B                 16.6           26.1           28.3
-   3 │ C                 18.6           26.3           32.0
-   4 │ D                 15.8           24.4           27.3
-   5 │ E                 14.7           22.7           25.1
-   6 │ F                 18.7           28.2           31.9
-   7 │ G                 28.2           34.9           48.5
-   8 │ H                 30.2           36.0           50.6
-   9 │ I                 30.3           35.7           50.1
-  10 │ J                 30.3           35.7           50.1
-  11 │ K                 30.3           36.1           51.1</code></pre><p>These are load-weighted prices over the week, in <span>$</span>/MWh. Either data center raises prices everywhere, and most on its own side of the E to G interface: by 8 to 10 <span>$</span>/MWh upstate for the one in zone C, and by about 10 <span>$</span>/MWh downstate for the one in zone J. On the other side the rise is 4 to 6 <span>$</span>/MWh.</p><p>An electrolyzer that runs steadily is added in the same way, as a constant load in its zone. ACORN has no option for a load that runs only when power is cheap. What it can move in time is part of the electric vehicle and heat pump load, by a few hours (<code>flexible_demand</code>).</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;import_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_nuclear_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;modeled&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own from a configuration file: <a href="../running/">Running ACORN</a> shows how.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 00:04">Friday 25 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+ Row │ zone    No data center  1,000 MW at bus 50 (C)  1,000 MW at bus 80 (K)
+     │ String  Float64         Float64                 Float64
+─────┼────────────────────────────────────────────────────────────────────────
+   1 │ A                 14.5                    22.9                    18.3
+   2 │ B                 16.6                    26.1                    21.0
+   3 │ C                 18.7                    26.4                    23.5
+   4 │ D                 15.9                    24.5                    19.9
+   5 │ E                 14.7                    22.7                    18.5
+   6 │ F                 18.7                    28.2                    23.5
+   7 │ G                 28.3                    35.0                    35.5
+   8 │ H                 30.4                    36.1                    37.7
+   9 │ I                 30.5                    35.8                    37.4
+  10 │ J                 30.4                    35.7                    38.3
+  11 │ K                 30.4                    36.2                    41.9</code></pre><p>These are load-weighted prices over the week, in <span>$</span>/MWh. Either data center raises prices everywhere, and most in its own part of the state: by 8 to 10 <span>$</span>/MWh in zones A to F for the one upstate, and by 11 <span>$</span>/MWh in zone K for the one on Long Island. When the I to K interface is at its limit, Long Island&#39;s price can rise above the prices north of it, which go up less: by 7 to 8 <span>$</span>/MWh in zones G to J and by 4 to 5 <span>$</span>/MWh in zones A to F.</p><h3 id="Why-the-bus-matters"><a class="docs-heading-anchor" href="#Why-the-bus-matters">Why the bus matters</a><a id="Why-the-bus-matters-1"></a><a class="docs-heading-anchor-permalink" href="#Why-the-bus-matters" title="Permalink"></a></h3><p>Two buses of one zone can load the network differently. Leeds (bus 39) and Ramapo (bus 76) are both in the Hudson Valley, zone G. For each MW of load moved from Leeds to Ramapo, about half a MW more flows from zone E to zone G, across the interface that is most often full. These two runs put the data center at each bus.</p><pre><code class="language-julia hljs">leeds = ACORN.run_year(run_dir, year; added_loads=data_center(39), output_dir=joinpath(work, &quot;center_39&quot;),
+                       new_process=false, week...)
+ramapo = ACORN.run_year(run_dir, year; added_loads=data_center(76), output_dir=joinpath(work, &quot;center_76&quot;),
+                        new_process=false, week...)
+
+function against_base(dir)
+    a, b, p = week_totals(base), week_totals(dir), ACORN.price_summary(dir)
+    hours = ACORN.compare_results(base, dir)
+    return (wind_solar_hydro=round(b.wind + b.solar + b.hydro - a.wind - a.solar - a.hydro; digits=1),
+            imports=round(b.imports - a.imports; digits=1),
+            hours_E_to_G_full=only(hours.b[(hours.quantity .== &quot;hours_at_limit&quot;) .&amp;
+                                           (hours.item .== &quot;IF_6 upper (E-G)&quot;)]),
+            price_zone_G=round(only(p.load_weighted_usd_per_mwh[(p.period .== &quot;year&quot;) .&amp; (p.zone .== &quot;G&quot;)]); digits=1))
+end
+DataFrame([merge((bus=name,), against_base(dir)) for (name, dir) in (&quot;Leeds&quot; =&gt; leeds, &quot;Ramapo&quot; =&gt; ramapo)])</code></pre><pre><code class="nohighlight hljs">2×5 DataFrame
+ Row │ bus     wind_solar_hydro  imports  hours_E_to_G_full  price_zone_G
+     │ String  Float32           Float32  Float64            Float64
+─────┼────────────────────────────────────────────────────────────────────
+   1 │ Leeds               50.9     70.5              107.0          30.3
+   2 │ Ramapo             -17.6    125.3              128.0          41.0</code></pre><p>The first two columns are changes from the week without a data center, in GWh. At Leeds, the data center uses 50.9 GWh of wind, solar and hydro that was curtailed before. At Ramapo, E to G is at its limit in 128 hours instead of 104. Less of the surplus reaches the load, and imports rise by 123.9 GWh instead of 69.1 GWh. Zone G&#39;s price is 41.1 <span>$</span>/MWh with the data center at Ramapo and 30.3 <span>$</span>/MWh with it at Leeds.</p><h3 id="Other-new-loads"><a class="docs-heading-anchor" href="#Other-new-loads">Other new loads</a><a id="Other-new-loads-1"></a><a class="docs-heading-anchor-permalink" href="#Other-new-loads" title="Permalink"></a></h3><ul><li>A load that changes from hour to hour, such as a factory with shifts, leaves out <code>mw</code>. Its hourly values go into <code>load_added_&lt;YEAR&gt;.csv</code>, in the folder with the other series.</li><li>An electrolyzer that runs only while power is cheap enough sets <code>value</code>, what a MWh is worth to it, in <span>$</span>/MWh. It cuts back while power at its bus costs more. With <code>min_level</code>, it never cuts below that share.</li><li>A data center that can postpone some of its computing sets <code>shift_fraction</code>, the share that can wait, and <code>max_delay_hours</code>, for how long.</li></ul><p><a href="../options/#added_loads">Options</a> has an example of each.</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;import_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_nuclear_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;modeled&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own from a configuration file: <a href="../running/">Running ACORN</a> shows how.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 00:57">Friday 25 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
