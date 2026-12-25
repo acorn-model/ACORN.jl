@@ -76,7 +76,7 @@ These settings need the default `thermal_formulation`, `"full_load_dispatch"`. T
 ## Sources
 
 - Daily power: Nuclear Regulatory Commission, Power Reactor Status Reports, 2016 to 2025.
-  `docs/figures/nuclear_history.py` downloads them and computes the table.
+  `docs/figures/nuclear_history.jl` downloads them and computes the table.
 - Refueling seasons: Energy Information Administration,
   [Today in Energy](https://www.eia.gov/todayinenergy/detail.php?id=60682).
 - 60%: computed from the 300 MW reduction in International Atomic Energy Agency, Non-baseload Operation in Nuclear
