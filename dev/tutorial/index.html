@@ -3,146 +3,146 @@
 using CairoMakie, DataFrames, Dates, Statistics
 set_theme!(fontsize=13, size=(760, 380), Axis=(xgridvisible=false, ygridvisible=false))
 CairoMakie.activate!(type=&quot;png&quot;, px_per_unit=2)</code></pre><pre><code class="nohighlight hljs">Precompiling packages...
-   2440.3 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
-    882.6 ms  ✓ StructUtils → StructUtilsTablesExt
-   1777.1 ms  ✓ SignedDistanceFields
-    965.0 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
-   1368.3 ms  ✓ SimpleTraits
-   2420.6 ms  ✓ StructArrays
-   1206.3 ms  ✓ CoreMath_jll
-   1134.3 ms  ✓ Graphite2_jll
-   2022.5 ms  ✓ AdaptiveArrayPools
-   4207.4 ms  ✓ FixedPointNumbers
-   1041.8 ms  ✓ Libmount_jll
-   2896.1 ms  ✓ ComputePipeline
-   1047.3 ms  ✓ Xorg_libXau_jll
-   1328.6 ms  ✓ LLVMOpenMP_jll
-    991.5 ms  ✓ libpng_jll
-    856.7 ms  ✓ Imath_jll
-    954.3 ms  ✓ libdrm_jll
-   1379.6 ms  ✓ libfdk_aac_jll
-    939.3 ms  ✓ EarCut_jll
-   1290.9 ms  ✓ Giflib_jll
-    832.8 ms  ✓ CRlibm_jll
-    867.9 ms  ✓ Ogg_jll
-   1237.1 ms  ✓ libdeflate_jll
-   1112.8 ms  ✓ x265_jll
-   1196.0 ms  ✓ Xorg_libXdmcp_jll
-    881.0 ms  ✓ x264_jll
-   1016.4 ms  ✓ libaom_jll
-   1235.9 ms  ✓ Opus_jll
-    771.5 ms  ✓ Xorg_xtrans_jll
-   1149.0 ms  ✓ Libffi_jll
-    808.7 ms  ✓ FriBidi_jll
-   1163.1 ms  ✓ isoband_jll
-    943.4 ms  ✓ OpenBLASConsistentFPCSR_jll
-   1186.2 ms  ✓ MuladdMacro
-   1653.1 ms  ✓ Libuuid_jll
-   1648.7 ms  ✓ CodecZstd
-   1153.3 ms  ✓ FilePaths
-   2849.7 ms  ✓ LERC_jll
-   4172.5 ms  ✓ Interpolations
-   3212.7 ms  ✓ mpg123_jll
-   5883.7 ms  ✓ SIMD
-    930.6 ms  ✓ FreeType2_jll
-    913.1 ms  ✓ StructArrays → AdaptExt
-   1480.7 ms  ✓ GettextRuntime_jll
-    844.7 ms  ✓ StructArrays → LinearAlgebraExt
-   2749.8 ms  ✓ JpegTurbo_jll
-    877.1 ms  ✓ StructArrays → SparseArraysExt
-    762.2 ms  ✓ CoreMath
+   2463.4 ms  ✓ IntervalSets → IntervalSetsStatisticsExt
+    802.6 ms  ✓ StructUtils → StructUtilsTablesExt
+   1189.7 ms  ✓ StructUtils → StructUtilsStaticArraysCoreExt
+   1992.9 ms  ✓ SignedDistanceFields
+   1654.2 ms  ✓ SimpleTraits
+   2979.5 ms  ✓ StructArrays
+   1966.9 ms  ✓ AdaptiveArrayPools
+   1361.9 ms  ✓ CoreMath_jll
+   1106.2 ms  ✓ Graphite2_jll
+   1122.9 ms  ✓ Libmount_jll
+   3139.7 ms  ✓ ComputePipeline
+   1389.3 ms  ✓ Xorg_libXau_jll
+   1721.6 ms  ✓ LLVMOpenMP_jll
+   5611.4 ms  ✓ FixedPointNumbers
+   1270.0 ms  ✓ libpng_jll
+   1242.9 ms  ✓ libfdk_aac_jll
+   1275.7 ms  ✓ Imath_jll
+   1347.9 ms  ✓ libdrm_jll
+   1562.3 ms  ✓ Giflib_jll
+   1059.2 ms  ✓ Ogg_jll
+   1806.9 ms  ✓ EarCut_jll
+   1368.3 ms  ✓ CRlibm_jll
+   1814.9 ms  ✓ libdeflate_jll
+   1781.0 ms  ✓ Xorg_libXdmcp_jll
+   1248.7 ms  ✓ x265_jll
+   1236.8 ms  ✓ libaom_jll
+   1794.9 ms  ✓ x264_jll
+   1700.9 ms  ✓ Opus_jll
+   1632.5 ms  ✓ Xorg_xtrans_jll
+   1355.9 ms  ✓ Libffi_jll
+   1471.5 ms  ✓ isoband_jll
+   1358.0 ms  ✓ Libuuid_jll
+   1473.9 ms  ✓ FriBidi_jll
+   1482.8 ms  ✓ OpenBLASConsistentFPCSR_jll
+   1763.8 ms  ✓ MuladdMacro
+   2336.9 ms  ✓ CodecZstd
+   1553.1 ms  ✓ FilePaths
+   4185.9 ms  ✓ LERC_jll
+   6125.6 ms  ✓ Interpolations
+   4780.9 ms  ✓ mpg123_jll
+   7807.4 ms  ✓ SIMD
+   1537.7 ms  ✓ FreeType2_jll
+   1472.2 ms  ✓ GettextRuntime_jll
+   1121.7 ms  ✓ StructArrays → AdaptExt
+   1101.5 ms  ✓ StructArrays → LinearAlgebraExt
+   1283.3 ms  ✓ StructArrays → SparseArraysExt
+   4346.3 ms  ✓ JpegTurbo_jll
               ✗ Accessors → StructArraysExt
-    615.0 ms  ✓ Ratios → RatiosFixedPointNumbersExt
-   2735.7 ms  ✓ StructArrays → StaticArraysExt
-   1550.5 ms  ✓ Pixman_jll
-   2738.7 ms  ✓ ColorTypes
-   1322.9 ms  ✓ CRlibm
-   1779.4 ms  ✓ libvorbis_jll
-    867.3 ms  ✓ Isoband
-   3853.0 ms  ✓ Xorg_libxcb_jll
-   2347.1 ms  ✓ FFTA
-   1273.4 ms  ✓ Interpolations → InterpolationsUnitfulExt
-  17775.8 ms  ✓ Automa
-   1467.4 ms  ✓ FreeType
-   1310.3 ms  ✓ Fontconfig_jll
-   3333.3 ms  ✓ LAME_jll
-   1246.7 ms  ✓ Glib_jll
-   1185.8 ms  ✓ Libtiff_jll
-  12695.5 ms  ✓ FastInterpolations
-   1421.2 ms  ✓ libsixel_jll
-    849.6 ms  ✓ ColorTypes → StyledStringsExt
-   1313.8 ms  ✓ Xorg_libX11_jll
-   4291.8 ms  ✓ ColorVectorSpace
-   2253.9 ms  ✓ KernelDensity
-    805.1 ms  ✓ OpenJPH_jll
-   1597.2 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
-   6706.9 ms  ✓ IntervalArithmetic
-   2890.4 ms  ✓ QOI
-   7911.8 ms  ✓ Colors
-  18930.7 ms  ✓ GeometryBasics
-   1136.9 ms  ✓ Xorg_libXrender_jll
-   1059.8 ms  ✓ Xorg_libXext_jll
-    961.6 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
-   1333.9 ms  ✓ Xorg_libXfixes_jll
-   1393.3 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
-   1252.1 ms  ✓ OpenEXR_jll
-   1037.2 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
-   1191.4 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
-    923.1 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
-   1335.8 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
-   1060.7 ms  ✓ Animations
-    906.3 ms  ✓ ColorBrewer
-   2621.9 ms  ✓ Graphics
-   1247.9 ms  ✓ GeometryBasics → IntervalSetsExt
-   1497.3 ms  ✓ Packing
-   5366.5 ms  ✓ ColorSchemes
-   2384.8 ms  ✓ ShaderAbstractions
-   1694.9 ms  ✓ Cairo_jll
-   8378.8 ms  ✓ GridLayoutBase
-   4230.9 ms  ✓ FreeTypeAbstraction
-   1009.7 ms  ✓ libva_jll
-   1686.9 ms  ✓ Libglvnd_jll
-   1833.6 ms  ✓ OpenEXR
-   1234.6 ms  ✓ HarfBuzz_jll
-   6489.8 ms  ✓ ExactPredicates
-   2050.1 ms  ✓ libwebp_jll
-   1430.0 ms  ✓ libass_jll
-   1688.9 ms  ✓ Pango_jll
-  13616.0 ms  ✓ PlotUtils
-  11256.7 ms  ✓ MathTeXEngine
-   2660.7 ms  ✓ FFMPEG_jll
-   4828.3 ms  ✓ Cairo
-   8964.7 ms  ✓ DelaunayTriangulation
-  30595.1 ms  ✓ ImageCore
-   4738.9 ms  ✓ ImageBase
-   5008.0 ms  ✓ Sixel
-   5063.9 ms  ✓ JpegTurbo
-   5850.8 ms  ✓ PNGFiles
-   2220.2 ms  ✓ ImageAxes
-   2717.9 ms  ✓ WebP
-    936.7 ms  ✓ ImageMetadata
-  44801.9 ms  ✓ TiffImages
-   1289.2 ms  ✓ Netpbm
- 128713.2 ms  ✓ Makie
-   4197.3 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
-   4542.3 ms  ✓ IntervalSets → IntervalSetsMakieExt
-  34881.3 ms  ✓ CairoMakie
-  123 dependencies successfully precompiled in 250 seconds. 172 already precompiled.
+   1399.5 ms  ✓ CoreMath
+   3989.8 ms  ✓ StructArrays → StaticArraysExt
+   1791.4 ms  ✓ Pixman_jll
+   1249.1 ms  ✓ Ratios → RatiosFixedPointNumbersExt
+   1859.9 ms  ✓ libvorbis_jll
+   1371.9 ms  ✓ CRlibm
+   5159.2 ms  ✓ ColorTypes
+   1001.7 ms  ✓ Isoband
+   2424.8 ms  ✓ FFTA
+   4359.8 ms  ✓ Xorg_libxcb_jll
+  22521.1 ms  ✓ Automa
+   2312.6 ms  ✓ Interpolations → InterpolationsUnitfulExt
+   1677.2 ms  ✓ FreeType
+   2120.1 ms  ✓ Fontconfig_jll
+   1716.0 ms  ✓ Glib_jll
+   4172.3 ms  ✓ LAME_jll
+  15646.7 ms  ✓ FastInterpolations
+   1155.8 ms  ✓ Libtiff_jll
+   1057.3 ms  ✓ libsixel_jll
+   1077.7 ms  ✓ ColorTypes → StyledStringsExt
+   2795.3 ms  ✓ KernelDensity
+   4800.0 ms  ✓ ColorVectorSpace
+   5855.7 ms  ✓ IntervalArithmetic
+   1648.6 ms  ✓ Xorg_libX11_jll
+   1430.2 ms  ✓ FastInterpolations → FastInterpolationsChainRulesCoreExt
+   1564.2 ms  ✓ OpenJPH_jll
+   1429.8 ms  ✓ ColorVectorSpace → SpecialFunctionsExt
+   8140.6 ms  ✓ Colors
+   3078.1 ms  ✓ QOI
+   1190.4 ms  ✓ IntervalArithmetic → IntervalArithmeticSparseArraysExt
+   1416.0 ms  ✓ FastInterpolations → FastInterpolationsColorVectorSpaceExt
+   1189.8 ms  ✓ IntervalArithmetic → IntervalArithmeticIntervalSetsExt
+    952.6 ms  ✓ IntervalArithmetic → IntervalArithmeticIrrationalConstantsExt
+  23104.1 ms  ✓ GeometryBasics
+   1352.9 ms  ✓ IntervalArithmetic → IntervalArithmeticLinearAlgebraExt
+   1294.0 ms  ✓ Xorg_libXrender_jll
+   1116.7 ms  ✓ Xorg_libXfixes_jll
+   1565.3 ms  ✓ Xorg_libXext_jll
+   1528.3 ms  ✓ OpenEXR_jll
+    885.3 ms  ✓ ColorBrewer
+   1339.7 ms  ✓ Animations
+   2574.3 ms  ✓ Graphics
+   1338.2 ms  ✓ GeometryBasics → IntervalSetsExt
+   1715.4 ms  ✓ Packing
+   6284.1 ms  ✓ ColorSchemes
+   3576.6 ms  ✓ ShaderAbstractions
+   3934.8 ms  ✓ FreeTypeAbstraction
+  10308.8 ms  ✓ GridLayoutBase
+   1572.6 ms  ✓ Cairo_jll
+   2091.5 ms  ✓ Libglvnd_jll
+   1306.9 ms  ✓ libva_jll
+   6930.6 ms  ✓ ExactPredicates
+   2369.2 ms  ✓ OpenEXR
+   1451.3 ms  ✓ HarfBuzz_jll
+   1648.1 ms  ✓ libwebp_jll
+   9255.4 ms  ✓ MathTeXEngine
+   1251.0 ms  ✓ libass_jll
+   1785.2 ms  ✓ Pango_jll
+   9337.5 ms  ✓ DelaunayTriangulation
+   2662.4 ms  ✓ FFMPEG_jll
+  19446.1 ms  ✓ PlotUtils
+   5733.0 ms  ✓ Cairo
+  34984.3 ms  ✓ ImageCore
+   5637.0 ms  ✓ JpegTurbo
+   5687.4 ms  ✓ Sixel
+   5712.4 ms  ✓ ImageBase
+   8963.1 ms  ✓ PNGFiles
+   3363.7 ms  ✓ ImageAxes
+   3581.3 ms  ✓ WebP
+   1028.3 ms  ✓ ImageMetadata
+  53609.9 ms  ✓ TiffImages
+   1860.2 ms  ✓ Netpbm
+ 164966.4 ms  ✓ Makie
+   4918.6 ms  ✓ IntervalArithmetic → IntervalArithmeticMakieExt
+   5444.1 ms  ✓ IntervalSets → IntervalSetsMakieExt
+  44812.7 ms  ✓ CairoMakie
+  123 dependencies successfully precompiled in 314 seconds. 172 already precompiled.
   118 dependencies precompiled but different versions are currently loaded (AbstractTrees, Accessors, Accessors → LinearAlgebraExt, Accessors → StaticArraysExt, Accessors → UnitfulExt, AliasTables, ArgTools, Base64, Bzip2_jll, CommonSolve, Compat, Compat → CompatLinearAlgebraExt, CompilerSupportLibraries_jll, CompositionsBase, CompositionsBase → CompositionsBaseInverseFunctionsExt, ConstructionBase, ConstructionBase → ConstructionBaseLinearAlgebraExt, ConstructionBase → ConstructionBaseStaticArraysExt, DataAPI, DataStructures, DataValueInterfaces, Dates, Distributed, Distributions, DocStringExtensions, Downloads, Expat_jll, FilePathsBase, FilePathsBase → FilePathsBaseMmapExt, FillArrays, FillArrays → FillArraysPDMatsExt, FillArrays → FillArraysSparseArraysExt, FillArrays → FillArraysStaticArraysExt, FillArrays → FillArraysStatisticsExt, Gamma, HypergeometricFunctions, InteractiveUtils, InverseFunctions, InverseFunctions → InverseFunctionsDatesExt, IrrationalConstants, IteratorInterfaceExtensions, JLLWrappers, JSON, JuliaSyntaxHighlighting, LaTeXStrings, LibCURL, LibCURL_jll, LibGit2, LibGit2_jll, LibSSH2_jll, Libiconv_jll, LogExpFunctions, LogExpFunctions → LogExpFunctionsInverseFunctionsExt, Logging, MacroTools, Markdown, Missings, Mmap, MozillaCACerts_jll, NaNMath, NetworkOptions, OffsetArrays, OpenLibm_jll, OpenSSL_jll, OpenSpecFun_jll, OrderedCollections, PCRE2_jll, PDMats, PDMats → StatsBaseExt, Parsers, Pkg, Pkg → REPLExt, PrecompileTools, Preferences, Printf, ProgressMeter, PtrArrays, QuadGK, REPL, Reexport, Requires, Rmath, Rmath_jll, Roots, Roots → RootsUnitfulExt, Serialization, SortingAlgorithms, SparseArrays, SpecialFunctions, StaticArrays, StaticArrays → StaticArraysStatisticsExt, StaticArraysCore, Statistics, Statistics → SparseArraysExt, StatsAPI, StatsBase, StatsFuns, StyledStrings, SuiteSparse, SuiteSparse_jll, TOML, TableTraits, Tables, Tar, TranscodingStreams, UUIDs, Unicode, Unitful, Unitful → ConstructionBaseUnitfulExt, Unitful → InverseFunctionsUnitfulExt, Unitful → NaNMathExt, Unitful → PrintfExt, XZ_jll, Xorg_libpciaccess_jll, Zlib_jll, Zstd_jll, nghttp2_jll and p7zip_jll). Restart julia to access the new versions. Otherwise, 156 dependents of these packages may trigger further precompilation to work with the unexpected versions.
 Precompiling packages...
-   1844.6 ms  ✓ InterpolationsForwardDiffExt (serial)
+   2184.1 ms  ✓ InterpolationsForwardDiffExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-   1640.6 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
+   2044.2 ms  ✓ IntervalArithmeticForwardDiffExt (serial)
   1 dependency successfully precompiled in 2 seconds
 Precompiling packages...
-    464.3 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
-  1 dependency successfully precompiled in 0 seconds
-Precompiling packages...
-    518.5 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
+    542.7 ms  ✓ IntervalArithmeticRecipesBaseExt (serial)
   1 dependency successfully precompiled in 1 seconds
 Precompiling packages...
-    477.2 ms  ✓ FastInterpolationsForwardDiffExt (serial)
+    610.6 ms  ✓ FastInterpolationsRecipesBaseExt (serial)
+  1 dependency successfully precompiled in 1 seconds
+Precompiling packages...
+    546.6 ms  ✓ FastInterpolationsForwardDiffExt (serial)
   1 dependency successfully precompiled in 1 seconds
 </code></pre><p>The example is the run folder <code>runs/test_run</code>. Its hourly series are in <code>time_series/historical</code>, for one weather year, 1983.</p><pre><code class="language-julia hljs">repo = pkgdir(ACORN)
 run_dir = joinpath(repo, &quot;runs&quot;, &quot;test_run&quot;)
@@ -318,7 +318,7 @@ end
 useful_lines(base)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, soft interface limits=false, shedding=every_bus, thermal=full_load_dispatch, neighbors=fixed_price, thermal derating=none, commitment=none, heat rates=HHV, solver=highs, results=zonal
   Import prices ($/MWh): HQ 50.0, IESO 50.0, NEISO 50.0, PJM 50.0; exports earn 0.01 $/MWh; hydrogen marginal cost 177.9 to 177.9 $/MWh
 Building simulation for year 1983 (7 steps from 2019-03-22T00:00:00, 48h horizon)...
-  Executed in 52.6 s
+  Executed in 65.6 s
 Total simulation objective value: 4.192917952e7
 Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 204629.5 of 373511.2; solar_upv 358788.4 of 888899.6; wind 63110.1 of 1.0718869e6
 </code></pre><p>Imports cost 50 <span>$</span>/MWh from every neighbor, well below the hydrogen units&#39; 178 <span>$</span>/MWh. The curtailment line shows that 40% of the available utility solar energy was not used.</p><h2 id="Read-the-results"><a class="docs-heading-anchor" href="#Read-the-results">Read the results</a><a id="Read-the-results-1"></a><a class="docs-heading-anchor-permalink" href="#Read-the-results" title="Permalink"></a></h2><p>The results folder holds one NetCDF file of hourly results by zone, <code>zonal.nc</code>, and CSV files by unit, branch, interface and tie. <a href="../outputs/">Outputs</a> describes them all.</p><pre><code class="language-julia hljs">zonal(dir, name) = NCDatasets.NCDataset(ds -&gt; Array(ds[name]), joinpath(dir, &quot;zonal.nc&quot;))
@@ -495,7 +495,7 @@ upstate = ACORN.run_year(run_dir, year; added_loads=data_center(50), output_dir=
                          new_process=false, week...)
 island = ACORN.run_year(run_dir, year; added_loads=data_center(80), output_dir=joinpath(work, &quot;center_80&quot;),
                         new_process=false, week...)
-runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW at bus 50 (C)&quot; =&gt; upstate, &quot;1,000 MW at bus 80 (K)&quot; =&gt; island];</code></pre><pre><code class="nohighlight hljs">1983: running; the model&#39;s messages go to /tmp/jl_W9ToMP/center_50/logs/1983.log
+runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW at bus 50 (C)&quot; =&gt; upstate, &quot;1,000 MW at bus 80 (K)&quot; =&gt; island];</code></pre><pre><code class="nohighlight hljs">1983: running; the model&#39;s messages go to /tmp/jl_1If0Yf/center_50/logs/1983.log
 [ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
 ┌ Warning: rating 99999.0 MW for 37-38 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
 └ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
@@ -687,40 +687,40 @@ runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW at bus 50 (C)&quot
 │ ─────────────────────────────────────────────────────────────────────────────────────────────
 │                                                     Time                    Allocations      
 │                                            ───────────────────────   ────────────────────────
-│              Tot / % measured:                  2.30s / 100.0%            593MiB / 100.0%    
+│              Tot / % measured:                  4.02s / 100.0%            593MiB / 100.0%    
 │ 
 │ Section                            ncalls     time    %tot     avg     alloc    %tot      avg
 │ ─────────────────────────────────────────────────────────────────────────────────────────────
-│ Build Simulation                        1    2.30s  100.0%   2.30s    593MiB  100.0%   593MiB
-│   Build Decision Problems               1    2.18s   95.0%   2.18s    584MiB   98.6%   584MiB
-│     Problem UC                          1    2.18s   95.0%   2.18s    584MiB   98.6%   584MiB
-│       ShiftablePowerLoad                2    906ms   39.5%   453ms    104MiB   17.5%  51.8MiB
-│       EnergyReservoirStorage            2    380ms   16.6%   190ms    112MiB   18.9%  56.1MiB
-│       Transformer2W                     2    146ms    6.4%  73.1ms   19.7MiB    3.3%  9.87MiB
-│       Line                              2    131ms    5.7%  65.6ms    101MiB   17.1%  50.6MiB
-│       Services                          2    112ms    4.9%  56.2ms    145MiB   24.5%  72.7MiB
-│       RenewableDispatch                 2   81.5ms    3.5%  40.7ms   45.6MiB    7.7%  22.8MiB
-│       Source                            2   78.3ms    3.4%  39.1ms   13.9MiB    2.3%  6.96MiB
-│       StandardLoad                      2   19.1ms    0.8%  9.55ms   8.19MiB    1.4%  4.10MiB
-│       ThermalStandard                   2   17.8ms    0.8%  8.92ms   12.2MiB    2.1%  6.10MiB
-│       HydroDispatch                     2   3.05ms    0.1%  1.52ms   1.16MiB    0.2%   595KiB
-│       PTDFPowerModel                    1   1.71ms    0.1%  1.71ms   1.81MiB    0.3%  1.81MiB
-│       Build pre-step                    1   1.33ms    0.1%  1.33ms   70.1KiB    0.0%  70.1KiB
-│       Objective                         1   1.30ms    0.1%  1.30ms   3.55MiB    0.6%  3.55MiB
-│       Model Initialization              1    107μs    0.0%   107μs   9.28KiB    0.0%  9.28KiB
-│       Power Flow Initialization         1   66.8μs    0.0%  66.8μs   1.88KiB    0.0%  1.88KiB
-│       TwoTerminalGenericHVDCLine        2   30.1μs    0.0%  15.1μs      944B    0.0%     472B
-│       RenewableNonDispatch              2   26.5μs    0.0%  13.2μs      944B    0.0%     472B
+│ Build Simulation                        1    4.02s  100.0%   4.02s    593MiB  100.0%   593MiB
+│   Build Decision Problems               1    3.88s   96.4%   3.88s    584MiB   98.6%   584MiB
+│     Problem UC                          1    3.88s   96.4%   3.88s    584MiB   98.6%   584MiB
+│       PTDFPowerModel                    1    1.26s   31.4%   1.26s   1.83MiB    0.3%  1.83MiB
+│       ShiftablePowerLoad                2    1.21s   30.1%   605ms    104MiB   17.5%  51.8MiB
+│       EnergyReservoirStorage            2    378ms    9.4%   189ms    112MiB   18.9%  56.1MiB
+│       Line                              2    162ms    4.0%  80.9ms    101MiB   17.1%  50.6MiB
+│       Services                          2    144ms    3.6%  72.0ms    145MiB   24.5%  72.7MiB
+│       RenewableDispatch                 2    110ms    2.7%  55.1ms   45.6MiB    7.7%  22.8MiB
+│       Transformer2W                     2    100ms    2.5%  50.1ms   19.7MiB    3.3%  9.87MiB
+│       Source                            2   83.1ms    2.1%  41.5ms   13.9MiB    2.3%  6.96MiB
+│       StandardLoad                      2   27.7ms    0.7%  13.8ms   8.19MiB    1.4%  4.10MiB
+│       ThermalStandard                   2   25.5ms    0.6%  12.8ms   12.2MiB    2.1%  6.10MiB
+│       HydroDispatch                     2   3.91ms    0.1%  1.95ms   1.16MiB    0.2%   595KiB
+│       Objective                         1   1.78ms    0.0%  1.78ms   3.55MiB    0.6%  3.55MiB
+│       Build pre-step                    1   1.46ms    0.0%  1.46ms   70.1KiB    0.0%  70.1KiB
+│       Model Initialization              1   97.7μs    0.0%  97.7μs   9.22KiB    0.0%  9.22KiB
+│       Power Flow Initialization         1   71.8μs    0.0%  71.8μs   1.88KiB    0.0%  1.88KiB
+│       TwoTerminalGenericHVDCLine        2   39.4μs    0.0%  19.7μs      944B    0.0%     472B
+│       RenewableNonDispatch              2   23.8μs    0.0%  11.9μs      944B    0.0%     472B
 │       TapTransformer                    2   22.0μs    0.0%  11.0μs      704B    0.0%     352B
-│       PowerLoad                         2   18.7μs    0.0%  9.34μs      944B    0.0%     472B
-│       InterruptiblePowerLoad            2   16.3μs    0.0%  8.16μs      944B    0.0%     472B
-│   Initialize Simulation State           1   2.67ms    0.1%  2.67ms   1.06MiB    0.2%  1.06MiB
-│   Serializing Simulation Files          1    437μs    0.0%   437μs   24.8KiB    0.0%  24.8KiB
-│   Check Steps                           1   8.39μs    0.0%  8.39μs      368B    0.0%     368B
+│       PowerLoad                         2   20.9μs    0.0%  10.5μs      944B    0.0%     472B
+│       InterruptiblePowerLoad            2   17.0μs    0.0%  8.48μs      944B    0.0%     472B
+│   Initialize Simulation State           1   3.06ms    0.1%  3.06ms   1.06MiB    0.2%  1.06MiB
+│   Serializing Simulation Files          1    479μs    0.0%   479μs   24.8KiB    0.0%  24.8KiB
+│   Check Steps                           1   8.62μs    0.0%  8.62μs      368B    0.0%     368B
 └ ─────────────────────────────────────────────────────────────────────────────────────────────
 [ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
-1983: finished after 0.7 min; results in /tmp/jl_W9ToMP/center_50/1983
-1983: running; the model&#39;s messages go to /tmp/jl_W9ToMP/center_80/logs/1983.log
+1983: finished after 0.9 min; results in /tmp/jl_1If0Yf/center_50/1983
+1983: running; the model&#39;s messages go to /tmp/jl_1If0Yf/center_80/logs/1983.log
 [ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
 ┌ Warning: rating 99999.0 MW for 37-38 is 2x larger than the max expected rating 1494.0 MW for Line at a 345.0 kV Voltage level.
 └ @ PowerSystems ~/.julia/packages/PowerSystems/V47NB/src/utils/IO/branchdata_checks.jl:104
@@ -836,44 +836,44 @@ runs = [&quot;No data center&quot; =&gt; base, &quot;1,000 MW at bus 50 (C)&quot
 │ ─────────────────────────────────────────────────────────────────────────────────────────────
 │                                                     Time                    Allocations      
 │                                            ───────────────────────   ────────────────────────
-│              Tot / % measured:                  2.32s / 100.0%            591MiB / 100.0%    
+│              Tot / % measured:                  4.15s / 100.0%            591MiB / 100.0%    
 │ 
 │ Section                            ncalls     time    %tot     avg     alloc    %tot      avg
 │ ─────────────────────────────────────────────────────────────────────────────────────────────
-│ Build Simulation                        1    2.32s  100.0%   2.32s    591MiB  100.0%   591MiB
-│   Build Decision Problems               1    2.20s   94.9%   2.20s    583MiB   98.6%   583MiB
-│     Problem UC                          1    2.20s   94.9%   2.20s    583MiB   98.6%   583MiB
-│       ShiftablePowerLoad                2    867ms   37.4%   434ms    104MiB   17.5%  51.8MiB
-│       EnergyReservoirStorage            2    396ms   17.0%   198ms    112MiB   19.0%  56.1MiB
-│       Line                              2    224ms    9.6%   112ms    101MiB   17.1%  50.4MiB
-│       Services                          2    114ms    4.9%  56.8ms    145MiB   24.5%  72.5MiB
-│       RenewableDispatch                 2   81.7ms    3.5%  40.9ms   45.6MiB    7.7%  22.8MiB
-│       Transformer2W                     2   81.1ms    3.5%  40.5ms   19.7MiB    3.3%  9.85MiB
-│       Source                            2   73.1ms    3.1%  36.5ms   13.9MiB    2.4%  6.96MiB
-│       StandardLoad                      2   19.4ms    0.8%  9.71ms   7.94MiB    1.3%  3.97MiB
-│       ThermalStandard                   2   17.7ms    0.8%  8.83ms   11.9MiB    2.0%  5.97MiB
-│       HydroDispatch                     2   3.11ms    0.1%  1.56ms   1.16MiB    0.2%   595KiB
-│       PTDFPowerModel                    1   1.61ms    0.1%  1.61ms   1.80MiB    0.3%  1.80MiB
-│       Build pre-step                    1   1.37ms    0.1%  1.37ms   70.2KiB    0.0%  70.2KiB
-│       Objective                         1   1.36ms    0.1%  1.36ms   3.55MiB    0.6%  3.55MiB
-│       Model Initialization              1   84.7μs    0.0%  84.7μs   9.22KiB    0.0%  9.22KiB
-│       Power Flow Initialization         1   66.5μs    0.0%  66.5μs   1.88KiB    0.0%  1.88KiB
-│       TwoTerminalGenericHVDCLine        2   29.1μs    0.0%  14.5μs      944B    0.0%     472B
-│       RenewableNonDispatch              2   22.5μs    0.0%  11.2μs      944B    0.0%     472B
-│       TapTransformer                    2   21.4μs    0.0%  10.7μs      704B    0.0%     352B
-│       PowerLoad                         2   18.2μs    0.0%  9.12μs      944B    0.0%     472B
-│       InterruptiblePowerLoad            2   14.7μs    0.0%  7.36μs      944B    0.0%     472B
-│   Initialize Simulation State           1   2.60ms    0.1%  2.60ms   1.06MiB    0.2%  1.06MiB
-│   Serializing Simulation Files          1    457μs    0.0%   457μs   24.8KiB    0.0%  24.8KiB
-│   Check Steps                           1   18.7μs    0.0%  18.7μs      368B    0.0%     368B
+│ Build Simulation                        1    4.15s  100.0%   4.15s    591MiB  100.0%   591MiB
+│   Build Decision Problems               1    4.00s   96.5%   4.00s    583MiB   98.6%   583MiB
+│     Problem UC                          1    4.00s   96.5%   4.00s    583MiB   98.6%   583MiB
+│       Services                          2    1.45s   34.9%   723ms    145MiB   24.5%  72.5MiB
+│       ShiftablePowerLoad                2    1.06s   25.6%   531ms    104MiB   17.5%  51.8MiB
+│       EnergyReservoirStorage            2    451ms   10.9%   226ms    112MiB   19.0%  56.1MiB
+│       Line                              2    333ms    8.0%   167ms    101MiB   17.1%  50.4MiB
+│       RenewableDispatch                 2    115ms    2.8%  57.4ms   45.6MiB    7.7%  22.8MiB
+│       Transformer2W                     2   91.6ms    2.2%  45.8ms   19.7MiB    3.3%  9.85MiB
+│       Source                            2   83.6ms    2.0%  41.8ms   13.9MiB    2.4%  6.96MiB
+│       StandardLoad                      2   27.3ms    0.7%  13.7ms   7.94MiB    1.3%  3.97MiB
+│       ThermalStandard                   2   22.2ms    0.5%  11.1ms   11.9MiB    2.0%  5.97MiB
+│       HydroDispatch                     2   3.87ms    0.1%  1.94ms   1.16MiB    0.2%   595KiB
+│       PTDFPowerModel                    1   2.02ms    0.0%  2.02ms   1.80MiB    0.3%  1.80MiB
+│       Objective                         1   1.80ms    0.0%  1.80ms   3.55MiB    0.6%  3.55MiB
+│       Build pre-step                    1   1.50ms    0.0%  1.50ms   70.2KiB    0.0%  70.2KiB
+│       Model Initialization              1   92.7μs    0.0%  92.7μs   9.22KiB    0.0%  9.22KiB
+│       Power Flow Initialization         1   85.2μs    0.0%  85.2μs   1.88KiB    0.0%  1.88KiB
+│       TwoTerminalGenericHVDCLine        2   30.6μs    0.0%  15.3μs      944B    0.0%     472B
+│       RenewableNonDispatch              2   24.1μs    0.0%  12.0μs      944B    0.0%     472B
+│       TapTransformer                    2   22.7μs    0.0%  11.3μs      704B    0.0%     352B
+│       PowerLoad                         2   21.8μs    0.0%  10.9μs      944B    0.0%     472B
+│       InterruptiblePowerLoad            2   15.1μs    0.0%  7.55μs      944B    0.0%     472B
+│   Initialize Simulation State           1   3.49ms    0.1%  3.49ms   1.06MiB    0.2%  1.06MiB
+│   Serializing Simulation Files          1    641μs    0.0%   641μs   24.8KiB    0.0%  24.8KiB
+│   Check Steps                           1   8.02μs    0.0%  8.02μs      368B    0.0%     368B
 └ ─────────────────────────────────────────────────────────────────────────────────────────────
 [ Info: Unit System changed to UnitSystem.NATURAL_UNITS = 2
-1983: finished after 0.7 min; results in /tmp/jl_W9ToMP/center_80/1983
+1983: finished after 0.8 min; results in /tmp/jl_1If0Yf/center_80/1983
 </code></pre><p>The log of the run with the data center on Long Island names the added load.</p><pre><code class="language-julia hljs">useful_lines(island)</code></pre><pre><code class="nohighlight hljs">Options: ratings=static, ties=rna2026, soft interface limits=false, shedding=every_bus, thermal=full_load_dispatch, neighbors=fixed_price, thermal derating=none, commitment=none, heat rates=HHV, solver=highs, results=zonal
   Import prices ($/MWh): HQ 50.0, IESO 50.0, NEISO 50.0, PJM 50.0; exports earn 0.01 $/MWh; hydrogen marginal cost 177.9 to 177.9 $/MWh
   Added load data center at bus 80, zone K: 1000.0 MW on average, 1000.0 MW at most
 Building simulation for year 1983 (7 steps from 2019-03-22T00:00:00, 48h horizon)...
-  Executed in 21.4 s
+  Executed in 25.8 s
 Total simulation objective value: 5.428597272e7
 Curtailment (MWh curtailed of available): behind_meter 850.0 of 468745.5; hydro 187018.9 of 373511.2; solar_upv 370658.0 of 888899.6; wind 67484.5 of 1.0718869e6
 </code></pre><p>In a run&#39;s <code>simulation.json</code>, the same load is <code>&quot;added_loads&quot;: [{&quot;name&quot;: &quot;data center&quot;, &quot;bus&quot;: 80, &quot;mw&quot;: 1000}]</code>. <code>config/grid/bus_config.csv</code> lists the buses with their names and zones.</p><p>Over the week the data center uses 168 GWh. This table shows where each run&#39;s energy comes from, in GWh.</p><pre><code class="language-julia hljs">function week_totals(dir)
@@ -966,4 +966,4 @@ DataFrame([merge((bus=name,), against_base(dir)) for (name, dir) in (&quot;Leeds
      │ String  Float32           Float32  Float64            Float64
 ─────┼────────────────────────────────────────────────────────────────────
    1 │ Leeds               50.8     73.3              103.0          30.3
-   2 │ Ramapo             -17.7    124.9              131.0          41.0</code></pre><p>The first two columns are changes from the week without a data center, in GWh. At Leeds, the data center uses 50.9 GWh of wind, solar and hydro that was curtailed before. At Ramapo, E to G is at its limit in 128 hours instead of 104. Less of the surplus reaches the load, and imports rise by 123.9 GWh instead of 69.1 GWh. Zone G&#39;s price is 41.1 <span>$</span>/MWh with the data center at Ramapo and 30.3 <span>$</span>/MWh with it at Leeds.</p><h3 id="Other-new-loads"><a class="docs-heading-anchor" href="#Other-new-loads">Other new loads</a><a id="Other-new-loads-1"></a><a class="docs-heading-anchor-permalink" href="#Other-new-loads" title="Permalink"></a></h3><ul><li>A load that changes from hour to hour, such as a factory with shifts, leaves out <code>mw</code>. Its hourly values go into <code>load_added_&lt;YEAR&gt;.csv</code>, in the folder with the other series.</li><li>An electrolyzer that runs only while power is cheap enough sets <code>value</code>, what a MWh is worth to it, in <span>$</span>/MWh. It cuts back while power at its bus costs more. With <code>min_level</code>, it never cuts below that share.</li><li>A data center that can postpone some of its computing sets <code>shift_fraction</code>, the share that can wait, and <code>max_delay_hours</code>, for how long.</li></ul><p><a href="../options/#added_loads">Options</a> has an example of each.</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;import_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_nuclear_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;modeled&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own from a configuration file: <a href="../running/">Running ACORN</a> shows how.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 05:11">Friday 25 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+   2 │ Ramapo             -17.7    124.9              131.0          41.0</code></pre><p>The first two columns are changes from the week without a data center, in GWh. At Leeds, the data center uses 50.9 GWh of wind, solar and hydro that was curtailed before. At Ramapo, E to G is at its limit in 128 hours instead of 104. Less of the surplus reaches the load, and imports rise by 123.9 GWh instead of 69.1 GWh. Zone G&#39;s price is 41.1 <span>$</span>/MWh with the data center at Ramapo and 30.3 <span>$</span>/MWh with it at Leeds.</p><h3 id="Other-new-loads"><a class="docs-heading-anchor" href="#Other-new-loads">Other new loads</a><a id="Other-new-loads-1"></a><a class="docs-heading-anchor-permalink" href="#Other-new-loads" title="Permalink"></a></h3><ul><li>A load that changes from hour to hour, such as a factory with shifts, leaves out <code>mw</code>. Its hourly values go into <code>load_added_&lt;YEAR&gt;.csv</code>, in the folder with the other series.</li><li>An electrolyzer that runs only while power is cheap enough sets <code>value</code>, what a MWh is worth to it, in <span>$</span>/MWh. It cuts back while power at its bus costs more. With <code>min_level</code>, it never cuts below that share.</li><li>A data center that can postpone some of its computing sets <code>shift_fraction</code>, the share that can wait, and <code>max_delay_hours</code>, for how long.</li></ul><p><a href="../options/#added_loads">Options</a> has an example of each.</p><h2 id="Where-to-go-next"><a class="docs-heading-anchor" href="#Where-to-go-next">Where to go next</a><a id="Where-to-go-next-1"></a><a class="docs-heading-anchor-permalink" href="#Where-to-go-next" title="Permalink"></a></h2><ul><li>Run the whole year: leave out <code>start_step</code> and <code>max_steps</code>. <a href="../running/">Running ACORN</a> covers this and the command that does the same from the shell, for one year or several.</li><li>Change an option and compare two runs with <code>ACORN.compare_results</code>. <code>&quot;import_prices&quot;</code>, for example, sets what imports cost, and <code>&quot;ny_nuclear_floor&quot;</code> lets the nuclear units turn down.</li><li>Try other options from <a href="../options/">Options</a>. <code>&quot;interface_limits&quot;</code> chooses the set of limits between zones, and <code>&quot;flexible_demand&quot;</code> sets how much electric vehicle and heating load the model may move in time.</li><li>Model the neighbors by their own load and generators with <code>&quot;neighbors&quot;: &quot;modeled&quot;</code>. It needs input tables that the example does not have.</li><li>Read more of the results: <a href="../outputs/">Outputs</a> describes every file, and the <a href="../api/">API reference</a> the functions for emissions, reliability and prices.</li><li>Set up a run of your own from a configuration file: <a href="../running/">Running ACORN</a> shows how.</li></ul><p>This page is made from <code>docs/tutorial.jl</code>, which <code>docs/make.jl</code> runs when it builds the site.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Home</a><a class="docs-footer-nextpage" href="../running/">Running ACORN »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 26 December 2026 19:11">Saturday 26 December 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
