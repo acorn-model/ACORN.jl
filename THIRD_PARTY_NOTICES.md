@@ -1,13 +1,55 @@
 # Third-party notices
 
-ACORN.jl contains code and data from nygrid2sienna and, through it, from NYgrid. Those parts remain under the
-projects' licenses, which are reproduced below.
+ACORN.jl contains code and data from sienna_ny and, through it, from nygrid2sienna and NYgrid. Those parts remain under
+the projects' licenses, which are reproduced below.
+
+## sienna_ny
+
+ACORN.jl began as a fork of [sienna_ny](https://github.com/britols/sienna_ny), Luan Brito's Sienna model of New York's
+grid. The following come from sienna_ny, partly from nygrid2sienna before it (see below):
+- parts of `src/FULL_SIMULATION.jl`, `src/parsing_utils.jl` and `src/post_process.jl`;
+- the files in `runs/test_run/config/`, some of them since modified;
+- `time_series/fuelPriceWeekly_2023.csv` and the load, wind, solar and hydro series of 1983 in
+  `time_series/historical/`.
+
+These parts are licensed under sienna_ny's license:
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2026, Luan Brito
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 ## nygrid2sienna
 
-[nygrid2sienna](https://github.com/NatLabRockies/nygrid2sienna) translates the NYgrid model into Sienna. ACORN.jl is
-a fork of [britols/sienna_ny](https://github.com/britols/sienna_ny), whose first commit (ca57c78) started from
-nygrid2sienna's code and data as of nygrid2sienna's commit bdb6c4b. The following come from nygrid2sienna:
+[nygrid2sienna](https://github.com/NatLabRockies/nygrid2sienna) translates the NYgrid model into Sienna.
+sienna_ny's first commit (ca57c78) started from nygrid2sienna's code and data as of nygrid2sienna's commit bdb6c4b. The
+following come from nygrid2sienna:
 - most of `src/parsing_utils.jl` and `src/post_process.jl`, and parts of `src/FULL_SIMULATION.jl`;
 - in `runs/test_run/config/grid/`: `hvdc_config.csv`, as nygrid2sienna gives it, and `bus_config.csv`,
   `branch_config.csv`, `interfaceflow_mapping.csv` and `interfaceflow_limits.csv`, since modified;
