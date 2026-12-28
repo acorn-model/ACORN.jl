@@ -18,7 +18,7 @@ The file's attributes give `schema_version`, `run_name`, `year`, `reference_buse
 
 | Dimension | Values |
 |---|---|
-| `time` | the simulated hours, as 2019 timestamps |
+| `time` | the start of each simulated hour, in UTC, as 2019 timestamps |
 | `zone` | New York's zones with load (A to K), then the other areas of the network, each group sorted |
 | `type` | the generation types, below |
 | `storage_type` | `battery` and `pumped_hydro` |
