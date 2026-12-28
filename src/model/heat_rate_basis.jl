@@ -71,15 +71,25 @@ function _scale_column!(t, col, factor)
 end
 
 """
+    has_constant_cost(fuel)
+
+Whether a unit of New York's `thermal_config.csv` that burns `fuel` (its `FuelType`) costs its `COST_1` in \\\$/MWh, as
+a biomass unit does. Every other unit costs its heat rate times the price of its fuel.
+"""
+has_constant_cost(fuel) = lowercase(strip(string(fuel))) == "biomass"
+
+"""
     heat_rates_to_hhv!(t, basis; fuels, columns, hydrogen_fuel="hydrogen", units=fill("", nrow(t)))
 
 New York's unit tables: with `basis` "lhv", multiply the heat-rate `columns` of every row of `t` (`HeatRateLM_1` and
 `HeatRateLM_0` of `thermal_config.csv`, `hydrogen_heat_rate` of `hydrogen_config.csv`) by the ratio of its fuel in
-`fuels`; every row burns fuel at a price, so a fuel without a ratio stops the run. With "hhv", `t` is left as it is.
+`fuels`. A biomass unit has a constant cost and stays as it is; every other row burns fuel at a price, so a fuel without
+a ratio stops the run. With "hhv", `t` is left as it is.
 """
 function heat_rates_to_hhv!(t, basis; fuels, columns, hydrogen_fuel="hydrogen", units=fill("", nrow(t)))
     basis == "hhv" && return t
-    factor = [hhv_ratio(f, basis; hydrogen_fuel, unit=string(u)) for (f, u) in zip(fuels, units)]
+    factor = [has_constant_cost(f) ? 1.0 : hhv_ratio(f, basis; hydrogen_fuel, unit=string(u))
+              for (f, u) in zip(fuels, units)]
     foreach(c -> _scale_column!(t, c, factor), columns)
     return t
 end
