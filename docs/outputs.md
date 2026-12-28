@@ -84,7 +84,7 @@ read them and the files those scripts write.
 | `unserved_by_bus.csv` | always | hour and shed unit, hours with shedding only |
 | `unserved_summary.csv` | always | New York zone, plus two rows for the reference bus |
 | `shed_units.csv` | always, unless `shedding: "reference_bus"` | shed unit |
-| `co2_by_unit.csv` | always | New York thermal or hydrogen unit |
+| `co2_by_unit.csv` | always | New York hydrogen unit, or thermal unit other than biomass |
 | `co2_hourly_by_zone.csv` | always | hour |
 | `curtailment_by_unit.csv` | always | unit |
 | `curtailment_hourly.csv` | always | hour, zone and type |
@@ -125,7 +125,7 @@ fixed-price ties and flexible demand have no rows.
 
 Fuel is counted for:
 
-- New York's thermal and hydrogen units, as in `co2_by_unit.csv`;
+- New York's hydrogen units and its thermal units other than biomass, as in `co2_by_unit.csv`;
 - a neighbor's thermal unit with a fuel that ACORN has a CO2 factor for (`CO2_KG_PER_MMBTU` in `src/post_process.jl`)
   and either a `fuel_price_column` or a constant cost (`COST_1`) with a positive `HeatRateLM_1`.
 

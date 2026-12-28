@@ -83,9 +83,10 @@ York's thermal and hydrogen units, as in `co2_by_unit.csv`, and for the neighbor
 factor and that have a `fuel_price_column` or, with a constant marginal cost (`COST_1`), a positive heat rate
 (`HeatRateLM_1`), such as GenXTools' units burning hydrogen (`FuelType` Hydrogen, read as "hydrogen") or renewable
 natural gas (`FuelType` rng). The neighbors' nuclear and biomass units, as GenXTools writes them, have a constant cost
-and a heat rate, but their fuels (Uranium, Biomass) have no CO2 factor, so their fuel is not counted. A counted fuel
-"hydrogen", New York's or a neighbor's, becomes `hydrogen_fuel`: "hydrogen", or "rng" for renewable natural gas, whose
-CO2 is biogenic (`BIOGENIC_CO2_KG_PER_MMBTU`); `FULL_SIMULATION.jl` checks the option. The `Shed_` units, the Sources and
+and a heat rate, but their fuels (Uranium, Biomass) have no CO2 factor, so their fuel is not counted, and neither is
+that of New York's biomass units. A counted fuel "hydrogen", New York's or a neighbor's, becomes `hydrogen_fuel`:
+"hydrogen", or "rng" for renewable natural gas, whose CO2 is biogenic (`BIOGENIC_CO2_KG_PER_MMBTU`);
+`FULL_SIMULATION.jl` checks the option. The `Shed_` units, the Sources and
 the flexible demand devices are not units here. Stops with an error, before the simulation starts, if a unit name
 repeats, `wind_type` gives no type for a wind unit, or a counted fuel has no CO2 factor in `CO2_KG_PER_MMBTU`.
 """
@@ -98,8 +99,10 @@ function unit_catalog(; thermal, nuclear, hydrogen, hydro_large, hydro_cap, wind
         push!(cat, (string(unit), type, string(zone), Int(bus), Float64(cap), fuel, Float64(heat_rate),
                     Float64(no_load)))
     for r in eachrow(thermal)
-        add!(r.Name, thermal_type(r.UnitType, r.FuelType), r.zone, r.bus_id, r.Pmax; fuel=string(r.FuelType),
-             heat_rate=r.HeatRateLM_1, no_load=r.HeatRateLM_0)
+        counted = !ACORN.has_constant_cost(r.FuelType)
+        add!(r.Name, thermal_type(r.UnitType, r.FuelType), r.zone, r.bus_id, r.Pmax;
+             fuel=counted ? string(r.FuelType) : "", heat_rate=counted ? r.HeatRateLM_1 : 0.0,
+             no_load=counted ? r.HeatRateLM_0 : 0.0)
     end
     for r in eachrow(nuclear)
         add!(r.Name, "nuclear", r.zone, r.bus_id, r.Pmax)

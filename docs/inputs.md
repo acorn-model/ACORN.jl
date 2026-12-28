@@ -134,17 +134,18 @@ values in `test_run`'s file.
 
 ## Units and fuel prices
 
-The tables in `config/gen/` hold the fossil-fuel units, the nuclear and hydrogen units, hydro, wind, solar, storage
-and pumped storage. Wind and solar cost 0 $/MWh, as in NYgrid.
+The tables in `config/gen/` hold the fossil-fuel, biomass, nuclear and hydrogen units, hydro, wind, solar, storage and
+pumped storage. Wind and solar cost 0 $/MWh, as in NYgrid.
 
 | Units | Cost |
 |---|---|
 | Fossil-fuel units (`thermal_config.csv`) | heat rate times the weekly fuel price of the unit's zone and fuel |
+| Biomass units (`thermal_config.csv`, with `FuelType` Biomass) | the `COST_1` column, in $/MWh |
 | Hydrogen units (`hydrogen_config.csv`) | the table's columns for the fuel price and the heat rate |
 | Nuclear units (`nuclear_config.csv`) | the `COST_1` column, in $/MWh |
 
-A run stops if `COST_1` is missing from `nuclear_config.csv` or a unit has no value. `test_run` has no fossil-fuel
-units, so its CO2 is 0.
+A run stops if a nuclear or biomass unit has no `COST_1`. The model doesn't use the fossil-fuel units' `COST_1`.
+`test_run` has no fossil-fuel units, so its CO2 is 0.
 
 In `test_run`, a nuclear unit's cost is the one behind the example's portfolio, a GenX solution for New York's Current
 Policy case. It is the uranium price (0.82 $/MMBtu) times the heat rate (10.45 MMBtu/MWh), plus variable operation and

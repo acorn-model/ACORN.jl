@@ -144,7 +144,7 @@ Notes:
 - `zonal.nc` holds no CO2 for fixed-price imports. `scripts/co2_attribution.jl` counts it if
   [`import_co2_rates`](options.md#import_co2_rates) gives rates. The neighbor regions' CO2 is available only with
   modeled neighbors.
-- Biomass CO2 is not counted. New York's tables hold no biomass units, and ACORN has no factor for the neighbors'.
+- Biomass CO2 is not counted, because ACORN has no factor for it.
 - Renewable natural gas is the fuel of the neighbors' units with `FuelType` rng; with `hydrogen_fuel: "rng"`, of the
   hydrogen units; and with `ny_gas_fuel: "rng"`, of New York's gas units.
 - Its factor is 52.07 kg/MMBtu, the row "Biogas (captured methane)" of 40 CFR 98 subpart C, table C-1. Upgraded

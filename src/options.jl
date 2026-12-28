@@ -980,8 +980,8 @@ const OPTIONS = [
                 that has a ratio has its `COST_1` multiplied too. Nuclear and biomass units are
                 unchanged.""",
             """
-                With `"lhv"`, the run stops if one of New York's thermal units, or a neighbor's unit
-                with a `fuel_price_column`, burns a fuel with no ratio.""",
+                With `"lhv"`, the run stops if a fuel has no ratio and is burned by one of New York's
+                thermal units other than biomass, or by a neighbor's unit with a `fuel_price_column`.""",
             """
                 The [design note](design/options.md) gives the sources of the ratios and what is known
                 of the inputs' basis.""",

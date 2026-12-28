@@ -263,6 +263,10 @@ if ny_gas_fuel == "rng"
     println("New York's $(count(ny_gas)) gas units ($(round(sum(df_thermal.Pmax[ny_gas]); digits=0)) MW) burn " *
             "renewable natural gas at $(rng_fuel_price) \$/MMBtu")
 end
+let biomass = df_thermal[ACORN.has_constant_cost.(df_thermal.FuelType), :]
+    nrow(biomass) == 0 || ("COST_1" in names(biomass) && !any(ismissing, biomass.COST_1)) ||
+        error("$(joinpath(gen_dir, "thermal_config.csv")) needs a COST_1 for each biomass unit, its cost in \$/MWh")
+end
 df_nuclear  = CSV.read(joinpath(gen_dir, "nuclear_config.csv"), DataFrame)
 nrow(df_nuclear) == 0 || ("COST_1" in names(df_nuclear) && !any(ismissing, df_nuclear.COST_1)) ||
     error("$(joinpath(gen_dir, "nuclear_config.csv")) needs a COST_1 column with each unit's marginal cost in " *
@@ -626,12 +630,21 @@ println("Set violation_penalty=$(violation_penalty) (an interface slack costs $(
 println("Building thermal generators...")
 for gen in eachrow(df_thermal)
     bus = first(get_components(x -> PSY.get_number(x) == gen.bus_id, Bus, sys))
+    pm   = get(pm_mapping, gen.UnitType, PrimeMovers.ST)
+    ramp_rate = gen.maxRamp10 / 10.0
+    if ACORN.has_constant_cost(gen.FuelType)
+        # as the neighbors' units without a fuel price column (build_neighbors!)
+        op_cost = ThermalGenerationCost(;
+            variable=FuelCurve(; value_curve=LinearCurve(Float64(gen.COST_1)), fuel_cost=1.0),
+            fixed=0.0, start_up=0.0, shut_down=0.0)
+        _add_nuclear(sys, bus; name=gen.Name, fuel=ThermalFuels.OTHER, cost=op_cost, pmin=gen.Pmin, pmax=gen.Pmax,
+                     ramp_rate=ramp_rate, pm=pm)
+        continue
+    end
     heat_rate, fuel_cost_ts = _add_fuel_cost(
         gen.HeatRateLM_1, gen.HeatRateLM_0, gen.zone, gen.FuelType, gen.Pmin, hourly_fuelcost;
         rng_price=rng_fuel_price)
-    pm   = get(pm_mapping, gen.UnitType, PrimeMovers.ST)
     fuel = fuel_mapping[gen.FuelType]
-    ramp_rate = gen.maxRamp10 / 10.0
 
     _add_thermal(sys, bus,
         name=gen.Name, fuel=fuel, heat_rate=heat_rate,
@@ -745,11 +758,12 @@ for hg in eachrow(df_hydrogen)
 end
 
 # Fuel-burning units for the CO2 outputs (heat rates in MMBtu/MWh and MMBtu/h; hydrogen and rng have a zero fossil CO2
-# factor)
+# factor). Biomass units are left out: ACORN has no CO2 factor for them.
+df_fuel_priced = df_thermal[.!ACORN.has_constant_cost.(df_thermal.FuelType), :]
 thermal_units = vcat(
-    DataFrame(unit=string.(df_thermal.Name), zone=string.(df_thermal.zone),
-              fuel=replace(string.(df_thermal.FuelType), "hydrogen" => hydrogen_fuel),     # as unit_catalog
-              heat_rate=Float64.(df_thermal.HeatRateLM_1), no_load=Float64.(df_thermal.HeatRateLM_0)),
+    DataFrame(unit=string.(df_fuel_priced.Name), zone=string.(df_fuel_priced.zone),
+              fuel=replace(string.(df_fuel_priced.FuelType), "hydrogen" => hydrogen_fuel),     # as unit_catalog
+              heat_rate=Float64.(df_fuel_priced.HeatRateLM_1), no_load=Float64.(df_fuel_priced.HeatRateLM_0)),
     DataFrame(unit=string.(df_hydrogen.name), zone=string.(df_hydrogen.zone),
               fuel=fill(hydrogen_fuel, nrow(df_hydrogen)),
               heat_rate=Float64.(df_hydrogen.hydrogen_heat_rate), no_load=zeros(nrow(df_hydrogen))),
