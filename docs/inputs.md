@@ -198,6 +198,10 @@ Some options read further series:
 Each file starts with a `datetime` column, in UTC on the 2019 calendar. There is no leap day: every file has exactly
 8760 rows.
 
+A timestamp marks the start of its hour. The row `2019-07-01 17:00:00` holds the average from 17:00 to 18:00 UTC, which
+is noon to 1 p.m. in New York's standard time. Data sets that mark the end of the hour, as many weather and load records
+do, need their timestamps moved an hour earlier.
+
 To recover a unit's available generation, multiply its capacity factor by its `Pmax` in the run's `config/gen`
 tables. Runs with different capacities can therefore share the series and differ only in `Pmax`.
 

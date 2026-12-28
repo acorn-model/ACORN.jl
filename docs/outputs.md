@@ -52,9 +52,9 @@ read them and the files those scripts write.
 
 ## Conventions
 
-- Times are in UTC, five hours ahead of New York's standard time. They are 2019 timestamps (`DateTime`) whatever the
-  simulated year, because ACORN labels every input series with
-  2019 timestamps. The hourly files have one row per simulated hour of the year.
+- Times are in UTC, five hours ahead of New York's standard time, and mark the start of the hour. They are 2019
+  timestamps (`DateTime`) whatever the simulated year, because ACORN labels every input series with 2019 timestamps. The
+  hourly files have one row per simulated hour of the year.
 - Power is in MW and energy in MWh unless a column's name says otherwise.
 - New York's zones are A to K. With modeled neighbors, the neighbor regions are ISONE, `PJM_East`, `PJM_Rest` and IESO.
 - With `overlap_days`, the run also simulates days of the previous and next years. The hourly files cover only the
