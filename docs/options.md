@@ -929,6 +929,7 @@ Notes:
 |---|---|---|
 | [`storage_discharge_cost`](#storage_discharge_cost) | `1.0` | The cost of discharging storage, in $/MWh, standing for wear. |
 | [`one_way_storage`](#one_way_storage) | `false` | Whether a storage unit is kept from charging and discharging in the same hour. |
+| [`storage_minimum`](#storage_minimum) | `0.0` | The lowest level a storage unit can be discharged to, as a share of its energy capacity. |
 | [`hydro_energy_periods`](#hydro_energy_periods) | `false` | Limits large hydro plants by their energy per period instead of hour by hour. |
 
 ### `storage_discharge_cost`
@@ -960,6 +961,21 @@ Notes:
 
 - A default run's steps are mixed-integer problems even with `false`, because [`one_way_trade`](#one_way_trade) adds
   on/off variables.
+
+### `storage_minimum`
+
+The lowest level a storage unit can be discharged to, as a share of its energy capacity.
+
+- Default: `0.0`
+- Values:
+  - a number from 0 to 0.5
+
+Notes:
+
+- It applies to batteries and pumped storage, in New York and in the modeled neighbors.
+- The default is the lower limit that a typical grid battery in California is registered with ([design
+  note](design/options.md)).
+- Every storage unit starts the run half full, so the minimum cannot be above 0.5.
 
 ### `hydro_energy_periods`
 

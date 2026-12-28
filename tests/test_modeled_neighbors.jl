@@ -5,6 +5,8 @@
 # The model's variables stay in Main (new_process=false), so the test keeps its own in a module.
 module ModeledNeighbors
 using Test
+import JSON
+import PowerSystems as PSY
 include(joinpath(@__DIR__, "made_up_inputs.jl"))
 
 # Each region's buses with their shares of its load and units, the MW of its gas units, and of its nuclear units
@@ -109,6 +111,25 @@ end
     @test all(region(r).shed_mw == zeros(24) || maximum(region(r).shed_mw) < TOLERANCE for r in ("ISONE", "PJM_East", "PJM_Rest"))
     summary = result("unserved_summary_neighbors.csv")
     @test only(summary.unserved_mwh[summary.zone .== "IESO"]) ≈ sum(ieso.shed_mw) atol = 24 * TOLERANCE
+end
+
+@testset "storage_minimum: the least energy each storage unit keeps" begin
+    # the year's System, without running it: New York's batteries and pumped storage and the neighbor's battery
+    levels(; options...) = begin
+        config = joinpath(run_dir, "simulation_storage.json")
+        open(io -> JSON.print(io, merge(JSON.parsefile(joinpath(run_dir, "simulation.json")),
+                                        Dict{String, Any}("solver" => "highs", "neighbors" => "modeled"),
+                                        Dict{String, Any}(string(k) => v for (k, v) in options))), config, "w")
+        sys = withenv("PROJECT_DIR" => REPO, "RUN_DIR" => run_dir, "RUN_NAME" => "storage", "CLIMATE_SCENARIO" => "historical",
+                      "TIMESERIES_DIR" => series, "OUTPUT_DIR" => mktempdir()) do
+            ACORN.build_system(config, 1983)
+        end
+        Dict(PSY.get_name(d) => PSY.get_storage_level_limits(d) for d in PSY.get_components(PSY.EnergyReservoirStorage, sys))
+    end
+    default = levels()
+    @test "battery" in keys(default) && length(default) > 1
+    @test all(==((min=0.0, max=1.0)), values(default))
+    @test all(==((min=0.2, max=1.0)), values(levels(storage_minimum=0.2)))
 end
 
 @testset "neighbor_renewables=\"bus\" combines the wind and solar farms at a bus without changing the result" begin

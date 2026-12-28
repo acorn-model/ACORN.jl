@@ -162,7 +162,8 @@ end
 
 """
     build_neighbors!(sys, dir, year_series, fuelcost, df_bus; fuel_mapping, pm_mapping, renewable_cost,
-                     storage_cost, ev=false, renewables="units", heat_rate_basis="hhv", hydrogen_fuel="hydrogen")
+                     storage_cost, storage_minimum=0.0, ev=false, renewables="units", heat_rate_basis="hhv",
+                     hydrogen_fuel="hydrogen")
 
 Add the neighbors' load, thermal, wind, solar, hydro and storage units to `sys` from the tables in `dir`
 (`config/neighbors`) and the series of `year_series` (a SeriesYears, `src/year_overlap.jl`). Each bus of `loads.csv`
@@ -177,8 +178,8 @@ table `fuelcost`; a unit whose `fuel_price_column` is empty costs `COST_1` \$/MW
 heat rates (and the `COST_1` of hydrogen-fired units) are first converted to the higher heating value
 (`neighbor_heat_rates_to_hhv!`, `src/model/heat_rate_basis.jl`). Wind and solar units take
 `renewable_cost` and storage units `storage_cost`, New York's operating costs; otherwise thermal, wind, solar and
-storage units are built as New York's are. Every hydro unit is a
-dispatchable run-of-river unit, as New York's large hydro, whatever its `is_small`. With `renewables = "bus"`, each
+storage units are built as New York's are. A storage unit keeps at least the share `storage_minimum` of its energy.
+Every hydro unit is a dispatchable run-of-river unit, as New York's large hydro, whatever its `is_small`. With `renewables = "bus"`, each
 bus's wind units are built as one wind unit, its solar units as one solar unit and its hydro units as one hydro unit
 (`merge_by_bus`); with `"units"`, the default, each row is a unit.
 
@@ -188,7 +189,8 @@ table of the units (unit, region, technology, bus, `pmax_mw`), the regions in `l
 with its heat rates (and `COST_1`) as the model uses them.
 """
 function build_neighbors!(sys, dir, year_series, fuelcost, df_bus; fuel_mapping, pm_mapping, renewable_cost,
-                          storage_cost, ev=false, renewables="units", heat_rate_basis="hhv", hydrogen_fuel="hydrogen")
+                          storage_cost, storage_minimum=0.0, ev=false, renewables="units", heat_rate_basis="hhv",
+                          hydrogen_fuel="hydrogen")
     renewables in ("units", "bus") ||
         error("neighbor_renewables must be \"units\" or \"bus\", not $(repr(renewables))")
     by_bus = renewables == "bus"
@@ -329,7 +331,7 @@ function build_neighbors!(sys, dir, year_series, fuelcost, df_bus; fuel_mapping,
         _check_regions(st, "storage_config.csv", bus_zone_cfg)
         for s in eachrow(st)
             _add_storage(sys, _bus(sys, Int(s.bus_id)), string(s.Name), Float64(s.EndCap), Float64(s.EndEnergyCap),
-                         0.92, storage_cost)
+                         0.92, storage_cost; minimum=storage_minimum)
             push!(units, (string(s.Name), string(s.region), "storage", Int(s.bus_id), Float64(s.EndCap)))
         end
     end

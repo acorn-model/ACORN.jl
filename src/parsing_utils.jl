@@ -404,7 +404,8 @@ function _add_upv(sys, bus::PSY.Bus, name, rating, op_cost, re_ts)
     return solar
 end
 
-function _add_storage(sys, bus::PSY.Bus, name, power_capacity, energy_capacity, efficiency, op_cost)
+# minimum is the least energy the unit keeps, as a share of energy_capacity (the option storage_minimum)
+function _add_storage(sys, bus::PSY.Bus, name, power_capacity, energy_capacity, efficiency, op_cost; minimum=0.0)
     device = PSY.EnergyReservoirStorage(
         name=name,
         available=true,
@@ -412,7 +413,7 @@ function _add_storage(sys, bus::PSY.Bus, name, power_capacity, energy_capacity, 
         prime_mover_type=PSY.PrimeMovers.BA,
         storage_technology_type=StorageTech.LIB,
         storage_capacity=energy_capacity / 100.0,
-        storage_level_limits=(min=0.1, max=1.0),
+        storage_level_limits=(min=minimum, max=1.0),
         initial_storage_capacity_level=0.5,
         rating=power_capacity / 100.0,
         active_power=power_capacity / 100.0,

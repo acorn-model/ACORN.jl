@@ -146,6 +146,7 @@ neighbor_ev          = options["neighbor_ev"]
 neighbor_renewables  = options["neighbor_renewables"]
 storage_discharge_cost = options["storage_discharge_cost"]
 one_way_storage      = options["one_way_storage"]
+storage_minimum      = options["storage_minimum"]
 hydro_energy_periods = options["hydro_energy_periods"]
 neighbor_buses       = options["neighbor_buses"]
 warm_start           = options["warm_start"]
@@ -762,7 +763,7 @@ storage_cost = StorageCost(charge_variable_cost=CostCurve(LinearCurve(0.0)),
 println("Building storage...")
 for sto in eachrow(df_storage)
     bus = first(get_components(x -> PSY.get_number(x) == sto.bus_id, Bus, sys))
-    _add_storage(sys, bus, sto.Name, sto.EndCap, sto.EndEnergyCap, 0.92, storage_cost)
+    _add_storage(sys, bus, sto.Name, sto.EndCap, sto.EndEnergyCap, 0.92, storage_cost; minimum=storage_minimum)
 end
 println("  Added $(nrow(df_storage)) li-ion storage devices")
 
@@ -775,7 +776,7 @@ println("Building pumped hydro storage...")
 #]
 for ph in eachrow(df_pump)
     bus = first(get_components(x -> PSY.get_number(x) == ph.bus_id, Bus, sys))
-    _add_storage(sys, bus, ph.name, ph.power_mw, ph.energy_mwh, 0.866, storage_cost)
+    _add_storage(sys, bus, ph.name, ph.power_mw, ph.energy_mwh, 0.866, storage_cost; minimum=storage_minimum)
     println("  Added $(ph.name): $(ph.power_mw) MW / $(ph.energy_mwh) MWh")
 end
 
@@ -967,7 +968,8 @@ if neighbor_nodes
     println("Building the neighbors' load and generators...")
     neighbors = build_neighbors!(sys, joinpath(ENV["RUN_DIR"], "config", "neighbors"), year_series, hourly_fuelcost,
                                  df_bus; fuel_mapping=fuel_mapping, pm_mapping=pm_mapping,
-                                 renewable_cost=renewable_cost, storage_cost=storage_cost, ev=neighbor_ev,
+                                 renewable_cost=renewable_cost, storage_cost=storage_cost,
+                                 storage_minimum=storage_minimum, ev=neighbor_ev,
                                  renewables=neighbor_renewables, heat_rate_basis, hydrogen_fuel)
 end
 neighbor_regions = neighbors === nothing ? String[] : neighbors.regions
@@ -1506,6 +1508,7 @@ open(joinpath(results_path, "timing.json"), "w") do io
                           "neighbors" => neighbors_mode,
                           "storage_discharge_cost" => storage_discharge_cost,
                           "one_way_storage" => one_way_storage,
+                          "storage_minimum" => storage_minimum,
                           "hydro_energy_periods" => hydro_energy_periods,
                           "neighbor_buses" => build_external,
                           "warm_start" => warm_start, "branch_flow_limits" => branch_flow_limits,

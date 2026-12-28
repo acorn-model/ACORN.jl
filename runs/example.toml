@@ -264,6 +264,10 @@ years = 1983
 #     problem
 # one_way_storage = false
 
+# The lowest level a storage unit can be discharged to, as a share of its energy capacity.
+#   - a number from 0 to 0.5
+# storage_minimum = 0.0
+
 # Limits large hydro plants by their energy per period instead of hour by hour.
 #   - false: each large hydro unit is limited in each hour by its series
 #   - true: each unit named in hydro_periods_<YEAR>.csv can use a set amount of energy in each period of the year, in
