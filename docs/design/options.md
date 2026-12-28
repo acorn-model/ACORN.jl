@@ -183,6 +183,21 @@ The hydrogen and renewable natural gas units that GenXTools writes for the neigh
 their `COST_1` is the heat rate times the fuel price, which is why `"lhv"` multiplies it too. Uranium and biomass have
 no ratio. `src/model/heat_rate_basis.jl` holds the conversion.
 
+## `storage_minimum`
+
+The default is 0 because that is the lower limit a typical grid battery in California is registered with. The
+California ISO's market monitor gives the example of a 100 MW, 4-hour battery with a lower limit of 0 MWh and an upper
+limit of 400 MWh ([Department of Market Monitoring,
+2026](https://www.caiso.com/documents/2025-special-report-on-battery-storage-oct-28-2026.pdf), section 2.10.2).
+
+Operators can narrow that range by reporting an outage. In 2025 such outages withheld about 3% of the fleet's range on
+average, mostly at the top. The 3% doesn't count the limits that operators can add to their daily bids.
+
+The report covers only batteries. Using the same default for pumped storage is an assumption.
+
+A minimum above 0 shortens the time that a unit can run at its rated output. In ACORN, a full 4-hour battery can do so
+for 3.7 hours, because its discharge efficiency is 0.92. With a minimum of 0.1, it can do so for 3.3 hours.
+
 ## `hydro_energy_periods`
 
 Before the simulation, each period's energy is split across its hours by peak shaving against New York's net load

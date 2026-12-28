@@ -100,6 +100,8 @@ end
         "thermal_ratings" => ("seasonal", "its old values are \"static\" and \"temperature\", not \"seasonal\""),
         "storage_discharge_cost" => (-1, "storage_discharge_cost must be a non-negative number (\$/MWh)"),
         "one_way_storage" => ("no", "one_way_storage must be true or false"),
+        "storage_minimum" => (0.6, "storage_minimum must be a number from 0 to 0.5, not 0.6"),
+        "storage_minimum" => (true, "storage_minimum must be a number from 0 to 0.5, not true"),
         "hydro_energy_periods" => (1, "hydro_energy_periods must be true or false"),
         "solver" => ("cplex", "solver must be \"gurobi\" or \"highs\""),
         "overlap_days" => (40, "overlap_days must be a whole number of days from 0 to 31, not 40"),

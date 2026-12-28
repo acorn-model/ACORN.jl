@@ -1050,6 +1050,20 @@ const OPTIONS = [
                 [`one_way_trade`](#one_way_trade) adds on/off variables.""",
         ],
         check=(v, s) -> (v isa Bool || error("one_way_storage must be true or false"); v)),
+    option("storage_minimum", 0.0, "Storage and hydro";
+        summary="The lowest level a storage unit can be discharged to, as a share of its energy capacity.",
+        values=[
+            "a number from 0 to 0.5",
+        ],
+        notes=[
+            "It applies to batteries and pumped storage, in New York and in the modeled neighbors.",
+            """
+                The default is the lower limit that a typical grid battery in California is registered
+                with ([design note](design/options.md)).""",
+            "Every storage unit starts the run half full, so the minimum cannot be above 0.5.",
+        ],
+        check=(v, s) -> (v isa Real && !(v isa Bool) && 0 <= v <= 0.5 ||
+                         error("storage_minimum must be a number from 0 to 0.5, not $(repr(v))"); Float64(v))),
     option("hydro_energy_periods", false, "Storage and hydro";
         summary="Limits large hydro plants by their energy per period instead of hour by hour.",
         values=[

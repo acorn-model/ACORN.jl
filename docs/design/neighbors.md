@@ -39,8 +39,8 @@ Details that the table leaves out:
 - `IF_14` is built whenever the external buses are, and its limits stay static with `transmission_ratings: "dynamic"`. A
   run takes them from its own `interfaceflow_limits.csv`.
 - A missing `maxRamp10` sets a thermal unit's ramp limit to `Pmax` per minute.
-- Storage has an efficiency of 0.92 each way and a state of charge between 10% and 100%, starting at 50%. It
-  discharges at `storage_discharge_cost`.
+- Storage has an efficiency of 0.92 each way and starts the run half full. Its energy stays at or above
+  `storage_minimum` times its energy capacity. It discharges at a cost of `storage_discharge_cost`.
 - New York's small hydro is subtracted from its zones' load; the neighbors' hydro is all dispatchable.
 - The `Reg_Up` requirement is 5% of New York's load, net of distributed solar and small hydro. The `Flex_Up`
   requirement is 10% of New York's available wind and solar.
