@@ -100,7 +100,7 @@ computes how much supply New York City would have to spare after two outages, on
 security margin; [Analysis scripts](docs/analysis.md)). [Outputs](docs/outputs.md) says which file answers which
 question.
 
-## What it does not model
+## Limitations
 
 - Investment. The portfolio is an input.
 - Voltage, reactive power and transmission losses. The network is a DC power flow on a reduced network.
